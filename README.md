@@ -6,9 +6,9 @@ AI Accountant ingests financial evidence from email, invoices, bank statements, 
 
 ## Current Status
 
-- **Active milestone:** `M0 Foundation` (Complete)
-- **Next milestone:** `M1 Identity & Security` (Not Started)
-- **Active endpoints in M0:** `/` (Inertia Foundation Status page) and `GET /api/v1/health`
+- **Active milestone:** `M8 AI Engine` (Complete; `M0` to `M7` Complete)
+- **Next milestone:** `M9 Matching Engine` (Not Started)
+- **Active routes in M8:** `/login`, `/register`, `/`, `/transactions`, `/accounting`, `/wealth`, `/integrations`, `/ingestion`, `/documents`, `/ai`, `/settings/profile`, `/api/v1/health`, `/api/v1/auth/*`, `/api/v1/audit-logs*`, `/api/v1/accounting/*`, `/api/v1/financial-accounts*`, `/api/v1/categories`, `/api/v1/transactions*`, `/api/v1/wealth/*`, `/api/v1/integrations/*`, `/api/v1/ingestion/*`, `/api/v1/documents*`, `/api/v1/ai/*`
 
 See [docs/IMPLEMENTATION-STATUS.md](docs/IMPLEMENTATION-STATUS.md) and [docs/ROADMAP.md](docs/ROADMAP.md) for milestone progress and acceptance criteria.
 
@@ -129,4 +129,5 @@ php vendor/bin/pint --test
 - [docs/AI-PIPELINE.md](docs/AI-PIPELINE.md) (Extraction, validation, deduplication, and AI policy)
 - [docs/ROADMAP.md](docs/ROADMAP.md) (Sequential milestone roadmap M0 to M14)
 - [docs/M0-FOUNDATION.md](docs/M0-FOUNDATION.md) (Verified M0 environment and setup record)
+- [docs/DESIGN.md](docs/DESIGN.md) (Baseline UI visual direction and contrast rules)
 - [docs/IMPLEMENTATION-STATUS.md](docs/IMPLEMENTATION-STATUS.md) (Live milestone tracker)

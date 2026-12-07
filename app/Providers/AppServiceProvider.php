@@ -1,24 +1,70 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
+use App\Domains\Accounting\Models\AccountingPeriod;
+use App\Domains\Accounting\Models\ChartOfAccount;
+use App\Domains\Accounting\Models\JournalEntry;
+use App\Domains\Accounting\Policies\AccountingPeriodPolicy;
+use App\Domains\Accounting\Policies\ChartOfAccountPolicy;
+use App\Domains\Accounting\Policies\JournalEntryPolicy;
+use App\Domains\AI\Contracts\AiProviderContract;
+use App\Domains\AI\Models\ExtractionResult;
+use App\Domains\AI\Policies\ExtractionResultPolicy;
+use App\Domains\AI\Providers\GeminiProvider;
+use App\Domains\Documents\Contracts\OcrEngineContract;
+use App\Domains\Documents\Extractors\TesseractOcrEngine;
+use App\Domains\Documents\Models\Document;
+use App\Domains\Documents\Policies\DocumentPolicy;
+use App\Domains\Identity\Models\AuditLog;
+use App\Domains\Identity\Policies\AuditLogPolicy;
+use App\Domains\Identity\Policies\UserPolicy;
+use App\Domains\Ingestion\Models\IngestionEvent;
+use App\Domains\Ingestion\Policies\IngestionEventPolicy;
+use App\Domains\Integrations\Models\ConnectedAccount;
+use App\Domains\Integrations\Policies\ConnectedAccountPolicy;
+use App\Domains\Transactions\Models\Category;
+use App\Domains\Transactions\Models\FinancialAccount;
+use App\Domains\Transactions\Models\Merchant;
+use App\Domains\Transactions\Models\Transaction;
+use App\Domains\Transactions\Policies\CategoryPolicy;
+use App\Domains\Transactions\Policies\FinancialAccountPolicy;
+use App\Domains\Transactions\Policies\MerchantPolicy;
+use App\Domains\Transactions\Policies\TransactionPolicy;
+use App\Domains\Wealth\Models\Asset;
+use App\Domains\Wealth\Models\Liability;
+use App\Domains\Wealth\Policies\AssetPolicy;
+use App\Domains\Wealth\Policies\LiabilityPolicy;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        //
+        $this->app->bind(OcrEngineContract::class, TesseractOcrEngine::class);
+        $this->app->bind(AiProviderContract::class, GeminiProvider::class);
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(AuditLog::class, AuditLogPolicy::class);
+        Gate::policy(ConnectedAccount::class, ConnectedAccountPolicy::class);
+        Gate::policy(Document::class, DocumentPolicy::class);
+        Gate::policy(ExtractionResult::class, ExtractionResultPolicy::class);
+        Gate::policy(IngestionEvent::class, IngestionEventPolicy::class);
+        Gate::policy(ChartOfAccount::class, ChartOfAccountPolicy::class);
+        Gate::policy(AccountingPeriod::class, AccountingPeriodPolicy::class);
+        Gate::policy(JournalEntry::class, JournalEntryPolicy::class);
+        Gate::policy(FinancialAccount::class, FinancialAccountPolicy::class);
+        Gate::policy(Category::class, CategoryPolicy::class);
+        Gate::policy(Merchant::class, MerchantPolicy::class);
+        Gate::policy(Transaction::class, TransactionPolicy::class);
+        Gate::policy(Asset::class, AssetPolicy::class);
+        Gate::policy(Liability::class, LiabilityPolicy::class);
     }
 }

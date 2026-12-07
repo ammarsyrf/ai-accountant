@@ -1,0 +1,31 @@
+export interface AuthUser {
+    id: number;
+    name: string;
+    email: string;
+    timezone: string;
+    locale: string;
+    last_login_at: string | null;
+    created_at: string | null;
+}
+
+export interface AuditLogItem {
+    id: number;
+    action: string;
+    auditable_type: string | null;
+    auditable_id: number | null;
+    old_values: Record<string, unknown> | null;
+    new_values: Record<string, unknown> | null;
+    ip_address: string | null;
+    correlation_id: string | null;
+    created_at: string | null;
+}
+
+export interface SharedInertiaProps {
+    auth: {
+        user: AuthUser | null;
+    };
+    flash: {
+        status: string | null;
+    };
+    [key: string]: unknown;
+}

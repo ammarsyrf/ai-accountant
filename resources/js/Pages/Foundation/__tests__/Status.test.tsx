@@ -4,25 +4,50 @@ import Status from '../Status';
 
 vi.mock('@inertiajs/react', () => ({
     Head: ({ title }: { title: string }) => <title>{title}</title>,
+    Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
+        <a href={href} className={className}>{children}</a>
+    ),
+    useForm: () => ({
+        post: vi.fn(),
+        processing: false,
+    }),
+    usePage: () => ({
+        url: '/',
+        props: {
+            auth: {
+                user: {
+                    id: 1,
+                    name: 'Owner',
+                    email: 'owner@domain.com',
+                    timezone: 'Asia/Jakarta',
+                    locale: 'id',
+                    last_login_at: null,
+                    created_at: null,
+                },
+            },
+            flash: { status: null },
+        },
+    }),
 }));
 
-describe('Foundation Status page', () => {
-    it('renders M0 foundation configuration facts without fabricated metrics', () => {
+describe('Workspace Status page', () => {
+    it('renders M1 runtime configuration facts and honest empty audit state', () => {
         render(
             <Status
                 appName="AI Accountant"
-                milestone="M0 Foundation"
+                milestone="M1 Identity & Security"
                 baseCurrency="IDR"
                 storageTimezone="UTC"
                 displayTimezone="Asia/Jakarta"
                 queueDriver="database"
                 aiEnabled={false}
+                recentAuditLogs={[]}
             />,
         );
 
-        expect(screen.getByRole('heading', { level: 1, name: /project foundation is ready/i })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: /identity and security workspace/i })).toBeInTheDocument();
         expect(screen.getByText('IDR')).toBeInTheDocument();
         expect(screen.getByText('Asia/Jakarta')).toBeInTheDocument();
-        expect(screen.getByText('Disabled')).toBeInTheDocument();
+        expect(screen.getByText(/no audit entries recorded yet/i)).toBeInTheDocument();
     });
 });

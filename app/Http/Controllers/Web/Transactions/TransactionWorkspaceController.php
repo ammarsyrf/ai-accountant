@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Web\Transactions;
+
+use App\Domains\Transactions\Enums\FinancialAccountType;
+use App\Domains\Transactions\Enums\TransactionType;
+use App\Domains\Transactions\Models\Category;
+use App\Domains\Transactions\Models\FinancialAccount;
+use App\Domains\Transactions\Models\Transaction;
+use App\Domains\Transactions\Services\FinancialAccountService;
+use App\Domains\Transactions\Services\TransactionBootstrapper;
+use App\Domains\Transactions\Services\TransactionPostingService;
+use App\Domains\Transactions\Services\TransactionService;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Transactions\ReverseTransactionRequest;
+use App\Http\Requests\Transactions\StoreFinancialAccountRequest;
+use App\Http\Requests\Transactions\StoreTransactionRequest;
+use App\Http\Resources\Transactions\CategoryResource;
+use App\Http\Resources\Transactions\FinancialAccountResource;
+use App\Http\Resources\Transactions\TransactionResource;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+final class TransactionWorkspaceController extends Controller
+{
+    public function index(Request $request, TransactionBootstrapper $bootstrapper): Response
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        if (! Category::query()->forOwner($user)->exists()) {
+            $bootstrapper->bootstrapOwner($user);
+        }
+
+        $accounts = FinancialAccount::query()
+            ->forOwner($user)
+            ->orderBy('name')
+            ->get();
+
+        $categories = Category::query()
+            ->forOwner($user)
+            ->orderBy('category_type')
+            ->orderBy('name')
+            ->get();
+
+        $transactions = Transaction::query()
+            ->forOwner($user)
+            ->with(['financialAccount', 'destinationFinancialAccount', 'category', 'merchant', 'sources', 'journalEntries'])
+            ->latest('transaction_date')
+            ->latest('id')
+            ->limit(30)
+            ->get();
+
+        return Inertia::render('Transactions/Index', [
+            'financialAccounts' => FinancialAccountResource::collection($accounts)->resolve($request),
+            'categories' => CategoryResource::collection($categories)->resolve($request),
+            'transactions' => TransactionResource::collection($transactions)->resolve($request),
+            'accountTypes' => array_map(
+                static fn (FinancialAccountType $t): string => $t->value,
+                FinancialAccountType::cases(),
+            ),
+            'transactionTypes' => array_map(
+                static fn (TransactionType $t): string => $t->value,
+                TransactionType::cases(),
+            ),
+            'todayUtc' => now()->utc()->toDateString(),
+        ]);
+    }
+
+    public function storeAccount(StoreFinancialAccountRequest $request, FinancialAccountService $service): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $validated = $request->validated();
+
+        $account = $service->create($user, [
+            'name' => $validated['name'],
+            'account_type' => FinancialAccountType::from($validated['account_type']),
+            'institution' => $validated['institution'] ?? null,
+            'account_number' => $validated['account_number'] ?? null,
+            'opening_balance' => isset($validated['opening_balance']) ? (string) $validated['opening_balance'] : null,
+            'opening_balance_date' => $validated['opening_balance_date'] ?? null,
+        ]);
+
+        return back()->with('status', "Account {$account->name} created.");
+    }
+
+    public function storeTransaction(StoreTransactionRequest $request, TransactionService $service): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $validated = $request->validated();
+
+        $service->createManual($user, [
+            'transaction_type' => TransactionType::from($validated['transaction_type']),
+            'transaction_date' => $validated['transaction_date'],
+            'description' => $validated['description'],
+            'amount' => (string) $validated['amount'],
+            'financial_account_id' => (int) $validated['financial_account_id'],
+            'destination_financial_account_id' => isset($validated['destination_financial_account_id'])
+                ? (int) $validated['destination_financial_account_id']
+                : null,
+            'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
+            'merchant_name' => $validated['merchant_name'] ?? null,
+            'external_reference' => $validated['external_reference'] ?? null,
+            'notes' => $validated['notes'] ?? null,
+            'auto_post' => (bool) ($validated['auto_post'] ?? false),
+        ]);
+
+        return back()->with('status', 'Transaction recorded.');
+    }
+
+    public function postTransaction(
+        Request $request,
+        Transaction $transaction,
+        TransactionPostingService $postingService,
+    ): RedirectResponse {
+        /** @var User $user */
+        $user = $request->user();
+        Gate::forUser($user)->authorize('post', $transaction);
+
+        $postingService->post($user, $transaction);
+
+        return back()->with('status', 'Transaction posted to ledger.');
+    }
+
+    public function reverseTransaction(
+        ReverseTransactionRequest $request,
+        Transaction $transaction,
+        TransactionPostingService $postingService,
+    ): RedirectResponse {
+        /** @var User $user */
+        $user = $request->user();
+        $postingService->reverse($user, $transaction, $request->string('reason')->toString());
+
+        return back()->with('status', 'Transaction reversed.');
+    }
+}

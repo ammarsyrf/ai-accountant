@@ -1,0 +1,64 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import Index from '../Index';
+
+vi.mock('@inertiajs/react', () => ({
+    Head: ({ title }: { title: string }) => <title>{title}</title>,
+    Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
+        <a href={href} className={className}>{children}</a>
+    ),
+    useForm: (initial: unknown) => ({
+        data: initial,
+        setData: vi.fn(),
+        post: vi.fn(),
+        reset: vi.fn(),
+        processing: false,
+        errors: {},
+    }),
+    usePage: () => ({
+        url: '/wealth',
+        props: {
+            auth: {
+                user: {
+                    id: 1,
+                    name: 'Owner',
+                    email: 'owner@domain.com',
+                    timezone: 'Asia/Jakarta',
+                    locale: 'id',
+                    last_login_at: null,
+                    created_at: null,
+                },
+            },
+            flash: { status: null },
+        },
+    }),
+}));
+
+describe('Wealth page', () => {
+    it('renders net worth summary and honest empty states for assets and liabilities', () => {
+        render(
+            <Index
+                summary={{
+                    as_of_date: '2026-12-07',
+                    currency_code: 'IDR',
+                    liquid_accounts: '1000000.00',
+                    tracked_assets: '0.00',
+                    total_assets: '1000000.00',
+                    total_liabilities: '0.00',
+                    net_worth: '1000000.00',
+                }}
+                history={[]}
+                assets={[]}
+                liabilities={[]}
+                assetTypes={['property', 'vehicle', 'electronics', 'investment', 'receivable', 'other']}
+                liabilityTypes={['loan', 'mortgage', 'credit_card', 'payable', 'other']}
+                valuationMethods={['market', 'appraisal', 'manual', 'cost']}
+                todayUtc="2026-12-07"
+            />,
+        );
+
+        expect(screen.getByRole('heading', { level: 1, name: /wealth and net worth/i })).toBeInTheDocument();
+        expect(screen.getByText(/no physical, investment, or receivable assets tracked yet/i)).toBeInTheDocument();
+        expect(screen.getByText(/no liabilities tracked yet/i)).toBeInTheDocument();
+    });
+});

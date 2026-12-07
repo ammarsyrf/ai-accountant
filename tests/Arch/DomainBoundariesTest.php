@@ -13,3 +13,12 @@ arch('Money support helper uses strict types and avoids float helpers')
     ->expect('App\Support\Money')
     ->toUseStrictTypes()
     ->not->toUse(['floatval', 'doubleval']);
+
+arch('Identity domain and Security support use strict types')
+    ->expect(['App\Domains\Identity', 'App\Support\Security'])
+    ->toUseStrictTypes();
+
+arch('Accounting, Transactions, Wealth, Integrations, Ingestion, Documents, and AI domains use strict types and avoid float helpers')
+    ->expect(['App\Domains\Accounting', 'App\Domains\Transactions', 'App\Domains\Wealth', 'App\Domains\Integrations', 'App\Domains\Ingestion', 'App\Domains\Documents', 'App\Domains\AI'])
+    ->toUseStrictTypes()
+    ->not->toUse(['floatval', 'doubleval']);

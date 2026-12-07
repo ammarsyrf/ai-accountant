@@ -10,8 +10,10 @@
         "brick/money": "^0.15.2",
         "inertiajs/inertia-laravel": "^3.8",
         "laravel/framework": "^13.0",
+        "laravel/sanctum": "^4.5",
         "laravel/tinker": "^3.0",
-        "laravel/wayfinder": "^0.1.23"
+        "laravel/wayfinder": "^0.1.23",
+        "smalot/pdfparser": "*"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

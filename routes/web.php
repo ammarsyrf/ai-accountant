@@ -2,7 +2,66 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Web\Accounting\AccountingOverviewController;
+use App\Http\Controllers\Web\AI\AiWorkspaceController;
+use App\Http\Controllers\Web\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Web\Auth\OwnerSetupController;
+use App\Http\Controllers\Web\Documents\DocumentWorkspaceController;
 use App\Http\Controllers\Web\FoundationStatusController;
+use App\Http\Controllers\Web\Ingestion\IngestionWorkspaceController;
+use App\Http\Controllers\Web\Integrations\IntegrationWorkspaceController;
+use App\Http\Controllers\Web\Settings\ProfileController;
+use App\Http\Controllers\Web\Transactions\TransactionWorkspaceController;
+use App\Http\Controllers\Web\Wealth\WealthWorkspaceController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', FoundationStatusController::class)->name('foundation.status');
+Route::middleware('guest')->group(function (): void {
+    Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
+
+    Route::get('/register', [OwnerSetupController::class, 'create'])->name('register');
+    Route::post('/register', [OwnerSetupController::class, 'store'])->name('register.store');
+});
+
+Route::middleware('auth')->group(function (): void {
+    Route::get('/', FoundationStatusController::class)->name('foundation.status');
+
+    Route::get('/transactions', [TransactionWorkspaceController::class, 'index'])->name('transactions.index');
+    Route::post('/transactions/accounts', [TransactionWorkspaceController::class, 'storeAccount'])->name('transactions.accounts.store');
+    Route::post('/transactions', [TransactionWorkspaceController::class, 'storeTransaction'])->name('transactions.store');
+    Route::post('/transactions/{transaction}/post', [TransactionWorkspaceController::class, 'postTransaction'])->name('transactions.post');
+    Route::post('/transactions/{transaction}/reverse', [TransactionWorkspaceController::class, 'reverseTransaction'])->name('transactions.reverse');
+
+    Route::get('/wealth', [WealthWorkspaceController::class, 'index'])->name('wealth.index');
+    Route::post('/wealth/assets', [WealthWorkspaceController::class, 'storeAsset'])->name('wealth.assets.store');
+    Route::post('/wealth/assets/{asset}/valuations', [WealthWorkspaceController::class, 'storeAssetValuation'])->name('wealth.assets.valuations.store');
+    Route::post('/wealth/liabilities', [WealthWorkspaceController::class, 'storeLiability'])->name('wealth.liabilities.store');
+    Route::post('/wealth/liabilities/{liability}/snapshots', [WealthWorkspaceController::class, 'storeLiabilitySnapshot'])->name('wealth.liabilities.snapshots.store');
+
+    Route::get('/integrations', [IntegrationWorkspaceController::class, 'index'])->name('integrations.index');
+    Route::post('/integrations/{connectedAccount}/sync', [IntegrationWorkspaceController::class, 'sync'])->name('integrations.sync');
+    Route::post('/integrations/{connectedAccount}/disconnect', [IntegrationWorkspaceController::class, 'disconnect'])->name('integrations.disconnect');
+
+    Route::get('/ingestion', [IngestionWorkspaceController::class, 'index'])->name('ingestion.index');
+
+    Route::get('/documents', [DocumentWorkspaceController::class, 'index'])->name('documents.index');
+    Route::post('/documents', [DocumentWorkspaceController::class, 'store'])->name('documents.store');
+    Route::get('/documents/{document}/download', [DocumentWorkspaceController::class, 'download'])->name('documents.download');
+    Route::post('/documents/{document}/reprocess', [DocumentWorkspaceController::class, 'reprocess'])->name('documents.reprocess');
+
+    Route::get('/ai', [AiWorkspaceController::class, 'index'])->name('ai.index');
+    Route::post('/ai/documents/{document}/extract', [AiWorkspaceController::class, 'extractDocument'])->name('ai.documents.extract');
+
+    Route::get('/accounting', [AccountingOverviewController::class, 'index'])->name('accounting.index');
+    Route::post('/accounting/accounts', [AccountingOverviewController::class, 'storeAccount'])->name('accounting.accounts.store');
+    Route::post('/accounting/journals', [AccountingOverviewController::class, 'storeJournal'])->name('accounting.journals.store');
+    Route::post('/accounting/journals/{journalEntry}/reverse', [AccountingOverviewController::class, 'reverseJournal'])->name('accounting.journals.reverse');
+    Route::post('/accounting/periods/{accountingPeriod}/close', [AccountingOverviewController::class, 'closePeriod'])->name('accounting.periods.close');
+    Route::post('/accounting/periods/{accountingPeriod}/reopen', [AccountingOverviewController::class, 'reopenPeriod'])->name('accounting.periods.reopen');
+
+    Route::get('/settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/settings/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+
+    Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+});

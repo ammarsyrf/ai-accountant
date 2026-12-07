@@ -53,9 +53,19 @@ final class MoneyDecimal
         return $this->amount->isPositive();
     }
 
+    public function isNegative(): bool
+    {
+        return $this->amount->isNegative();
+    }
+
     public function isZero(): bool
     {
         return $this->amount->isZero();
+    }
+
+    public function compareTo(self $other): int
+    {
+        return $this->amount->compareTo($other->amount);
     }
 
     public function equals(self $other): bool

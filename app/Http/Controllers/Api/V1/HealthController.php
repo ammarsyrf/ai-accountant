@@ -14,7 +14,7 @@ final class HealthController extends Controller
     {
         return ApiResponse::success([
             'status' => 'ok',
-            'milestone' => 'M0',
+            'milestone' => 'M8',
             'currency' => (string) config('accountant.base_currency', 'IDR'),
             'timezone' => (string) config('app.timezone', 'UTC'),
         ]);
