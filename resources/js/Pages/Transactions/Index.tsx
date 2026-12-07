@@ -101,46 +101,46 @@ export default function Index({
         <AppLayout>
             <Head title="Transactions" />
 
-            <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
+            <h1 className="text-2xl font-semibold tracking-tight text-white">
                 Financial accounts and transactions
             </h1>
-            <p className="mt-2 text-sm leading-6 text-stone-700">
+            <p className="mt-2 text-sm leading-6 text-slate-300">
                 Manage cash, bank, and e-wallet accounts, record normalized transactions with source evidence, and post them to the double-entry ledger.
             </p>
 
             {ledgerError && (
                 <div
                     role="alert"
-                    className="mt-6 rounded-md border border-red-800 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
+                    className="mt-6 rounded-md border border-red-800 bg-red-950/60 px-4 py-3 text-sm font-medium text-red-200"
                 >
                     {ledgerError}
                 </div>
             )}
 
             <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
-                <section aria-labelledby="accounts-heading" className="rounded-lg border border-stone-300 bg-white p-5 lg:col-span-1">
-                    <h2 id="accounts-heading" className="text-base font-semibold text-stone-900">
+                <section aria-labelledby="accounts-heading" className="rounded-lg border border-blue-900 bg-[#0f172a] p-5 lg:col-span-1">
+                    <h2 id="accounts-heading" className="text-base font-semibold text-white">
                         Financial accounts ({financialAccounts.length})
                     </h2>
 
                     {financialAccounts.length === 0 ? (
-                        <p className="mt-3 text-sm text-stone-600">
+                        <p className="mt-3 text-sm text-slate-400">
                             No financial accounts yet. Add a cash, bank, or e-wallet account below first.
                         </p>
                     ) : (
-                        <ul className="mt-4 divide-y divide-stone-200">
+                        <ul className="mt-4 divide-y divide-blue-950">
                             {financialAccounts.map((acc) => (
                                 <li key={acc.id} className="py-3 first:pt-0 last:pb-0">
                                     <div className="flex items-baseline justify-between gap-2">
                                         <div>
-                                            <p className="text-sm font-semibold text-stone-900">{acc.name}</p>
-                                            <p className="text-xs text-stone-600">
+                                            <p className="text-sm font-semibold text-white">{acc.name}</p>
+                                            <p className="text-xs text-slate-400">
                                                 {acc.account_type}
                                                 {acc.institution ? ` | ${acc.institution}` : ''}
                                                 {acc.account_number_masked ? ` | ${acc.account_number_masked}` : ''}
                                             </p>
                                         </div>
-                                        <span className="text-sm font-semibold text-stone-900 tabular-nums">
+                                        <span className="text-sm font-semibold text-white tabular-nums">
                                             {acc.currency_code} {acc.ledger_balance}
                                         </span>
                                     </div>
@@ -149,11 +149,11 @@ export default function Index({
                         </ul>
                     )}
 
-                    <form onSubmit={submitAccount} className="mt-5 space-y-3 border-t border-stone-200 pt-4" noValidate>
-                        <h3 className="text-sm font-semibold text-stone-900">Add financial account</h3>
+                    <form onSubmit={submitAccount} className="mt-5 space-y-3 border-t border-blue-950 pt-4" noValidate>
+                        <h3 className="text-sm font-semibold text-white">Add financial account</h3>
 
                         <div>
-                            <label htmlFor="fa-name" className="block text-xs font-medium text-stone-900">
+                            <label htmlFor="fa-name" className="block text-xs font-medium text-white">
                                 Account name
                             </label>
                             <input
@@ -163,10 +163,10 @@ export default function Index({
                                 value={accountForm.data.name}
                                 onChange={(e) => accountForm.setData('name', e.target.value)}
                                 placeholder="Main Bank Checking"
-                                className="mt-1 block min-h-11 w-full rounded-md border border-stone-500 bg-white px-3 text-sm text-stone-900"
+                                className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
                             />
                             {accountForm.errors.name && (
-                                <p role="alert" className="mt-1 text-xs font-medium text-red-800">
+                                <p role="alert" className="mt-1 text-xs font-medium text-red-300">
                                     {accountForm.errors.name}
                                 </p>
                             )}
@@ -174,14 +174,14 @@ export default function Index({
 
                         <div className="grid grid-cols-2 gap-3">
                             <div>
-                                <label htmlFor="fa-type" className="block text-xs font-medium text-stone-900">
+                                <label htmlFor="fa-type" className="block text-xs font-medium text-white">
                                     Type
                                 </label>
                                 <select
                                     id="fa-type"
                                     value={accountForm.data.account_type}
                                     onChange={(e) => accountForm.setData('account_type', e.target.value as FinancialAccountType)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-stone-500 bg-white px-2.5 text-sm text-stone-900"
+                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-2.5 text-sm text-white"
                                 >
                                     {accountTypes.map((t) => (
                                         <option key={t} value={t}>
@@ -192,7 +192,7 @@ export default function Index({
                             </div>
 
                             <div>
-                                <label htmlFor="fa-opening" className="block text-xs font-medium text-stone-900">
+                                <label htmlFor="fa-opening" className="block text-xs font-medium text-white">
                                     Opening balance
                                 </label>
                                 <input
@@ -201,7 +201,7 @@ export default function Index({
                                     inputMode="decimal"
                                     value={accountForm.data.opening_balance}
                                     onChange={(e) => accountForm.setData('opening_balance', e.target.value)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-stone-500 bg-white px-3 text-sm text-stone-900 tabular-nums"
+                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white tabular-nums"
                                 />
                             </div>
                         </div>
@@ -209,29 +209,29 @@ export default function Index({
                         <button
                             type="submit"
                             disabled={accountForm.processing}
-                            className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-stone-800 bg-stone-900 px-4 text-sm font-semibold text-white hover:bg-stone-800 disabled:opacity-60"
+                            className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-stone-800 bg-blue-900 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
                         >
                             {accountForm.processing ? 'Adding account...' : 'Add account'}
                         </button>
                     </form>
                 </section>
 
-                <section aria-labelledby="record-txn-heading" className="rounded-lg border border-stone-300 bg-white p-6 lg:col-span-2">
-                    <h2 id="record-txn-heading" className="text-base font-semibold text-stone-900">
+                <section aria-labelledby="record-txn-heading" className="rounded-lg border border-blue-900 bg-[#0f172a] p-6 lg:col-span-2">
+                    <h2 id="record-txn-heading" className="text-base font-semibold text-white">
                         Record manual transaction
                     </h2>
 
                     <form onSubmit={submitTransaction} className="mt-4 space-y-4" noValidate>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <div>
-                                <label htmlFor="txn-type" className="block text-sm font-medium text-stone-900">
+                                <label htmlFor="txn-type" className="block text-sm font-medium text-white">
                                     Type
                                 </label>
                                 <select
                                     id="txn-type"
                                     value={txnForm.data.transaction_type}
                                     onChange={(e) => txnForm.setData('transaction_type', e.target.value as TransactionType)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-stone-500 bg-white px-3 text-sm text-stone-900"
+                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
                                 >
                                     {transactionTypes.map((t) => (
                                         <option key={t} value={t}>
@@ -242,7 +242,7 @@ export default function Index({
                             </div>
 
                             <div>
-                                <label htmlFor="txn-date" className="block text-sm font-medium text-stone-900">
+                                <label htmlFor="txn-date" className="block text-sm font-medium text-white">
                                     Date (UTC)
                                 </label>
                                 <input
@@ -251,12 +251,12 @@ export default function Index({
                                     required
                                     value={txnForm.data.transaction_date}
                                     onChange={(e) => txnForm.setData('transaction_date', e.target.value)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-stone-500 bg-white px-3 text-sm text-stone-900 tabular-nums"
+                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white tabular-nums"
                                 />
                             </div>
 
                             <div>
-                                <label htmlFor="txn-amount" className="block text-sm font-medium text-stone-900">
+                                <label htmlFor="txn-amount" className="block text-sm font-medium text-white">
                                     Amount (IDR)
                                 </label>
                                 <input
@@ -267,10 +267,10 @@ export default function Index({
                                     value={txnForm.data.amount}
                                     onChange={(e) => txnForm.setData('amount', e.target.value)}
                                     placeholder="50000.00"
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-stone-500 bg-white px-3 text-sm text-stone-900 tabular-nums"
+                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white tabular-nums"
                                 />
                                 {txnForm.errors.amount && (
-                                    <p role="alert" className="mt-1 text-xs font-medium text-red-800">
+                                    <p role="alert" className="mt-1 text-xs font-medium text-red-300">
                                         {txnForm.errors.amount}
                                     </p>
                                 )}
@@ -279,7 +279,7 @@ export default function Index({
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label htmlFor="txn-account" className="block text-sm font-medium text-stone-900">
+                                <label htmlFor="txn-account" className="block text-sm font-medium text-white">
                                     {isTransfer ? 'Source account' : 'Financial account'}
                                 </label>
                                 <select
@@ -287,7 +287,7 @@ export default function Index({
                                     required
                                     value={txnForm.data.financial_account_id}
                                     onChange={(e) => txnForm.setData('financial_account_id', e.target.value)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-stone-500 bg-white px-3 text-sm text-stone-900"
+                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
                                 >
                                     <option value="">Select account</option>
                                     {financialAccounts.map((acc) => (
@@ -297,7 +297,7 @@ export default function Index({
                                     ))}
                                 </select>
                                 {txnForm.errors.financial_account_id && (
-                                    <p role="alert" className="mt-1 text-xs font-medium text-red-800">
+                                    <p role="alert" className="mt-1 text-xs font-medium text-red-300">
                                         {txnForm.errors.financial_account_id}
                                     </p>
                                 )}
@@ -305,7 +305,7 @@ export default function Index({
 
                             {isTransfer ? (
                                 <div>
-                                    <label htmlFor="txn-dest-account" className="block text-sm font-medium text-stone-900">
+                                    <label htmlFor="txn-dest-account" className="block text-sm font-medium text-white">
                                         Destination account
                                     </label>
                                     <select
@@ -313,7 +313,7 @@ export default function Index({
                                         required
                                         value={txnForm.data.destination_financial_account_id}
                                         onChange={(e) => txnForm.setData('destination_financial_account_id', e.target.value)}
-                                        className="mt-1 block min-h-11 w-full rounded-md border border-stone-500 bg-white px-3 text-sm text-stone-900"
+                                        className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
                                     >
                                         <option value="">Select destination account</option>
                                         {financialAccounts.map((acc) => (
@@ -325,14 +325,14 @@ export default function Index({
                                 </div>
                             ) : (
                                 <div>
-                                    <label htmlFor="txn-category" className="block text-sm font-medium text-stone-900">
+                                    <label htmlFor="txn-category" className="block text-sm font-medium text-white">
                                         Category
                                     </label>
                                     <select
                                         id="txn-category"
                                         value={txnForm.data.category_id}
                                         onChange={(e) => txnForm.setData('category_id', e.target.value)}
-                                        className="mt-1 block min-h-11 w-full rounded-md border border-stone-500 bg-white px-3 text-sm text-stone-900"
+                                        className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
                                     >
                                         <option value="">Default category</option>
                                         {categories.map((cat) => (
@@ -347,7 +347,7 @@ export default function Index({
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label htmlFor="txn-desc" className="block text-sm font-medium text-stone-900">
+                                <label htmlFor="txn-desc" className="block text-sm font-medium text-white">
                                     Description
                                 </label>
                                 <input
@@ -357,17 +357,17 @@ export default function Index({
                                     value={txnForm.data.description}
                                     onChange={(e) => txnForm.setData('description', e.target.value)}
                                     placeholder="Groceries or monthly transfer"
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-stone-500 bg-white px-3 text-sm text-stone-900"
+                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
                                 />
                                 {txnForm.errors.description && (
-                                    <p role="alert" className="mt-1 text-xs font-medium text-red-800">
+                                    <p role="alert" className="mt-1 text-xs font-medium text-red-300">
                                         {txnForm.errors.description}
                                     </p>
                                 )}
                             </div>
 
                             <div>
-                                <label htmlFor="txn-merchant" className="block text-sm font-medium text-stone-900">
+                                <label htmlFor="txn-merchant" className="block text-sm font-medium text-white">
                                     Merchant (optional)
                                 </label>
                                 <input
@@ -376,18 +376,18 @@ export default function Index({
                                     value={txnForm.data.merchant_name}
                                     onChange={(e) => txnForm.setData('merchant_name', e.target.value)}
                                     placeholder="Merchant name"
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-stone-500 bg-white px-3 text-sm text-stone-900"
+                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
                                 />
                             </div>
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-                            <label className="inline-flex min-h-11 items-center gap-2 text-sm text-stone-800">
+                            <label className="inline-flex min-h-11 items-center gap-2 text-sm text-slate-100">
                                 <input
                                     type="checkbox"
                                     checked={txnForm.data.auto_post}
                                     onChange={(e) => txnForm.setData('auto_post', e.target.checked)}
-                                    className="h-4 w-4 rounded border-stone-500 text-teal-800"
+                                    className="h-4 w-4 rounded border-blue-800 text-blue-900"
                                 />
                                 Post to ledger immediately
                             </label>
@@ -395,7 +395,7 @@ export default function Index({
                             <button
                                 type="submit"
                                 disabled={txnForm.processing || financialAccounts.length === 0}
-                                className="inline-flex min-h-11 items-center justify-center rounded-md border border-teal-800 bg-teal-800 px-5 text-sm font-semibold text-white hover:bg-teal-900 disabled:opacity-60"
+                                className="inline-flex min-h-11 items-center justify-center rounded-md border border-blue-900 bg-blue-900 px-5 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-60"
                             >
                                 {txnForm.processing ? 'Saving...' : 'Save transaction'}
                             </button>
@@ -404,25 +404,25 @@ export default function Index({
                 </section>
             </div>
 
-            <section aria-labelledby="txn-list-heading" className="mt-8 rounded-lg border border-stone-300 bg-white">
-                <div className="border-b border-stone-200 px-5 py-3.5">
-                    <h2 id="txn-list-heading" className="text-base font-semibold text-stone-900">
+            <section aria-labelledby="txn-list-heading" className="mt-8 rounded-lg border border-blue-900 bg-[#0f172a]">
+                <div className="border-b border-blue-950 px-5 py-3.5">
+                    <h2 id="txn-list-heading" className="text-base font-semibold text-white">
                         Recent transactions
                     </h2>
                 </div>
 
                 {transactions.length === 0 ? (
-                    <div className="px-5 py-6 text-sm text-stone-600">
+                    <div className="px-5 py-6 text-sm text-slate-400">
                         No transactions recorded yet. Add a financial account and save your first transaction above.
                     </div>
                 ) : (
-                    <div className="divide-y divide-stone-200">
+                    <div className="divide-y divide-blue-950">
                         {transactions.map((txn) => (
                             <div key={txn.id} className="p-5">
                                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                                     <div>
-                                        <span className="text-sm font-semibold text-stone-900">{txn.description}</span>
-                                        <p className="text-xs text-stone-600">
+                                        <span className="text-sm font-semibold text-white">{txn.description}</span>
+                                        <p className="text-xs text-slate-400">
                                             {txn.transaction_date} | {txn.transaction_type}
                                             {txn.financial_account_name ? ` | ${txn.financial_account_name}` : ''}
                                             {txn.destination_financial_account_name ? ` -> ${txn.destination_financial_account_name}` : ''}
@@ -432,10 +432,10 @@ export default function Index({
                                     </div>
 
                                     <div className="flex flex-wrap items-center gap-3">
-                                        <span className="text-sm font-semibold text-stone-900 tabular-nums">
+                                        <span className="text-sm font-semibold text-white tabular-nums">
                                             {txn.currency_code} {txn.amount}
                                         </span>
-                                        <span className="rounded border border-stone-400 bg-stone-100 px-2 py-0.5 text-xs font-semibold uppercase text-stone-800">
+                                        <span className="rounded border border-stone-400 bg-blue-950 px-2 py-0.5 text-xs font-semibold uppercase text-slate-100">
                                             {txn.status}
                                         </span>
 
@@ -443,7 +443,7 @@ export default function Index({
                                             <button
                                                 type="button"
                                                 onClick={() => postTransaction(txn.id)}
-                                                className="inline-flex min-h-11 items-center rounded-md border border-teal-800 bg-teal-800 px-3 text-xs font-semibold text-white hover:bg-teal-900"
+                                                className="inline-flex min-h-11 items-center rounded-md border border-blue-900 bg-blue-900 px-3 text-xs font-semibold text-white hover:bg-blue-900"
                                             >
                                                 Post to ledger
                                             </button>
@@ -456,7 +456,7 @@ export default function Index({
                                                     reversalForm.reset();
                                                     setReversingId(reversingId === txn.id ? null : txn.id);
                                                 }}
-                                                className="inline-flex min-h-11 items-center rounded-md border border-stone-500 bg-white px-3 text-xs font-semibold text-stone-900 hover:bg-stone-100"
+                                                className="inline-flex min-h-11 items-center rounded-md border border-blue-800 bg-[#0f172a] px-3 text-xs font-semibold text-white hover:bg-blue-950"
                                             >
                                                 Reverse
                                             </button>
@@ -467,10 +467,10 @@ export default function Index({
                                 {reversingId === txn.id && (
                                     <form
                                         onSubmit={(e) => submitReversal(e, txn.id)}
-                                        className="mt-4 flex flex-col gap-3 rounded-md border border-stone-300 bg-stone-50 p-4 sm:flex-row sm:items-end"
+                                        className="mt-4 flex flex-col gap-3 rounded-md border border-blue-900 bg-[#090d16] p-4 sm:flex-row sm:items-end"
                                     >
                                         <div className="flex-1">
-                                            <label htmlFor={`txn-rev-${txn.id}`} className="block text-xs font-medium text-stone-900">
+                                            <label htmlFor={`txn-rev-${txn.id}`} className="block text-xs font-medium text-white">
                                                 Reversal reason
                                             </label>
                                             <input
@@ -480,21 +480,21 @@ export default function Index({
                                                 value={reversalForm.data.reason}
                                                 onChange={(e) => reversalForm.setData('reason', e.target.value)}
                                                 placeholder="Entered wrong amount or account"
-                                                className="mt-1 block min-h-11 w-full rounded-md border border-stone-500 bg-white px-3 text-sm text-stone-900"
+                                                className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
                                             />
                                         </div>
                                         <div className="flex gap-2">
                                             <button
                                                 type="submit"
                                                 disabled={reversalForm.processing}
-                                                className="inline-flex min-h-11 items-center rounded-md border border-stone-900 bg-stone-900 px-4 text-xs font-semibold text-white"
+                                                className="inline-flex min-h-11 items-center rounded-md border border-stone-900 bg-blue-900 px-4 text-xs font-semibold text-white"
                                             >
                                                 Confirm reversal
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => setReversingId(null)}
-                                                className="inline-flex min-h-11 items-center rounded-md border border-stone-500 bg-white px-3 text-xs font-medium text-stone-800"
+                                                className="inline-flex min-h-11 items-center rounded-md border border-blue-800 bg-[#0f172a] px-3 text-xs font-medium text-slate-100"
                                             >
                                                 Cancel
                                             </button>

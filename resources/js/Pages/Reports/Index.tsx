@@ -23,16 +23,16 @@ export default function Index({ report, expenses }: ReportsPageProps) {
         <AppLayout>
             <Head title="Financial Reports" />
 
-            <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
+            <h1 className="text-2xl font-semibold tracking-tight text-white">
                 Financial reports and dashboard
             </h1>
-            <p className="mt-2 text-sm leading-6 text-stone-700">
+            <p className="mt-2 text-sm leading-6 text-slate-300">
                 Ledger-reconciled Income Statement, Balance Sheet, Cash Flow, and Expense analytics. Historical date filters are reproducible directly from posted journal entries.
             </p>
 
-            <form onSubmit={applyFilter} className="mt-6 flex flex-wrap items-end gap-4 rounded-lg border border-stone-300 bg-white p-4">
+            <form onSubmit={applyFilter} className="mt-6 flex flex-wrap items-end gap-4 rounded-lg border border-blue-900 bg-[#0f172a] p-4">
                 <div>
-                    <label htmlFor="report-from" className="block text-xs font-medium text-stone-700">
+                    <label htmlFor="report-from" className="block text-xs font-medium text-slate-300">
                         From date
                     </label>
                     <input
@@ -40,11 +40,11 @@ export default function Index({ report, expenses }: ReportsPageProps) {
                         type="date"
                         value={fromDate}
                         onChange={(e) => setFromDate(e.target.value)}
-                        className="mt-1 block min-h-11 rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900"
+                        className="mt-1 block min-h-11 rounded-md border border-blue-900 bg-[#0f172a] px-3 py-2 text-sm text-white"
                     />
                 </div>
                 <div>
-                    <label htmlFor="report-to" className="block text-xs font-medium text-stone-700">
+                    <label htmlFor="report-to" className="block text-xs font-medium text-slate-300">
                         To date (As of)
                     </label>
                     <input
@@ -52,12 +52,12 @@ export default function Index({ report, expenses }: ReportsPageProps) {
                         type="date"
                         value={toDate}
                         onChange={(e) => setToDate(e.target.value)}
-                        className="mt-1 block min-h-11 rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900"
+                        className="mt-1 block min-h-11 rounded-md border border-blue-900 bg-[#0f172a] px-3 py-2 text-sm text-white"
                     />
                 </div>
                 <button
                     type="submit"
-                    className="inline-flex min-h-11 items-center rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800"
+                    className="inline-flex min-h-11 items-center rounded-md bg-blue-900 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800"
                 >
                     Update period
                 </button>
@@ -65,38 +65,38 @@ export default function Index({ report, expenses }: ReportsPageProps) {
 
             <section aria-labelledby="kpi-heading" className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-4">
                 <h2 id="kpi-heading" className="sr-only">Financial summary</h2>
-                <div className="rounded-lg border border-stone-300 bg-white p-4">
-                    <p className="text-xs font-medium text-stone-600">Net Income</p>
-                    <p className="mt-1 text-lg font-semibold text-stone-900">
+                <div className="rounded-lg border border-blue-900 bg-[#0f172a] p-4">
+                    <p className="text-xs font-medium text-slate-400">Net Income</p>
+                    <p className="mt-1 text-lg font-semibold text-white">
                         {currency} {report.income_statement.net_income}
                     </p>
                 </div>
-                <div className="rounded-lg border border-stone-300 bg-white p-4">
-                    <p className="text-xs font-medium text-stone-600">Total Assets (Ledger)</p>
-                    <p className="mt-1 text-lg font-semibold text-stone-900">
+                <div className="rounded-lg border border-blue-900 bg-[#0f172a] p-4">
+                    <p className="text-xs font-medium text-slate-400">Total Assets (Ledger)</p>
+                    <p className="mt-1 text-lg font-semibold text-white">
                         {currency} {report.balance_sheet.total_assets}
                     </p>
                 </div>
-                <div className="rounded-lg border border-stone-300 bg-white p-4">
-                    <p className="text-xs font-medium text-stone-600">Closing Cash</p>
-                    <p className="mt-1 text-lg font-semibold text-stone-900">
+                <div className="rounded-lg border border-blue-900 bg-[#0f172a] p-4">
+                    <p className="text-xs font-medium text-slate-400">Closing Cash</p>
+                    <p className="mt-1 text-lg font-semibold text-white">
                         {currency} {report.cash_flow.closing_cash}
                     </p>
                 </div>
-                <div className="rounded-lg border border-stone-300 bg-white p-4">
-                    <p className="text-xs font-medium text-stone-600">Total Net Worth</p>
-                    <p className="mt-1 text-lg font-semibold text-stone-900">
+                <div className="rounded-lg border border-blue-900 bg-[#0f172a] p-4">
+                    <p className="text-xs font-medium text-slate-400">Total Net Worth</p>
+                    <p className="mt-1 text-lg font-semibold text-white">
                         {report.net_worth.currency_code} {report.net_worth.net_worth}
                     </p>
                 </div>
             </section>
 
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <section aria-labelledby="is-heading" className="rounded-lg border border-stone-300 bg-white p-6">
-                    <h2 id="is-heading" className="text-base font-semibold text-stone-900">
+                <section aria-labelledby="is-heading" className="rounded-lg border border-blue-900 bg-[#0f172a] p-6">
+                    <h2 id="is-heading" className="text-base font-semibold text-white">
                         Income Statement ({report.income_statement.from_date} to {report.income_statement.to_date})
                     </h2>
-                    <div className="mt-4 space-y-2 text-sm text-stone-800">
+                    <div className="mt-4 space-y-2 text-sm text-slate-100">
                         <div className="flex justify-between">
                             <span>Total Income</span>
                             <span className="font-semibold">{currency} {report.income_statement.total_income}</span>
@@ -105,23 +105,23 @@ export default function Index({ report, expenses }: ReportsPageProps) {
                             <span>Total Expenses</span>
                             <span className="font-semibold">{currency} {report.income_statement.total_expenses}</span>
                         </div>
-                        <div className="flex justify-between border-t border-stone-200 pt-2 font-semibold text-stone-900">
+                        <div className="flex justify-between border-t border-blue-950 pt-2 font-semibold text-white">
                             <span>Net Income</span>
                             <span>{currency} {report.income_statement.net_income}</span>
                         </div>
                     </div>
                 </section>
 
-                <section aria-labelledby="bs-heading" className="rounded-lg border border-stone-300 bg-white p-6">
+                <section aria-labelledby="bs-heading" className="rounded-lg border border-blue-900 bg-[#0f172a] p-6">
                     <div className="flex items-center justify-between">
-                        <h2 id="bs-heading" className="text-base font-semibold text-stone-900">
+                        <h2 id="bs-heading" className="text-base font-semibold text-white">
                             Balance Sheet (as of {report.balance_sheet.as_of_date})
                         </h2>
-                        <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-900">
+                        <span className="rounded bg-sky-100 px-2 py-0.5 text-xs font-medium text-blue-950">
                             {report.balance_sheet.is_balanced ? 'Balanced' : 'Unbalanced'}
                         </span>
                     </div>
-                    <div className="mt-4 space-y-2 text-sm text-stone-800">
+                    <div className="mt-4 space-y-2 text-sm text-slate-100">
                         <div className="flex justify-between">
                             <span>Assets</span>
                             <span className="font-semibold">{currency} {report.balance_sheet.total_assets}</span>
@@ -137,11 +137,11 @@ export default function Index({ report, expenses }: ReportsPageProps) {
                     </div>
                 </section>
 
-                <section aria-labelledby="cf-heading" className="rounded-lg border border-stone-300 bg-white p-6">
-                    <h2 id="cf-heading" className="text-base font-semibold text-stone-900">
+                <section aria-labelledby="cf-heading" className="rounded-lg border border-blue-900 bg-[#0f172a] p-6">
+                    <h2 id="cf-heading" className="text-base font-semibold text-white">
                         Cash Flow
                     </h2>
-                    <div className="mt-4 space-y-2 text-sm text-stone-800">
+                    <div className="mt-4 space-y-2 text-sm text-slate-100">
                         <div className="flex justify-between">
                             <span>Opening Cash</span>
                             <span>{currency} {report.cash_flow.opening_cash}</span>
@@ -154,21 +154,21 @@ export default function Index({ report, expenses }: ReportsPageProps) {
                             <span>Cash Outflows</span>
                             <span>{currency} {report.cash_flow.outflows}</span>
                         </div>
-                        <div className="flex justify-between border-t border-stone-200 pt-2 font-semibold text-stone-900">
+                        <div className="flex justify-between border-t border-blue-950 pt-2 font-semibold text-white">
                             <span>Closing Cash</span>
                             <span>{currency} {report.cash_flow.closing_cash}</span>
                         </div>
                     </div>
                 </section>
 
-                <section aria-labelledby="exp-heading" className="rounded-lg border border-stone-300 bg-white p-6">
-                    <h2 id="exp-heading" className="text-base font-semibold text-stone-900">
+                <section aria-labelledby="exp-heading" className="rounded-lg border border-blue-900 bg-[#0f172a] p-6">
+                    <h2 id="exp-heading" className="text-base font-semibold text-white">
                         Expenses by category ({currency} {expenses.total_expenses})
                     </h2>
                     {expenses.categories.length === 0 ? (
-                        <p className="mt-4 text-sm text-stone-600">No posted expenses in this period.</p>
+                        <p className="mt-4 text-sm text-slate-400">No posted expenses in this period.</p>
                     ) : (
-                        <ul className="mt-4 space-y-2 text-sm text-stone-800">
+                        <ul className="mt-4 space-y-2 text-sm text-slate-100">
                             {expenses.categories.map((cat) => (
                                 <li key={cat.category_name} className="flex justify-between">
                                     <span>{cat.category_name} ({cat.count})</span>

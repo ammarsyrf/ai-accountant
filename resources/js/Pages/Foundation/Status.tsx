@@ -1,8 +1,33 @@
 import { Head, Link } from '@inertiajs/react';
+import {
+    ArcElement,
+    CategoryScale,
+    Chart as ChartJS,
+    Filler,
+    Legend,
+    LinearScale,
+    LineElement,
+    PointElement,
+    Tooltip,
+} from 'chart.js';
+import { useState } from 'react';
+import { Doughnut, Line } from 'react-chartjs-2';
 import AppLayout from '@/Layouts/AppLayout';
 import type { AuditLogItem } from '@/types/identity';
+import type { DashboardReportDto, ExpenseAnalyticsDto } from '@/types/reports';
 
-export interface FoundationStatusProps {
+ChartJS.register(
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    ArcElement,
+    Filler,
+    Tooltip,
+    Legend,
+);
+
+export interface StatusPageProps {
     appName: string;
     milestone: string;
     baseCurrency: string;
@@ -10,96 +35,348 @@ export interface FoundationStatusProps {
     displayTimezone: string;
     queueDriver: string;
     aiEnabled: boolean;
-    recentAuditLogs?: AuditLogItem[];
+    recentAuditLogs: AuditLogItem[];
+    dashboard?: DashboardReportDto;
+    expenses?: ExpenseAnalyticsDto;
+    netWorthHistory?: Array<{
+        as_of_date: string;
+        net_worth: string;
+    }>;
+    recentTransactions?: Array<{
+        id: number;
+        description: string;
+        transaction_type: string;
+        transaction_date: string | null;
+        amount: string;
+        currency_code: string;
+        status: string;
+        account_name: string | null;
+        category_name: string | null;
+    }>;
+    topMerchants?: Array<{
+        name: string;
+        total: string;
+    }>;
+    postedTransactionCount?: number;
+    pendingReviewCount?: number;
+    activePeriod?: string;
 }
 
+const PERIOD_OPTIONS = [
+    { id: '30d', label: '30D' },
+    { id: '3m', label: '3M' },
+    { id: '6m', label: '6M' },
+    { id: 'ytd', label: 'YTD' },
+    { id: '1y', label: '1Y' },
+    { id: 'all', label: 'ALL' },
+];
+
+const DOUGHNUT_COLORS = ['#38bdf8', '#1d4ed8', '#7dd3fc', '#1e3a8a', '#e2e8f0', '#334155'];
+
 export default function Status({
+    appName,
     milestone,
     baseCurrency,
     storageTimezone,
     displayTimezone,
     queueDriver,
     aiEnabled,
-    recentAuditLogs = [],
-}: FoundationStatusProps) {
-    const facts = [
-        { label: 'Active milestone', value: milestone },
-        { label: 'Base currency', value: baseCurrency },
-        { label: 'Storage timezone', value: storageTimezone },
-        { label: 'Display timezone', value: displayTimezone },
-        { label: 'Queue driver', value: queueDriver },
-        { label: 'External AI pipeline', value: aiEnabled ? 'Enabled' : 'Disabled' },
-    ];
+    recentAuditLogs,
+    dashboard,
+    expenses,
+    netWorthHistory = [],
+    recentTransactions = [],
+    topMerchants = [],
+    postedTransactionCount = 0,
+    pendingReviewCount = 0,
+    activePeriod = '30d',
+}: StatusPageProps) {
+    const [activeMode, setActiveMode] = useState<'net_worth' | 'expenses'>('net_worth');
+
+    const netWorthValue = dashboard?.net_worth.net_worth ?? '0.00';
+    const expensesTotal = expenses?.total_expenses ?? '0.00';
+    const heroValue = activeMode === 'net_worth' ? netWorthValue : expensesTotal;
+
+    const formatIdr = (val: string) => {
+        const num = Number(val);
+        if (Number.isNaN(num)) {
+            return `${baseCurrency} ${val}`;
+        }
+        return `${baseCurrency} ${num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+    };
+
+    const lineLabels = netWorthHistory.length > 0
+        ? netWorthHistory.map((p) => p.as_of_date)
+        : [new Date().toISOString().slice(0, 10)];
+
+    const lineValues = netWorthHistory.length > 0
+        ? netWorthHistory.map((p) => Number(p.net_worth))
+        : [0];
+
+    const lineData = {
+        labels: lineLabels,
+        datasets: [
+            {
+                label: 'Net Worth',
+                data: lineValues,
+                borderColor: '#38bdf8',
+                backgroundColor: 'rgba(56, 189, 248, 0.16)',
+                borderWidth: 2,
+                tension: 0.35,
+                fill: true,
+                pointRadius: 3,
+                pointBackgroundColor: '#7dd3fc',
+            },
+        ],
+    };
+
+    const lineOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { display: false },
+        },
+        scales: {
+            x: {
+                grid: { color: 'rgba(148, 163, 184, 0.12)' },
+                ticks: { color: '#94a3b8', font: { size: 11 } },
+            },
+            y: {
+                grid: { color: 'rgba(148, 163, 184, 0.14)' },
+                ticks: { color: '#94a3b8', font: { size: 11 } },
+            },
+        },
+    };
+
+    const categories = expenses?.categories ?? [];
+    const hasCategories = categories.length > 0;
+    const doughnutData = {
+        labels: hasCategories ? categories.map((c) => c.category_name) : ['No expenses yet'],
+        datasets: [
+            {
+                data: hasCategories ? categories.map((c) => Number(c.total)) : [1],
+                backgroundColor: hasCategories
+                    ? categories.map((_, idx) => DOUGHNUT_COLORS[idx % DOUGHNUT_COLORS.length])
+                    : ['#1e293b'],
+                borderWidth: 0,
+            },
+        ],
+    };
+
+    const doughnutOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '70%',
+        plugins: {
+            legend: { display: false },
+        },
+    };
 
     return (
-        <AppLayout>
-            <Head title="Workspace" />
+        <AppLayout darkCanvas>
+            <Head title="Home" />
 
-            <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
-                Identity and security workspace
-            </h1>
-            <p className="mt-2 text-sm leading-6 text-stone-700">
-                Owner authentication, encrypted sessions, owner-scoped authorization policies, and immutable security audit logging are active. Accounting ledger modules begin in M2 after approval.
-            </p>
-
-            <section aria-labelledby="runtime-heading" className="mt-8 rounded-lg border border-stone-300 bg-white">
-                <div className="border-b border-stone-200 px-5 py-3">
-                    <h2 id="runtime-heading" className="text-sm font-semibold text-stone-900">
-                        Runtime configuration
-                    </h2>
-                </div>
-                <dl className="divide-y divide-stone-200">
-                    {facts.map((item) => (
-                        <div
-                            key={item.label}
-                            className="px-5 py-3.5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"
-                        >
-                            <dt className="text-sm text-stone-600">{item.label}</dt>
-                            <dd className="text-sm font-medium text-stone-900 tabular-nums">{item.value}</dd>
-                        </div>
-                    ))}
-                </dl>
-            </section>
-
-            <section aria-labelledby="audit-heading" className="mt-8 rounded-lg border border-stone-300 bg-white">
-                <div className="border-b border-stone-200 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <h2 id="audit-heading" className="text-sm font-semibold text-stone-900">
-                        Recent security events
-                    </h2>
-                    <Link
-                        href="/settings/profile"
-                        className="inline-flex min-h-11 items-center text-sm font-medium text-teal-800 underline underline-offset-4 hover:text-teal-950"
+            <div className="flex flex-col items-center text-center">
+                <div className="inline-flex rounded-full border border-blue-900 bg-[#0f172a] p-1">
+                    <button
+                        type="button"
+                        onClick={() => setActiveMode('net_worth')}
+                        className={activeMode === 'net_worth'
+                            ? 'rounded-full bg-sky-400 px-5 py-1.5 text-xs font-semibold text-slate-950'
+                            : 'rounded-full px-5 py-1.5 text-xs font-medium text-slate-300 hover:text-white'}
                     >
-                        Manage profile &amp; full log
+                        Net worth
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveMode('expenses')}
+                        className={activeMode === 'expenses'
+                            ? 'rounded-full bg-sky-400 px-5 py-1.5 text-xs font-semibold text-slate-950'
+                            : 'rounded-full px-5 py-1.5 text-xs font-medium text-slate-300 hover:text-white'}
+                    >
+                        Expenses
+                    </button>
+                </div>
+
+                <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                    {PERIOD_OPTIONS.map((p) => (
+                        <Link
+                            key={p.id}
+                            href={`/?period=${p.id}`}
+                            className={activePeriod === p.id
+                                ? 'rounded-full bg-blue-900 px-3 py-1 text-[11px] font-semibold text-sky-300 border border-sky-400/40'
+                                : 'rounded-full px-3 py-1 text-[11px] font-medium text-slate-400 hover:bg-[#0f172a] hover:text-white'}
+                        >
+                            {p.label}
+                        </Link>
+                    ))}
+                </div>
+
+                <h1 className="mt-6 text-4xl font-semibold tracking-tight text-white tabular-nums sm:text-5xl">
+                    {formatIdr(heroValue)}
+                </h1>
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                    <span className="inline-flex items-center rounded-full border border-blue-900 bg-[#0f172a] px-3.5 py-1 text-xs text-sky-200">
+                        {postedTransactionCount} posted transactions
+                    </span>
+                    <Link
+                        href={pendingReviewCount > 0 ? '/reconciliation' : '/transactions'}
+                        className="inline-flex items-center rounded-full border border-sky-400/40 bg-blue-950 px-3.5 py-1 text-xs font-medium text-sky-300 hover:bg-blue-900"
+                    >
+                        {pendingReviewCount} transactions waiting to be reviewed
                     </Link>
                 </div>
+            </div>
 
-                {recentAuditLogs.length === 0 ? (
-                    <div className="px-5 py-6 text-sm text-stone-600">
-                        No audit entries recorded yet. Sign-in, profile edits, and password updates appear here automatically.
+            <section aria-labelledby="trend-heading" className="mt-8 rounded-2xl border border-blue-950 bg-[#0f172a] p-5 sm:p-6">
+                <div className="flex items-center justify-between">
+                    <h2 id="trend-heading" className="text-sm font-semibold text-white">
+                        Net worth trend
+                    </h2>
+                    <Link href="/reports" className="text-xs font-medium text-sky-400 hover:underline">
+                        Full reports
+                    </Link>
+                </div>
+                <div className="mt-4 h-52 w-full">
+                    <Line data={lineData} options={lineOptions} />
+                </div>
+            </section>
+
+            <section aria-labelledby="categories-heading" className="mt-6 rounded-2xl border border-blue-950 bg-[#0f172a] p-5 sm:p-6">
+                <div className="flex items-center justify-between">
+                    <h2 id="categories-heading" className="text-sm font-semibold text-white">
+                        Spend by category
+                    </h2>
+                    <span className="text-xs text-sky-200">
+                        {formatIdr(expensesTotal)}
+                    </span>
+                </div>
+
+                <div className="mt-5 grid grid-cols-1 items-center gap-6 sm:grid-cols-12">
+                    <div className="mx-auto h-40 w-40 sm:col-span-4">
+                        <Doughnut data={doughnutData} options={doughnutOptions} />
                     </div>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-                            <thead className="border-b border-stone-200 bg-stone-50 text-xs font-semibold text-stone-700">
-                                <tr>
-                                    <th scope="col" className="px-5 py-3">Action</th>
-                                    <th scope="col" className="px-5 py-3">IP address</th>
-                                    <th scope="col" className="px-5 py-3">Recorded (UTC)</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-stone-200">
-                                {recentAuditLogs.map((log) => (
-                                    <tr key={log.id}>
-                                        <td className="px-5 py-3 font-medium text-stone-900">{log.action}</td>
-                                        <td className="px-5 py-3 text-stone-700 tabular-nums">{log.ip_address ?? 'n/a'}</td>
-                                        <td className="px-5 py-3 text-stone-700 tabular-nums">{log.created_at ?? 'n/a'}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                    <div className="space-y-3 sm:col-span-8">
+                        {categories.length === 0 ? (
+                            <p className="text-sm text-slate-300">
+                                No posted expenses in the current month yet.
+                            </p>
+                        ) : (
+                            categories.map((cat, idx) => {
+                                const totalNum = Number(expensesTotal) || 1;
+                                const pct = Math.min(100, Math.round((Number(cat.total) / totalNum) * 100));
+
+                                return (
+                                    <div key={cat.category_name}>
+                                        <div className="flex justify-between text-xs">
+                                            <span className="font-medium text-white">{cat.category_name}</span>
+                                            <span className="tabular-nums text-sky-200">{formatIdr(cat.total)}</span>
+                                        </div>
+                                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                                            <div
+                                                className="h-full rounded-full"
+                                                style={{
+                                                    width: `${pct}%`,
+                                                    backgroundColor: DOUGHNUT_COLORS[idx % DOUGHNUT_COLORS.length],
+                                                }}
+                                            />
+                                        </div>
+                                    </div>
+                                );
+                            })
+                        )}
                     </div>
-                )}
+                </div>
+            </section>
+
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <section aria-labelledby="merchants-heading" className="rounded-2xl border border-blue-950 bg-[#0f172a] p-5 sm:p-6">
+                    <h2 id="merchants-heading" className="text-sm font-semibold text-white">
+                        Top merchants
+                    </h2>
+                    {topMerchants.length === 0 ? (
+                        <p className="mt-4 text-sm text-slate-300">No merchant expenses recorded yet.</p>
+                    ) : (
+                        <ul className="mt-4 divide-y divide-blue-950">
+                            {topMerchants.map((m) => (
+                                <li key={m.name} className="flex items-center justify-between py-2.5 text-sm">
+                                    <span className="text-white truncate pr-3">{m.name}</span>
+                                    <span className="font-medium tabular-nums text-sky-300">{formatIdr(m.total)}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
+
+                <section aria-labelledby="recent-tx-heading" className="rounded-2xl border border-blue-950 bg-[#0f172a] p-5 sm:p-6">
+                    <div className="flex items-center justify-between">
+                        <h2 id="recent-tx-heading" className="text-sm font-semibold text-white">
+                            Recent transactions
+                        </h2>
+                        <Link href="/transactions" className="text-xs font-medium text-sky-400 hover:underline">
+                            View all
+                        </Link>
+                    </div>
+                    {recentTransactions.length === 0 ? (
+                        <p className="mt-4 text-sm text-slate-300">No transactions recorded yet.</p>
+                    ) : (
+                        <ul className="mt-4 divide-y divide-blue-950">
+                            {recentTransactions.map((tx) => (
+                                <li key={tx.id} className="flex items-center justify-between py-2.5 text-sm">
+                                    <div className="min-w-0 pr-3">
+                                        <p className="font-medium text-white truncate">{tx.description}</p>
+                                        <p className="text-xs text-slate-400">
+                                            {tx.transaction_date} | {tx.account_name ?? tx.transaction_type}
+                                        </p>
+                                    </div>
+                                    <span className="font-medium tabular-nums text-sky-300">
+                                        {formatIdr(tx.amount)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
+            </div>
+
+            <section
+                aria-labelledby="runtime-heading"
+                className="mt-6 rounded-2xl border border-blue-950 bg-[#0f172a] p-5 sm:p-6"
+            >
+                <h2 id="runtime-heading" className="text-sm font-semibold text-white">
+                    System status ({appName})
+                </h2>
+
+                <dl className="mt-4 grid grid-cols-2 gap-4 text-xs sm:grid-cols-3">
+                    <div>
+                        <dt className="text-slate-400">Active milestone</dt>
+                        <dd className="mt-0.5 font-medium text-white">{milestone}</dd>
+                    </div>
+                    <div>
+                        <dt className="text-slate-400">Base currency</dt>
+                        <dd className="mt-0.5 font-medium text-white">{baseCurrency}</dd>
+                    </div>
+                    <div>
+                        <dt className="text-slate-400">Timezones (DB / UI)</dt>
+                        <dd className="mt-0.5 font-medium text-white">
+                            {storageTimezone} / {displayTimezone}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt className="text-slate-400">Queue / AI</dt>
+                        <dd className="mt-0.5 font-medium text-white">
+                            {queueDriver} / {aiEnabled ? 'Enabled' : 'Disabled'}
+                        </dd>
+                    </div>
+                    <div className="col-span-2">
+                        <dt className="text-slate-400">Recent security audit events</dt>
+                        <dd className="mt-0.5 font-medium text-white">
+                            {recentAuditLogs.length === 0
+                                ? 'No audit events recorded yet.'
+                                : `${recentAuditLogs.length} recent events logged (${recentAuditLogs[0]?.action})`}
+                        </dd>
+                    </div>
+                </dl>
             </section>
         </AppLayout>
     );

@@ -44,33 +44,33 @@ export default function Index({ budgets, goals, categories }: PlanningPageProps)
         <AppLayout>
             <Head title="Planning" />
 
-            <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
+            <h1 className="text-2xl font-semibold tracking-tight text-white">
                 Budgets and financial goals
             </h1>
-            <p className="mt-2 text-sm leading-6 text-stone-700">
+            <p className="mt-2 text-sm leading-6 text-slate-300">
                 Track category budgets against posted ledger expenses and monitor savings/debt targets.
             </p>
 
             <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <section aria-labelledby="budgets-heading" className="rounded-lg border border-stone-300 bg-white p-6">
-                    <h2 id="budgets-heading" className="text-base font-semibold text-stone-900">
+                <section aria-labelledby="budgets-heading" className="rounded-lg border border-blue-900 bg-[#0f172a] p-6">
+                    <h2 id="budgets-heading" className="text-base font-semibold text-white">
                         Budgets ({budgets.length})
                     </h2>
 
-                    <form onSubmit={submitBudget} className="mt-4 space-y-3 border-b border-stone-200 pb-4">
+                    <form onSubmit={submitBudget} className="mt-4 space-y-3 border-b border-blue-950 pb-4">
                         <input
                             type="text"
                             placeholder="Budget name (e.g. Dining)"
                             value={budgetForm.data.name}
                             onChange={(e) => budgetForm.setData('name', e.target.value)}
                             required
-                            className="block min-h-10 w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
+                            className="block min-h-10 w-full rounded-md border border-blue-900 px-3 py-2 text-sm"
                         />
                         <div className="grid grid-cols-2 gap-3">
                             <select
                                 value={budgetForm.data.category_id}
                                 onChange={(e) => budgetForm.setData('category_id', e.target.value)}
-                                className="block min-h-10 w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
+                                className="block min-h-10 w-full rounded-md border border-blue-900 px-3 py-2 text-sm"
                             >
                                 <option value="">All expense categories</option>
                                 {categories.map((c) => (
@@ -83,31 +83,31 @@ export default function Index({ budgets, goals, categories }: PlanningPageProps)
                                 value={budgetForm.data.amount_limit}
                                 onChange={(e) => budgetForm.setData('amount_limit', e.target.value)}
                                 required
-                                className="block min-h-10 w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
+                                className="block min-h-10 w-full rounded-md border border-blue-900 px-3 py-2 text-sm"
                             />
                         </div>
                         <button
                             type="submit"
                             disabled={budgetForm.processing}
-                            className="inline-flex min-h-10 items-center rounded-md bg-stone-900 px-4 py-2 text-xs font-medium text-white hover:bg-stone-800"
+                            className="inline-flex min-h-10 items-center rounded-md bg-blue-900 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800"
                         >
                             Create budget
                         </button>
                     </form>
 
                     {budgets.length === 0 ? (
-                        <p className="mt-4 text-sm text-stone-600">No budgets configured yet.</p>
+                        <p className="mt-4 text-sm text-slate-400">No budgets configured yet.</p>
                     ) : (
-                        <ul className="mt-4 divide-y divide-stone-200">
+                        <ul className="mt-4 divide-y divide-blue-950">
                             {budgets.map((b) => (
                                 <li key={b.id} className="py-3 text-sm">
                                     <div className="flex items-center justify-between">
-                                        <span className="font-semibold text-stone-900">{b.name}</span>
-                                        <span className="text-xs font-medium text-stone-700">
+                                        <span className="font-semibold text-white">{b.name}</span>
+                                        <span className="text-xs font-medium text-slate-300">
                                             {b.utilization_percent}% used
                                         </span>
                                     </div>
-                                    <p className="mt-1 text-xs text-stone-600">
+                                    <p className="mt-1 text-xs text-slate-400">
                                         Spent {b.currency_code} {b.spent_amount} of {b.amount_limit} ({b.start_date} to {b.end_date})
                                     </p>
                                 </li>
@@ -116,19 +116,19 @@ export default function Index({ budgets, goals, categories }: PlanningPageProps)
                     )}
                 </section>
 
-                <section aria-labelledby="goals-heading" className="rounded-lg border border-stone-300 bg-white p-6">
-                    <h2 id="goals-heading" className="text-base font-semibold text-stone-900">
+                <section aria-labelledby="goals-heading" className="rounded-lg border border-blue-900 bg-[#0f172a] p-6">
+                    <h2 id="goals-heading" className="text-base font-semibold text-white">
                         Financial goals ({goals.length})
                     </h2>
 
-                    <form onSubmit={submitGoal} className="mt-4 space-y-3 border-b border-stone-200 pb-4">
+                    <form onSubmit={submitGoal} className="mt-4 space-y-3 border-b border-blue-950 pb-4">
                         <input
                             type="text"
                             placeholder="Goal name (e.g. Emergency Fund)"
                             value={goalForm.data.name}
                             onChange={(e) => goalForm.setData('name', e.target.value)}
                             required
-                            className="block min-h-10 w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
+                            className="block min-h-10 w-full rounded-md border border-blue-900 px-3 py-2 text-sm"
                         />
                         <div className="grid grid-cols-2 gap-3">
                             <input
@@ -137,38 +137,38 @@ export default function Index({ budgets, goals, categories }: PlanningPageProps)
                                 value={goalForm.data.target_amount}
                                 onChange={(e) => goalForm.setData('target_amount', e.target.value)}
                                 required
-                                className="block min-h-10 w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
+                                className="block min-h-10 w-full rounded-md border border-blue-900 px-3 py-2 text-sm"
                             />
                             <input
                                 type="text"
                                 placeholder="Current amount"
                                 value={goalForm.data.current_amount}
                                 onChange={(e) => goalForm.setData('current_amount', e.target.value)}
-                                className="block min-h-10 w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
+                                className="block min-h-10 w-full rounded-md border border-blue-900 px-3 py-2 text-sm"
                             />
                         </div>
                         <button
                             type="submit"
                             disabled={goalForm.processing}
-                            className="inline-flex min-h-10 items-center rounded-md bg-stone-900 px-4 py-2 text-xs font-medium text-white hover:bg-stone-800"
+                            className="inline-flex min-h-10 items-center rounded-md bg-blue-900 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800"
                         >
                             Create goal
                         </button>
                     </form>
 
                     {goals.length === 0 ? (
-                        <p className="mt-4 text-sm text-stone-600">No financial goals created yet.</p>
+                        <p className="mt-4 text-sm text-slate-400">No financial goals created yet.</p>
                     ) : (
-                        <ul className="mt-4 divide-y divide-stone-200">
+                        <ul className="mt-4 divide-y divide-blue-950">
                             {goals.map((g) => (
                                 <li key={g.id} className="py-3 text-sm">
                                     <div className="flex items-center justify-between">
-                                        <span className="font-semibold text-stone-900">{g.name}</span>
-                                        <span className="rounded bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-800">
+                                        <span className="font-semibold text-white">{g.name}</span>
+                                        <span className="rounded bg-blue-950 px-2 py-0.5 text-xs font-medium text-slate-100">
                                             {g.status} ({g.progress_percent}%)
                                         </span>
                                     </div>
-                                    <p className="mt-1 text-xs text-stone-600">
+                                    <p className="mt-1 text-xs text-slate-400">
                                         {g.currency_code} {g.current_amount} / {g.target_amount}
                                     </p>
                                 </li>

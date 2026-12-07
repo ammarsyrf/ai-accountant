@@ -11,6 +11,7 @@ use App\Domains\Integrations\Jobs\SyncConnectedAccountJob;
 use App\Domains\Integrations\Models\ConnectedAccount;
 use App\Domains\Integrations\Models\SyncCursor;
 use App\Domains\Integrations\Models\SyncRun;
+use App\Domains\Transactions\Models\Transaction;
 use App\Models\User;
 use App\Support\Security\EncryptedCredential;
 use Illuminate\Support\Facades\Http;
@@ -111,6 +112,8 @@ it('syncs gmail messages incrementally with cursor, filters noise, and stays ide
     $gm1 = SourceMessage::query()->where('external_message_id', 'gm-1')->firstOrFail();
     expect($gm1->has_attachments)->toBeTrue()
         ->and($gm1->attachment_metadata[0]['filename'])->toBe('receipt.pdf');
+
+    expect(Transaction::query()->where('user_id', $owner->id)->where('amount', '150000.00')->exists())->toBeTrue();
 
     $cursor = SyncCursor::query()
         ->where('connected_account_id', $gmailAccount->id)

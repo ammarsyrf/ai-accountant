@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Domains\Transactions\Models\FinancialAccount;
 use App\Http\Resources\Identity\UserResource;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -32,6 +33,20 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'status' => fn (): ?string => $request->session()->get('status'),
             ],
+            'quickAddAccounts' => fn (): array => $request->user()
+                ? FinancialAccount::query()
+                    ->forOwner($request->user())
+                    ->where('is_active', true)
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'account_type'])
+                    ->map(fn (FinancialAccount $a): array => [
+                        'id' => $a->id,
+                        'name' => $a->name,
+                        'account_type' => $a->account_type->value,
+                    ])
+                    ->values()
+                    ->all()
+                : [],
         ];
     }
 }

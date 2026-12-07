@@ -20,6 +20,12 @@ export interface AuditLogItem {
     created_at: string | null;
 }
 
+export interface QuickAddAccountOption {
+    id: number;
+    name: string;
+    account_type: string;
+}
+
 export interface SharedInertiaProps {
     auth: {
         user: AuthUser | null;
@@ -27,5 +33,6 @@ export interface SharedInertiaProps {
     flash: {
         status: string | null;
     };
+    quickAddAccounts?: QuickAddAccountOption[];
     [key: string]: unknown;
 }

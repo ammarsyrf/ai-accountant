@@ -2,6 +2,11 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import Status from '../Status';
 
+vi.mock('react-chartjs-2', () => ({
+    Line: () => <div data-testid="net-worth-line-chart" />,
+    Doughnut: () => <div data-testid="spend-doughnut-chart" />,
+}));
+
 vi.mock('@inertiajs/react', () => ({
     Head: ({ title }: { title: string }) => <title>{title}</title>,
     Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
@@ -45,9 +50,12 @@ describe('Workspace Status page', () => {
             />,
         );
 
-        expect(screen.getByRole('heading', { level: 1, name: /identity and security workspace/i })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+        expect(screen.getByText('Net worth trend')).toBeInTheDocument();
+        expect(screen.getByText('Spend by category')).toBeInTheDocument();
+        expect(screen.getByTestId('net-worth-line-chart')).toBeInTheDocument();
+        expect(screen.getByTestId('spend-doughnut-chart')).toBeInTheDocument();
         expect(screen.getByText('IDR')).toBeInTheDocument();
-        expect(screen.getByText('Asia/Jakarta')).toBeInTheDocument();
-        expect(screen.getByText(/no audit entries recorded yet/i)).toBeInTheDocument();
+        expect(screen.getByText('No audit events recorded yet.')).toBeInTheDocument();
     });
 });

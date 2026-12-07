@@ -13,6 +13,7 @@ use App\Domains\AI\Models\ExtractionResult;
 use App\Domains\AI\Providers\DeterministicExtractionFallback;
 use App\Domains\Documents\Models\Document;
 use App\Domains\Identity\Services\AuditLogger;
+use App\Domains\Ingestion\Models\SourceMessage;
 use App\Models\User;
 use Illuminate\Http\Request;
 
@@ -28,44 +29,91 @@ final class AiExtractionPipelineService
 
     public function extractFromDocument(User $owner, Document $document, ?Request $request = null): ExtractionResult
     {
-        $rawText = trim((string) ($document->extracted_text ?? ''));
+        return $this->extractText(
+            owner: $owner,
+            rawText: (string) ($document->extracted_text ?? ''),
+            documentId: $document->id,
+            sourceMessageId: $document->source_message_id,
+            context: [
+                'document_type' => $document->document_type->value,
+                'filename' => $document->original_filename,
+            ],
+            feature: 'document_extraction',
+            request: $request,
+        );
+    }
+
+    public function extractFromSourceMessage(User $owner, SourceMessage $message, ?Request $request = null): ExtractionResult
+    {
+        $combined = implode("\n", array_filter([
+            $message->sender !== null ? "From: {$message->sender}" : null,
+            $message->subject !== null ? "Subject: {$message->subject}" : null,
+            $message->received_at !== null ? 'Date: '.$message->received_at->toDateString() : null,
+            $message->snippet,
+        ]));
+
+        return $this->extractText(
+            owner: $owner,
+            rawText: $combined,
+            documentId: null,
+            sourceMessageId: $message->id,
+            context: [
+                'source' => 'email_message',
+                'sender' => $message->sender,
+                'subject' => $message->subject,
+            ],
+            feature: 'email_extraction',
+            request: $request,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function extractText(
+        User $owner,
+        string $rawText,
+        ?int $documentId,
+        ?int $sourceMessageId,
+        array $context,
+        string $feature,
+        ?Request $request,
+    ): ExtractionResult {
+        $trimmed = trim($rawText);
         $text = config('ai.redact_sensitive_inputs', true)
-            ? $this->redactSecrets($rawText)
-            : $rawText;
+            ? $this->redactSecrets($trimmed)
+            : $trimmed;
 
         $aiEnabled = (bool) config('ai.enabled', false)
             && (string) config('ai.gemini.api_key', '') !== '';
 
         if (! $aiEnabled) {
-            return $this->runFallbackOrSkip($owner, $document, $text, 'AI_DISABLED', 'AI extraction is disabled.', $request);
+            return $this->runFallbackOrSkip($owner, $documentId, $sourceMessageId, $text, 'AI_DISABLED', 'AI extraction is disabled.', $request);
         }
 
         try {
             $this->budgetGuard->ensureWithinBudget($owner);
 
-            $response = $this->provider->extractStructured($text, [
-                'document_type' => $document->document_type->value,
-                'filename' => $document->original_filename,
-            ]);
+            $response = $this->provider->extractStructured($text, $context);
 
             $this->budgetGuard->recordUsage(
                 owner: $owner,
                 provider: $response->provider,
                 model: $response->model,
-                feature: 'document_extraction',
+                feature: $feature,
                 promptTokens: $response->promptTokens,
                 completionTokens: $response->completionTokens,
                 totalTokens: $response->totalTokens,
                 status: 'success',
             );
 
-            return $this->persistValidatedResponse($owner, $document, $response, $request);
+            return $this->persistValidatedResponse($owner, $documentId, $sourceMessageId, $response, $request);
         } catch (AiProviderException $e) {
             $this->budgetGuard->recordUsage(
                 owner: $owner,
                 provider: $this->provider->provider(),
                 model: (string) config('ai.gemini.model', 'gemini-2.5-flash'),
-                feature: 'document_extraction',
+                feature: $feature,
                 promptTokens: 0,
                 completionTokens: 0,
                 totalTokens: 0,
@@ -75,8 +123,8 @@ final class AiExtractionPipelineService
 
             $result = ExtractionResult::query()->create([
                 'user_id' => $owner->id,
-                'document_id' => $document->id,
-                'source_message_id' => $document->source_message_id,
+                'document_id' => $documentId,
+                'source_message_id' => $sourceMessageId,
                 'provider' => $this->provider->provider(),
                 'model' => (string) config('ai.gemini.model', 'gemini-2.5-flash'),
                 'prompt_version' => (string) config('ai.prompt_version', 'v1'),
@@ -101,7 +149,8 @@ final class AiExtractionPipelineService
 
     private function runFallbackOrSkip(
         User $owner,
-        Document $document,
+        ?int $documentId,
+        ?int $sourceMessageId,
         string $text,
         string $reasonCode,
         string $reasonMessage,
@@ -109,13 +158,13 @@ final class AiExtractionPipelineService
     ): ExtractionResult {
         $fallbackResponse = $this->fallback->extract($text);
         if ($fallbackResponse !== null) {
-            return $this->persistValidatedResponse($owner, $document, $fallbackResponse, $request);
+            return $this->persistValidatedResponse($owner, $documentId, $sourceMessageId, $fallbackResponse, $request);
         }
 
         return ExtractionResult::query()->create([
             'user_id' => $owner->id,
-            'document_id' => $document->id,
-            'source_message_id' => $document->source_message_id,
+            'document_id' => $documentId,
+            'source_message_id' => $sourceMessageId,
             'provider' => 'none',
             'model' => 'disabled',
             'prompt_version' => (string) config('ai.prompt_version', 'v1'),
@@ -129,7 +178,8 @@ final class AiExtractionPipelineService
 
     private function persistValidatedResponse(
         User $owner,
-        Document $document,
+        ?int $documentId,
+        ?int $sourceMessageId,
         AiExtractionResponse $response,
         ?Request $request,
     ): ExtractionResult {
@@ -142,8 +192,8 @@ final class AiExtractionPipelineService
 
         $result = ExtractionResult::query()->create([
             'user_id' => $owner->id,
-            'document_id' => $document->id,
-            'source_message_id' => $document->source_message_id,
+            'document_id' => $documentId,
+            'source_message_id' => $sourceMessageId,
             'provider' => $response->provider,
             'model' => $response->model,
             'prompt_version' => (string) config('ai.prompt_version', 'v1'),

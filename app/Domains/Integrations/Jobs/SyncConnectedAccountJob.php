@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Integrations\Jobs;
 
 use App\Domains\Ingestion\Services\EmailIngestionService;
+use App\Domains\Ingestion\Services\EmailTransactionProcessor;
 use App\Domains\Integrations\Enums\SyncRunStatus;
 use App\Domains\Integrations\Models\SyncRun;
 use App\Domains\Integrations\Services\OAuthTokenManager;
@@ -30,9 +31,13 @@ final class SyncConnectedAccountJob implements ShouldQueue
         public readonly int $syncRunId,
     ) {}
 
-    public function handle(OAuthTokenManager $tokenManager, ?EmailIngestionService $ingestionService = null): void
-    {
+    public function handle(
+        OAuthTokenManager $tokenManager,
+        ?EmailIngestionService $ingestionService = null,
+        ?EmailTransactionProcessor $processor = null,
+    ): void {
         $ingestionService ??= app(EmailIngestionService::class);
+        $processor ??= app(EmailTransactionProcessor::class);
         $syncRun = SyncRun::query()->with('connectedAccount')->find($this->syncRunId);
         if (! $syncRun instanceof SyncRun || $syncRun->connectedAccount === null) {
             return;
@@ -51,6 +56,7 @@ final class SyncConnectedAccountJob implements ShouldQueue
             $account = $syncRun->connectedAccount;
             $accessToken = $tokenManager->ensureValidAccessToken($account);
             $stats = $ingestionService->syncAccount($account, $syncRun, $accessToken);
+            $processor->processQueuedForAccount($account);
 
             $account->forceFill(['last_synced_at' => now()])->save();
 
