@@ -15,7 +15,7 @@ it('renders the authenticated workspace Inertia status page', function (): void 
         ->assertHeader('X-Correlation-Id')
         ->assertInertia(fn (Assert $page) => $page
             ->component('Foundation/Status')
-            ->where('milestone', 'M8 AI Engine')
+            ->where('milestone', 'M14 V1 Release Candidate')
             ->where('baseCurrency', 'IDR')
             ->where('storageTimezone', 'UTC')
             ->where('displayTimezone', 'Asia/Jakarta')
@@ -33,7 +33,7 @@ it('returns the standard JSON envelope and correlation id from /api/v1/health', 
             'success' => true,
             'data' => [
                 'status' => 'ok',
-                'milestone' => 'M8',
+                'milestone' => 'M14',
                 'currency' => 'IDR',
                 'timezone' => 'UTC',
             ],

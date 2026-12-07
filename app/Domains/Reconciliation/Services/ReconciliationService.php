@@ -1,0 +1,252 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Reconciliation\Services;
+
+use App\Domains\Accounting\Exceptions\LedgerException;
+use App\Domains\AI\Models\ExtractionItem;
+use App\Domains\Identity\Services\AuditLogger;
+use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
+use App\Domains\Reconciliation\Enums\ReconciliationMatchType;
+use App\Domains\Reconciliation\Models\ReconciliationMatch;
+use App\Domains\Transactions\Enums\TransactionStatus;
+use App\Domains\Transactions\Enums\TransactionType;
+use App\Domains\Transactions\Models\Transaction;
+use App\Domains\Transactions\Services\TransactionService;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+final class ReconciliationService
+{
+    public function __construct(
+        private readonly DeduplicationService $deduplication,
+        private readonly TransactionService $transactions,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    public function evaluateExtractionItem(
+        User $owner,
+        ExtractionItem $item,
+        ?int $financialAccountId = null,
+        ?Request $request = null,
+    ): ReconciliationMatch {
+        if ($item->user_id !== $owner->id) {
+            throw new LedgerException('Extraction item does not belong to you.');
+        }
+
+        $existing = ReconciliationMatch::query()
+            ->where('extraction_item_id', $item->id)
+            ->first();
+
+        if ($existing instanceof ReconciliationMatch) {
+            return $existing;
+        }
+
+        return DB::transaction(function () use ($owner, $item, $financialAccountId, $request): ReconciliationMatch {
+            $exactMatches = $this->deduplication->findExactDuplicates($owner, $item);
+
+            if ($exactMatches->count() === 1) {
+                /** @var Transaction $target */
+                $target = $exactMatches->first();
+                $this->deduplication->attachEvidence($target, $item);
+
+                $match = ReconciliationMatch::query()->create([
+                    'user_id' => $owner->id,
+                    'extraction_item_id' => $item->id,
+                    'matched_transaction_id' => $target->id,
+                    'match_type' => ReconciliationMatchType::ExactDuplicate,
+                    'status' => ReconciliationMatchStatus::AutoMatched,
+                    'confidence' => '1.0000',
+                    'reason' => 'Exact reference, source, or document checksum matched existing transaction.',
+                    'resolved_at' => now(),
+                ]);
+
+                $this->audit->record(
+                    action: 'reconciliation.auto_deduplicated',
+                    actor: $owner,
+                    auditable: $match,
+                    newValues: ['matched_transaction_id' => $target->id],
+                    request: $request,
+                );
+
+                return $match;
+            }
+
+            if ($exactMatches->count() > 1) {
+                return ReconciliationMatch::query()->create([
+                    'user_id' => $owner->id,
+                    'extraction_item_id' => $item->id,
+                    'match_type' => ReconciliationMatchType::AmbiguousReference,
+                    'status' => ReconciliationMatchStatus::NeedsReview,
+                    'confidence' => '0.5000',
+                    'reason' => 'Multiple existing transactions match the same reference or checksum.',
+                    'candidate_transaction_ids' => $exactMatches->pluck('id')->values()->all(),
+                ]);
+            }
+
+            $fuzzyMatches = $this->deduplication->findFuzzyCandidates($owner, $item);
+            if ($fuzzyMatches->isNotEmpty()) {
+                return ReconciliationMatch::query()->create([
+                    'user_id' => $owner->id,
+                    'extraction_item_id' => $item->id,
+                    'matched_transaction_id' => $fuzzyMatches->first()?->id,
+                    'match_type' => ReconciliationMatchType::FuzzySimilarity,
+                    'status' => ReconciliationMatchStatus::NeedsReview,
+                    'confidence' => '0.7500',
+                    'reason' => 'Similar amount, currency, and date window matched; review required before creating or merging.',
+                    'candidate_transaction_ids' => $fuzzyMatches->pluck('id')->values()->all(),
+                ]);
+            }
+
+            $candidateTxn = $this->createCandidateTransaction($owner, $item, $financialAccountId);
+
+            return ReconciliationMatch::query()->create([
+                'user_id' => $owner->id,
+                'extraction_item_id' => $item->id,
+                'matched_transaction_id' => $candidateTxn->id,
+                'match_type' => ReconciliationMatchType::NewCandidate,
+                'status' => ReconciliationMatchStatus::Resolved,
+                'confidence' => $item->confidence !== null ? (string) $item->confidence : null,
+                'reason' => 'No duplicate or competing candidate found; created unposted candidate transaction.',
+                'resolved_at' => now(),
+            ]);
+        });
+    }
+
+    public function approveMatch(
+        User $owner,
+        ReconciliationMatch $match,
+        int $targetTransactionId,
+        ?Request $request = null,
+    ): ReconciliationMatch {
+        if (! $match->isOwnedBy($owner)) {
+            throw new LedgerException('You do not own this reconciliation match.');
+        }
+
+        if ($match->status !== ReconciliationMatchStatus::NeedsReview) {
+            throw new LedgerException('Only matches needing review can be approved.');
+        }
+
+        $target = Transaction::query()
+            ->forOwner($owner)
+            ->find($targetTransactionId);
+
+        if (! $target instanceof Transaction) {
+            throw new LedgerException('Target transaction not found.');
+        }
+
+        return DB::transaction(function () use ($owner, $match, $target, $request): ReconciliationMatch {
+            if ($match->extractionItem !== null) {
+                $this->deduplication->attachEvidence($target, $match->extractionItem);
+            }
+
+            $match->forceFill([
+                'matched_transaction_id' => $target->id,
+                'status' => ReconciliationMatchStatus::Approved,
+                'resolved_at' => now(),
+            ])->save();
+
+            $this->audit->record(
+                action: 'reconciliation.match_approved',
+                actor: $owner,
+                auditable: $match,
+                newValues: ['matched_transaction_id' => $target->id],
+                request: $request,
+            );
+
+            return $match->fresh() ?? $match;
+        });
+    }
+
+    public function createNewFromMatch(
+        User $owner,
+        ReconciliationMatch $match,
+        ?int $financialAccountId = null,
+        ?Request $request = null,
+    ): ReconciliationMatch {
+        if (! $match->isOwnedBy($owner)) {
+            throw new LedgerException('You do not own this reconciliation match.');
+        }
+
+        if ($match->status !== ReconciliationMatchStatus::NeedsReview || $match->extractionItem === null) {
+            throw new LedgerException('Only reviewable extraction matches can create a new candidate transaction.');
+        }
+
+        return DB::transaction(function () use ($owner, $match, $financialAccountId, $request): ReconciliationMatch {
+            $txn = $this->createCandidateTransaction($owner, $match->extractionItem, $financialAccountId);
+
+            $match->forceFill([
+                'matched_transaction_id' => $txn->id,
+                'status' => ReconciliationMatchStatus::Resolved,
+                'resolved_at' => now(),
+            ])->save();
+
+            $this->audit->record(
+                action: 'reconciliation.candidate_created',
+                actor: $owner,
+                auditable: $match,
+                newValues: ['matched_transaction_id' => $txn->id],
+                request: $request,
+            );
+
+            return $match->fresh() ?? $match;
+        });
+    }
+
+    public function rejectMatch(
+        User $owner,
+        ReconciliationMatch $match,
+        ?Request $request = null,
+    ): ReconciliationMatch {
+        if (! $match->isOwnedBy($owner)) {
+            throw new LedgerException('You do not own this reconciliation match.');
+        }
+
+        if ($match->status !== ReconciliationMatchStatus::NeedsReview) {
+            throw new LedgerException('Only matches needing review can be rejected.');
+        }
+
+        $match->forceFill([
+            'status' => ReconciliationMatchStatus::Rejected,
+            'resolved_at' => now(),
+        ])->save();
+
+        $this->audit->record(
+            action: 'reconciliation.match_rejected',
+            actor: $owner,
+            auditable: $match,
+            newValues: ['status' => ReconciliationMatchStatus::Rejected->value],
+            request: $request,
+        );
+
+        return $match->fresh() ?? $match;
+    }
+
+    private function createCandidateTransaction(
+        User $owner,
+        ExtractionItem $item,
+        ?int $financialAccountId,
+    ): Transaction {
+        $type = TransactionType::tryFrom($item->transaction_type) ?? TransactionType::Expense;
+        $date = $item->transaction_date?->toDateString() ?? now()->utc()->toDateString();
+        $amount = $item->amount !== null ? (string) $item->amount : '0.00';
+
+        $txn = $this->transactions->createManual($owner, [
+            'transaction_type' => $type,
+            'transaction_date' => $date,
+            'description' => $item->description ?? ($item->merchant ? "Extracted: {$item->merchant}" : 'Extracted candidate'),
+            'amount' => $amount,
+            'financial_account_id' => $financialAccountId,
+            'merchant_name' => $item->merchant,
+            'external_reference' => $item->reference,
+            'status' => TransactionStatus::Candidate,
+            'auto_post' => false,
+        ]);
+
+        $this->deduplication->attachEvidence($txn, $item);
+
+        return $txn;
+    }
+}

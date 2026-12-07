@@ -6,12 +6,17 @@ use App\Http\Controllers\Api\V1\Accounting\AccountingPeriodController;
 use App\Http\Controllers\Api\V1\Accounting\ChartOfAccountController;
 use App\Http\Controllers\Api\V1\Accounting\JournalController;
 use App\Http\Controllers\Api\V1\AI\AiExtractionController;
+use App\Http\Controllers\Api\V1\Assistant\AssistantController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Documents\DocumentController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Identity\AuditLogController;
+use App\Http\Controllers\Api\V1\Imports\ImportController;
 use App\Http\Controllers\Api\V1\Ingestion\IngestionController;
 use App\Http\Controllers\Api\V1\Integrations\IntegrationController;
+use App\Http\Controllers\Api\V1\Planning\PlanningController;
+use App\Http\Controllers\Api\V1\Reconciliation\ReconciliationController;
+use App\Http\Controllers\Api\V1\Reports\ReportController;
 use App\Http\Controllers\Api\V1\Transactions\CategoryController;
 use App\Http\Controllers\Api\V1\Transactions\FinancialAccountController;
 use App\Http\Controllers\Api\V1\Transactions\TransactionController;
@@ -98,6 +103,46 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/extractions', [AiExtractionController::class, 'index'])->name('api.v1.ai.extractions.index');
             Route::post('/documents/{document}/extract', [AiExtractionController::class, 'extractDocument'])->name('api.v1.ai.documents.extract');
             Route::get('/usage', [AiExtractionController::class, 'usage'])->name('api.v1.ai.usage');
+            Route::get('/conversations', [AssistantController::class, 'index'])->name('api.v1.ai.conversations.index');
+            Route::post('/conversations', [AssistantController::class, 'store'])->name('api.v1.ai.conversations.store');
+            Route::get('/conversations/{aiConversation}', [AssistantController::class, 'show'])->name('api.v1.ai.conversations.show');
+            Route::post('/conversations/{aiConversation}/messages', [AssistantController::class, 'ask'])->name('api.v1.ai.conversations.messages.store');
         });
+
+        Route::prefix('reconciliation')->group(function (): void {
+            Route::get('/matches', [ReconciliationController::class, 'index'])->name('api.v1.reconciliation.matches.index');
+            Route::post('/extraction-items/{extractionItem}/evaluate', [ReconciliationController::class, 'evaluateItem'])->name('api.v1.reconciliation.evaluate');
+            Route::post('/matches/{reconciliationMatch}/approve', [ReconciliationController::class, 'approve'])->name('api.v1.reconciliation.approve');
+            Route::post('/matches/{reconciliationMatch}/create-new', [ReconciliationController::class, 'createNew'])->name('api.v1.reconciliation.create-new');
+            Route::post('/matches/{reconciliationMatch}/reject', [ReconciliationController::class, 'reject'])->name('api.v1.reconciliation.reject');
+        });
+
+        Route::prefix('imports')->group(function (): void {
+            Route::get('/', [ImportController::class, 'index'])->name('api.v1.imports.index');
+            Route::post('/', [ImportController::class, 'store'])->name('api.v1.imports.store');
+            Route::get('/{importBatch}', [ImportController::class, 'show'])->name('api.v1.imports.show');
+            Route::post('/{importBatch}/upload', [ImportController::class, 'upload'])->name('api.v1.imports.upload');
+            Route::post('/{importBatch}/preview', [ImportController::class, 'preview'])->name('api.v1.imports.preview');
+            Route::put('/{importBatch}/mapping', [ImportController::class, 'mapping'])->name('api.v1.imports.mapping');
+            Route::post('/{importBatch}/validate', [ImportController::class, 'validateBatch'])->name('api.v1.imports.validate');
+            Route::post('/{importBatch}/commit', [ImportController::class, 'commit'])->name('api.v1.imports.commit');
+            Route::post('/{importBatch}/cancel', [ImportController::class, 'cancel'])->name('api.v1.imports.cancel');
+        });
+
+        Route::prefix('reports')->group(function (): void {
+            Route::get('/dashboard', [ReportController::class, 'dashboard'])->name('api.v1.reports.dashboard');
+            Route::get('/income-statement', [ReportController::class, 'incomeStatement'])->name('api.v1.reports.income-statement');
+            Route::get('/balance-sheet', [ReportController::class, 'balanceSheet'])->name('api.v1.reports.balance-sheet');
+            Route::get('/cash-flow', [ReportController::class, 'cashFlow'])->name('api.v1.reports.cash-flow');
+            Route::get('/net-worth', [ReportController::class, 'netWorth'])->name('api.v1.reports.net-worth');
+            Route::get('/expenses', [ReportController::class, 'expenses'])->name('api.v1.reports.expenses');
+        });
+
+        Route::get('/budgets', [PlanningController::class, 'budgets'])->name('api.v1.budgets.index');
+        Route::post('/budgets', [PlanningController::class, 'storeBudget'])->name('api.v1.budgets.store');
+        Route::patch('/budgets/{budget}', [PlanningController::class, 'updateBudget'])->name('api.v1.budgets.update');
+        Route::get('/financial-goals', [PlanningController::class, 'goals'])->name('api.v1.financial-goals.index');
+        Route::post('/financial-goals', [PlanningController::class, 'storeGoal'])->name('api.v1.financial-goals.store');
+        Route::patch('/financial-goals/{financialGoal}', [PlanningController::class, 'updateGoal'])->name('api.v1.financial-goals.update');
     });
 });

@@ -1,0 +1,84 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import Index from '../Index';
+
+vi.mock('@inertiajs/react', () => ({
+    Head: ({ title }: { title: string }) => <title>{title}</title>,
+    Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
+        <a href={href} className={className}>{children}</a>
+    ),
+    useForm: () => ({
+        data: { name: '', category_id: '', start_date: '2026-12-01', end_date: '2026-12-31', amount_limit: '', target_amount: '', current_amount: '0', target_date: '' },
+        setData: vi.fn(),
+        post: vi.fn(),
+        reset: vi.fn(),
+        processing: false,
+    }),
+    usePage: () => ({
+        url: '/planning',
+        props: {
+            auth: {
+                user: {
+                    id: 1,
+                    name: 'Owner',
+                    email: 'owner@domain.com',
+                    timezone: 'Asia/Jakarta',
+                    locale: 'id',
+                    last_login_at: null,
+                    created_at: null,
+                },
+            },
+            flash: { status: null },
+        },
+    }),
+}));
+
+describe('Planning Index page', () => {
+    it('renders budget utilization and financial goal progress', () => {
+        render(
+            <Index
+                categories={[]}
+                budgets={[
+                    {
+                        id: 1,
+                        category_id: null,
+                        category_name: null,
+                        name: 'Monthly Dining',
+                        period_type: 'monthly',
+                        start_date: '2026-12-01',
+                        end_date: '2026-12-31',
+                        amount_limit: '2000000.00',
+                        spent_amount: '500000.00',
+                        remaining_amount: '1500000.00',
+                        utilization_percent: '25.00',
+                        alert_threshold_percent: 80,
+                        is_over_budget: false,
+                        is_near_limit: false,
+                        currency_code: 'IDR',
+                        is_active: true,
+                    },
+                ]}
+                goals={[
+                    {
+                        id: 1,
+                        linked_financial_account_id: null,
+                        name: 'Emergency Fund',
+                        target_amount: '50000000.00',
+                        current_amount: '25000000.00',
+                        remaining_amount: '25000000.00',
+                        progress_percent: '50.00',
+                        currency_code: 'IDR',
+                        target_date: '2027-12-31',
+                        status: 'active',
+                        notes: null,
+                    },
+                ]}
+            />,
+        );
+
+        expect(screen.getByText('Monthly Dining')).toBeInTheDocument();
+        expect(screen.getByText('25.00% used')).toBeInTheDocument();
+        expect(screen.getByText('Emergency Fund')).toBeInTheDocument();
+        expect(screen.getByText('active (50.00%)')).toBeInTheDocument();
+    });
+});

@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Web\Accounting\AccountingOverviewController;
 use App\Http\Controllers\Web\AI\AiWorkspaceController;
+use App\Http\Controllers\Web\Assistant\AssistantWorkspaceController;
 use App\Http\Controllers\Web\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Web\Auth\OwnerSetupController;
 use App\Http\Controllers\Web\Documents\DocumentWorkspaceController;
 use App\Http\Controllers\Web\FoundationStatusController;
+use App\Http\Controllers\Web\Imports\ImportWorkspaceController;
 use App\Http\Controllers\Web\Ingestion\IngestionWorkspaceController;
 use App\Http\Controllers\Web\Integrations\IntegrationWorkspaceController;
+use App\Http\Controllers\Web\Planning\PlanningWorkspaceController;
+use App\Http\Controllers\Web\Reconciliation\ReconciliationWorkspaceController;
+use App\Http\Controllers\Web\Reports\ReportsWorkspaceController;
 use App\Http\Controllers\Web\Settings\ProfileController;
 use App\Http\Controllers\Web\Transactions\TransactionWorkspaceController;
 use App\Http\Controllers\Web\Wealth\WealthWorkspaceController;
@@ -51,6 +56,26 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/ai', [AiWorkspaceController::class, 'index'])->name('ai.index');
     Route::post('/ai/documents/{document}/extract', [AiWorkspaceController::class, 'extractDocument'])->name('ai.documents.extract');
+
+    Route::get('/reconciliation', [ReconciliationWorkspaceController::class, 'index'])->name('reconciliation.index');
+    Route::post('/reconciliation/matches/{reconciliationMatch}/approve', [ReconciliationWorkspaceController::class, 'approve'])->name('reconciliation.approve');
+    Route::post('/reconciliation/matches/{reconciliationMatch}/create-new', [ReconciliationWorkspaceController::class, 'createNew'])->name('reconciliation.create-new');
+    Route::post('/reconciliation/matches/{reconciliationMatch}/reject', [ReconciliationWorkspaceController::class, 'reject'])->name('reconciliation.reject');
+
+    Route::get('/imports', [ImportWorkspaceController::class, 'index'])->name('imports.index');
+    Route::post('/imports', [ImportWorkspaceController::class, 'store'])->name('imports.store');
+    Route::post('/imports/{importBatch}/mapping', [ImportWorkspaceController::class, 'mapping'])->name('imports.mapping');
+    Route::post('/imports/{importBatch}/commit', [ImportWorkspaceController::class, 'commit'])->name('imports.commit');
+    Route::post('/imports/{importBatch}/cancel', [ImportWorkspaceController::class, 'cancel'])->name('imports.cancel');
+
+    Route::get('/reports', [ReportsWorkspaceController::class, 'index'])->name('reports.index');
+
+    Route::get('/planning', [PlanningWorkspaceController::class, 'index'])->name('planning.index');
+    Route::post('/planning/budgets', [PlanningWorkspaceController::class, 'storeBudget'])->name('planning.budgets.store');
+    Route::post('/planning/goals', [PlanningWorkspaceController::class, 'storeGoal'])->name('planning.goals.store');
+
+    Route::get('/assistant', [AssistantWorkspaceController::class, 'index'])->name('assistant.index');
+    Route::post('/assistant/ask', [AssistantWorkspaceController::class, 'ask'])->name('assistant.ask');
 
     Route::get('/accounting', [AccountingOverviewController::class, 'index'])->name('accounting.index');
     Route::post('/accounting/accounts', [AccountingOverviewController::class, 'storeAccount'])->name('accounting.accounts.store');

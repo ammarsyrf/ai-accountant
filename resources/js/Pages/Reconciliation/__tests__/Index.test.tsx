@@ -1,0 +1,85 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import Index from '../Index';
+
+vi.mock('@inertiajs/react', () => ({
+    Head: ({ title }: { title: string }) => <title>{title}</title>,
+    Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
+        <a href={href} className={className}>{children}</a>
+    ),
+    router: {
+        post: vi.fn(),
+    },
+    useForm: () => ({
+        post: vi.fn(),
+        processing: false,
+    }),
+    usePage: () => ({
+        url: '/reconciliation',
+        props: {
+            auth: {
+                user: {
+                    id: 1,
+                    name: 'Owner',
+                    email: 'owner@domain.com',
+                    timezone: 'Asia/Jakarta',
+                    locale: 'id',
+                    last_login_at: null,
+                    created_at: null,
+                },
+            },
+            flash: { status: null },
+        },
+    }),
+}));
+
+describe('Reconciliation Index page', () => {
+    it('renders held review queue and resolved matches', () => {
+        render(
+            <Index
+                matches={[
+                    {
+                        id: 1,
+                        extraction_item_id: 11,
+                        source_transaction_id: null,
+                        matched_transaction_id: 42,
+                        match_type: 'fuzzy_similarity',
+                        status: 'needs_review',
+                        confidence: '0.7500',
+                        reason: 'Similar amount and date window matched.',
+                        candidate_transaction_ids: [42],
+                        resolved_at: null,
+                        extraction_item: {
+                            id: 11,
+                            transaction_type: 'expense',
+                            merchant: 'Kopi Kenangan',
+                            transaction_date: '2026-12-07',
+                            amount: '45000.00',
+                            currency: 'IDR',
+                            reference: null,
+                        },
+                    },
+                    {
+                        id: 2,
+                        extraction_item_id: 12,
+                        source_transaction_id: null,
+                        matched_transaction_id: 40,
+                        match_type: 'exact_duplicate',
+                        status: 'auto_matched',
+                        confidence: '1.0000',
+                        reason: 'Exact reference matched',
+                        candidate_transaction_ids: [],
+                        resolved_at: '2026-12-07T10:00:00Z',
+                        extraction_item: null,
+                    },
+                ]}
+            />,
+        );
+
+        expect(screen.getByText(/Kopi Kenangan/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Link as duplicate' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Create separate' })).toBeInTheDocument();
+        expect(screen.getByText(/exact_duplicate/)).toBeInTheDocument();
+        expect(screen.getByText('auto_matched')).toBeInTheDocument();
+    });
+});

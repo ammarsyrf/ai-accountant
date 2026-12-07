@@ -6,9 +6,9 @@ AI Accountant ingests financial evidence from email, invoices, bank statements, 
 
 ## Current Status
 
-- **Active milestone:** `M8 AI Engine` (Complete; `M0` to `M7` Complete)
-- **Next milestone:** `M9 Matching Engine` (Not Started)
-- **Active routes in M8:** `/login`, `/register`, `/`, `/transactions`, `/accounting`, `/wealth`, `/integrations`, `/ingestion`, `/documents`, `/ai`, `/settings/profile`, `/api/v1/health`, `/api/v1/auth/*`, `/api/v1/audit-logs*`, `/api/v1/accounting/*`, `/api/v1/financial-accounts*`, `/api/v1/categories`, `/api/v1/transactions*`, `/api/v1/wealth/*`, `/api/v1/integrations/*`, `/api/v1/ingestion/*`, `/api/v1/documents*`, `/api/v1/ai/*`
+- **Active milestone:** `M14 V1 Release Candidate` (Complete; `M0` to `M14` All Complete)
+- **Known limitations:** See [docs/KNOWN-LIMITATIONS.md](docs/KNOWN-LIMITATIONS.md)
+- **Active routes in M14:** `/login`, `/register`, `/`, `/transactions`, `/accounting`, `/wealth`, `/integrations`, `/ingestion`, `/documents`, `/ai`, `/reconciliation`, `/imports`, `/reports`, `/planning`, `/assistant`, `/settings/profile`, `/api/v1/health`, `/api/v1/auth/*`, `/api/v1/audit-logs*`, `/api/v1/accounting/*`, `/api/v1/financial-accounts*`, `/api/v1/categories`, `/api/v1/transactions*`, `/api/v1/wealth/*`, `/api/v1/integrations/*`, `/api/v1/ingestion/*`, `/api/v1/documents*`, `/api/v1/ai/*`, `/api/v1/reconciliation/*`, `/api/v1/imports*`, `/api/v1/reports/*`, `/api/v1/budgets*`, `/api/v1/financial-goals*`
 
 See [docs/IMPLEMENTATION-STATUS.md](docs/IMPLEMENTATION-STATUS.md) and [docs/ROADMAP.md](docs/ROADMAP.md) for milestone progress and acceptance criteria.
 

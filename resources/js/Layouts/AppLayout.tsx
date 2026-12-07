@@ -22,6 +22,11 @@ export default function AppLayout({ children }: AppLayoutProps) {
         { href: '/ingestion', label: 'Ingestion' },
         { href: '/documents', label: 'Documents' },
         { href: '/ai', label: 'AI Engine' },
+        { href: '/reconciliation', label: 'Reconciliation' },
+        { href: '/imports', label: 'Imports' },
+        { href: '/reports', label: 'Reports' },
+        { href: '/planning', label: 'Planning' },
+        { href: '/assistant', label: 'Assistant' },
         { href: '/settings/profile', label: 'Profile & Security' },
     ];
 

@@ -27,7 +27,7 @@ final class FoundationStatusController extends Controller
 
         return Inertia::render('Foundation/Status', [
             'appName' => (string) config('app.name', 'AI Accountant'),
-            'milestone' => 'M8 AI Engine',
+            'milestone' => 'M14 V1 Release Candidate',
             'baseCurrency' => (string) config('accountant.base_currency', 'IDR'),
             'storageTimezone' => (string) config('app.timezone', 'UTC'),
             'displayTimezone' => (string) ($user->timezone ?? config('accountant.display_timezone', 'Asia/Jakarta')),
