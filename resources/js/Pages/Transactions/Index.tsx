@@ -1,6 +1,8 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import TransactionIcon from '@/Components/TransactionIcon';
 import AppLayout from '@/Layouts/AppLayout';
+import { maskAmount, useHideAmounts } from '@/lib/privacy';
 import type {
     CategoryItem,
     FinancialAccountItem,
@@ -96,6 +98,45 @@ export default function Index({
 
     const isTransfer = txnForm.data.transaction_type === 'transfer';
     const ledgerError = (txnForm.errors as Record<string, string | undefined>).ledger;
+
+    const [hideAmounts] = useHideAmounts();
+    const [searchQuery, setSearchQuery] = useState('');
+    const [accountFilter, setAccountFilter] = useState('');
+    const [statusFilter, setStatusFilter] = useState('');
+    const [sortBy, setSortBy] = useState<'newest' | 'highest'>('newest');
+    const [onlyWhatCounts, setOnlyWhatCounts] = useState(false);
+
+    const filteredTransactions = transactions
+        .filter((txn) => {
+            if (onlyWhatCounts && (txn.transaction_type === 'transfer' || txn.status === 'excluded')) {
+                return false;
+            }
+            if (accountFilter && txn.financial_account_name !== accountFilter) {
+                return false;
+            }
+            if (statusFilter && txn.status !== statusFilter) {
+                return false;
+            }
+            if (searchQuery.trim() !== '') {
+                const q = searchQuery.toLowerCase();
+                const hay = [txn.description, txn.category_name, txn.financial_account_name, txn.transaction_type]
+                    .filter(Boolean)
+                    .join(' ')
+                    .toLowerCase();
+                if (!hay.includes(q)) {
+                    return false;
+                }
+            }
+            return true;
+        })
+        .sort((a, b) => {
+            if (sortBy === 'highest') {
+                return Number(b.amount) - Number(a.amount);
+            }
+            return (b.transaction_date ?? '').localeCompare(a.transaction_date ?? '') || b.id - a.id;
+        });
+
+    const hasActiveFilter = searchQuery !== '' || accountFilter !== '' || statusFilter !== '' || sortBy !== 'newest' || onlyWhatCounts;
 
     return (
         <AppLayout>
@@ -405,35 +446,116 @@ export default function Index({
             </div>
 
             <section aria-labelledby="txn-list-heading" className="mt-8 rounded-lg border border-blue-900 bg-[#0f172a]">
-                <div className="border-b border-blue-950 px-5 py-3.5">
+                <div className="flex flex-col gap-3 border-b border-blue-950 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                     <h2 id="txn-list-heading" className="text-base font-semibold text-white">
-                        Recent transactions
+                        Recent transactions ({filteredTransactions.length})
                     </h2>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        <input
+                            type="search"
+                            aria-label="Search transactions"
+                            placeholder="Search merchant or category..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-3 text-xs text-white placeholder:text-slate-500"
+                        />
+                        <select
+                            aria-label="Filter by account"
+                            value={accountFilter}
+                            onChange={(e) => setAccountFilter(e.target.value)}
+                            className="min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-2.5 text-xs text-white"
+                        >
+                            <option value="">All accounts</option>
+                            {financialAccounts.map((acc) => (
+                                <option key={acc.id} value={acc.name}>
+                                    {acc.name}
+                                </option>
+                            ))}
+                        </select>
+                        <select
+                            aria-label="Filter by status"
+                            value={statusFilter}
+                            onChange={(e) => setStatusFilter(e.target.value)}
+                            className="min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-2.5 text-xs text-white"
+                        >
+                            <option value="">All statuses</option>
+                            <option value="candidate">candidate</option>
+                            <option value="confirmed">confirmed</option>
+                            <option value="posted">posted</option>
+                            <option value="reversed">reversed</option>
+                        </select>
+                        <select
+                            aria-label="Sort transactions"
+                            value={sortBy}
+                            onChange={(e) => setSortBy(e.target.value as 'newest' | 'highest')}
+                            className="min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-2.5 text-xs text-white"
+                        >
+                            <option value="newest">Newest</option>
+                            <option value="highest">Highest amount</option>
+                        </select>
+                        <button
+                            type="button"
+                            onClick={() => setOnlyWhatCounts((prev) => !prev)}
+                            className={
+                                onlyWhatCounts
+                                    ? 'min-h-9 rounded-md border border-sky-400 bg-sky-400/20 px-3 text-xs font-semibold text-white'
+                                    : 'min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-3 text-xs font-medium text-slate-300'
+                            }
+                        >
+                            Only what counts
+                        </button>
+                        {hasActiveFilter && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSearchQuery('');
+                                    setAccountFilter('');
+                                    setStatusFilter('');
+                                    setSortBy('newest');
+                                    setOnlyWhatCounts(false);
+                                }}
+                                className="min-h-9 rounded-md px-2 text-xs font-medium text-sky-400 hover:underline"
+                            >
+                                Reset
+                            </button>
+                        )}
+                    </div>
                 </div>
 
-                {transactions.length === 0 ? (
+                {filteredTransactions.length === 0 ? (
                     <div className="px-5 py-6 text-sm text-slate-400">
-                        No transactions recorded yet. Add a financial account and save your first transaction above.
+                        {transactions.length === 0
+                            ? 'No transactions recorded yet. Add a financial account and save your first transaction above.'
+                            : 'No transactions match the active search or filter.'}
                     </div>
                 ) : (
                     <div className="divide-y divide-blue-950">
-                        {transactions.map((txn) => (
+                        {filteredTransactions.map((txn) => (
                             <div key={txn.id} className="p-5">
                                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                    <div>
-                                        <span className="text-sm font-semibold text-white">{txn.description}</span>
-                                        <p className="text-xs text-slate-400">
-                                            {txn.transaction_date} | {txn.transaction_type}
-                                            {txn.financial_account_name ? ` | ${txn.financial_account_name}` : ''}
-                                            {txn.destination_financial_account_name ? ` -> ${txn.destination_financial_account_name}` : ''}
-                                            {txn.category_name ? ` | ${txn.category_name}` : ''}
-                                            {txn.sources.length > 0 ? ` | Source: ${txn.sources[0].source_type}` : ''}
-                                        </p>
+                                    <div className="flex items-start gap-3">
+                                        <TransactionIcon
+                                            label={txn.description}
+                                            category={txn.category_name}
+                                            type={txn.transaction_type}
+                                            size="md"
+                                        />
+                                        <div>
+                                            <span className="text-sm font-semibold text-white">{txn.description}</span>
+                                            <p className="text-xs text-slate-400">
+                                                {txn.transaction_date} | {txn.transaction_type}
+                                                {txn.financial_account_name ? ` | ${txn.financial_account_name}` : ''}
+                                                {txn.destination_financial_account_name ? ` -> ${txn.destination_financial_account_name}` : ''}
+                                                {txn.category_name ? ` | ${txn.category_name}` : ''}
+                                                {txn.sources.length > 0 ? ` | Source: ${txn.sources[0].source_type}` : ''}
+                                            </p>
+                                        </div>
                                     </div>
 
                                     <div className="flex flex-wrap items-center gap-3">
                                         <span className="text-sm font-semibold text-white tabular-nums">
-                                            {txn.currency_code} {txn.amount}
+                                            {maskAmount(`${txn.currency_code} ${txn.amount}`, hideAmounts)}
                                         </span>
                                         <span className="rounded border border-stone-400 bg-blue-950 px-2 py-0.5 text-xs font-semibold uppercase text-slate-100">
                                             {txn.status}

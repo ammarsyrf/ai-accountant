@@ -26,6 +26,9 @@ use App\Domains\Identity\Policies\UserPolicy;
 use App\Domains\Imports\Models\ImportBatch;
 use App\Domains\Imports\Policies\ImportBatchPolicy;
 use App\Domains\Ingestion\Models\IngestionEvent;
+use App\Domains\Ingestion\Parsers\BankAlertParser;
+use App\Domains\Ingestion\Parsers\EwalletReceiptParser;
+use App\Domains\Ingestion\Parsers\ParserPipeline;
 use App\Domains\Ingestion\Policies\IngestionEventPolicy;
 use App\Domains\Integrations\Models\ConnectedAccount;
 use App\Domains\Integrations\Policies\ConnectedAccountPolicy;
@@ -57,6 +60,11 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(OcrEngineContract::class, TesseractOcrEngine::class);
         $this->app->bind(AiProviderContract::class, GeminiProvider::class);
+
+        $this->app->singleton(ParserPipeline::class, static fn (): ParserPipeline => new ParserPipeline([
+            new EwalletReceiptParser(),
+            new BankAlertParser(),
+        ]));
     }
 
     public function boot(): void

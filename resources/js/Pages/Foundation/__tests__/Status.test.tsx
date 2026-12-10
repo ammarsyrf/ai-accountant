@@ -51,7 +51,8 @@ describe('Workspace Status page', () => {
         );
 
         expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
-        expect(screen.getByText('Net worth trend')).toBeInTheDocument();
+        // Expenses is the default view, so the trend starts on daily spending.
+        expect(screen.getByText('Daily spending')).toBeInTheDocument();
         expect(screen.getByText('Spend by category')).toBeInTheDocument();
         expect(screen.getByTestId('net-worth-line-chart')).toBeInTheDocument();
         expect(screen.getByTestId('spend-doughnut-chart')).toBeInTheDocument();

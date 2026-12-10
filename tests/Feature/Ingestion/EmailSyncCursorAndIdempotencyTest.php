@@ -16,7 +16,15 @@ use App\Models\User;
 use App\Support\Security\EncryptedCredential;
 use Illuminate\Support\Facades\Http;
 
-it('syncs gmail messages incrementally with cursor, filters noise, and stays idempotent', function (): void {
+function gmailBody(string $text): array
+{
+    return [
+        'mimeType' => 'text/plain',
+        'body' => ['data' => rtrim(strtr(base64_encode($text), '+/', '-_'), '=')],
+    ];
+}
+
+it('queries only registered senders, fetches bodies, and stays idempotent', function (): void {
     $owner = User::factory()->create();
 
     $gmailAccount = ConnectedAccount::query()->create([
@@ -31,17 +39,22 @@ it('syncs gmail messages incrementally with cursor, filters noise, and stays ide
     ]);
 
     Http::fake([
-        'https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=50' => Http::response([
+        'https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=50&q=*pageToken=page-2-token*' => Http::response([
+            'messages' => [
+                ['id' => 'gm-2'],
+            ],
+        ], 200),
+        'https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=50&q=*after%3A1765000200*' => Http::response([
+            'messages' => [
+                ['id' => 'gm-2'],
+            ],
+        ], 200),
+        'https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=50*' => Http::response([
             'messages' => [
                 ['id' => 'gm-1'],
                 ['id' => 'gm-noise'],
             ],
             'nextPageToken' => 'page-2-token',
-        ], 200),
-        'https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=50&pageToken=page-2-token' => Http::response([
-            'messages' => [
-                ['id' => 'gm-2'],
-            ],
         ], 200),
         'https://gmail.googleapis.com/gmail/v1/users/me/messages/gm-1*' => Http::response([
             'id' => 'gm-1',
@@ -51,9 +64,15 @@ it('syncs gmail messages incrementally with cursor, filters noise, and stays ide
             'payload' => [
                 'headers' => [
                     ['name' => 'From', 'value' => 'notifikasi@bca.co.id'],
-                    ['name' => 'Subject', 'value' => 'Bukti Transfer BCA'],
+                    ['name' => 'Subject', 'value' => 'Notifikasi Transaksi Kartu Kredit'],
                 ],
                 'parts' => [
+                    [
+                        'mimeType' => 'text/plain',
+                        'body' => ['data' => rtrim(strtr(base64_encode(
+                            "Transaksi Kartu Kredit -3079\nGOJEK - IDR 68,500.00\ntanggal 16/09/26",
+                        ), '+/', '-_'), '=')],
+                    ],
                     [
                         'filename' => 'receipt.pdf',
                         'mimeType' => 'application/pdf',
@@ -72,6 +91,7 @@ it('syncs gmail messages incrementally with cursor, filters noise, and stays ide
                     ['name' => 'From', 'value' => 'newsletter@example.com'],
                     ['name' => 'Subject', 'value' => 'Weekly Community Digest'],
                 ],
+                'parts' => [gmailBody('Join our community meetup this week.')],
             ],
         ], 200),
         'https://gmail.googleapis.com/gmail/v1/users/me/messages/gm-2*' => Http::response([
@@ -84,12 +104,7 @@ it('syncs gmail messages incrementally with cursor, filters noise, and stays ide
                     ['name' => 'From', 'value' => 'billing@stripe.com'],
                     ['name' => 'Subject', 'value' => 'Invoice #INV-99'],
                 ],
-            ],
-        ], 200),
-        // Second sync resumes from saved after_timestamp cursor and re-encounters gm-2
-        'https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=50&q=after%3A1765000200' => Http::response([
-            'messages' => [
-                ['id' => 'gm-2'],
+                'parts' => [gmailBody('Invoice INV-99 total IDR150.000.00 is ready')],
             ],
         ], 200),
     ]);
@@ -106,14 +121,33 @@ it('syncs gmail messages incrementally with cursor, filters noise, and stays ide
         ->and($firstRun->items_scanned)->toBe(3)
         ->and($firstRun->items_processed)->toBe(2);
 
+    // The mailbox is never listed wholesale: every list call is sender-filtered.
+    Http::assertSent(function ($request): bool {
+        if (! str_contains($request->url(), '/messages?maxResults')) {
+            return true;
+        }
+
+        return str_contains($request->url(), 'from%3A')
+            || str_contains(urldecode($request->url()), 'from:');
+    });
+
+    // Bodies are downloaded with format=full, not just metadata.
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), 'format=full'));
+
     expect(SourceMessage::query()->count())->toBe(2)
         ->and(IngestionEvent::query()->count())->toBe(2);
 
     $gm1 = SourceMessage::query()->where('external_message_id', 'gm-1')->firstOrFail();
     expect($gm1->has_attachments)->toBeTrue()
-        ->and($gm1->attachment_metadata[0]['filename'])->toBe('receipt.pdf');
+        ->and($gm1->attachment_metadata[0]['filename'])->toBe('receipt.pdf')
+        ->and($gm1->body_encrypted)->toContain('GOJEK');
 
-    expect(Transaction::query()->where('user_id', $owner->id)->where('amount', '150000.00')->exists())->toBeTrue();
+    // The body is encrypted at rest, never stored as plaintext.
+    $rawBody = DB::table('source_messages')->where('external_message_id', 'gm-1')->value('body_encrypted');
+    expect($rawBody)->not->toBeNull()
+        ->and($rawBody)->not->toContain('GOJEK');
+
+    expect(Transaction::query()->where('user_id', $owner->id)->where('amount', '68500.00')->exists())->toBeTrue();
 
     $cursor = SyncCursor::query()
         ->where('connected_account_id', $gmailAccount->id)
@@ -173,6 +207,7 @@ it('syncs outlook delta messages and isolates connector failures per account', f
                     'subject' => 'Pembayaran GoPay berhasil',
                     'receivedDateTime' => '2026-12-07T08:00:00Z',
                     'bodyPreview' => 'Rp 45.000 dibayarkan',
+                    'body' => ['contentType' => 'text', 'content' => 'Pembayaran ke Kopi Kenangan Rp 45.000 berhasil'],
                     'hasAttachments' => false,
                 ],
             ],

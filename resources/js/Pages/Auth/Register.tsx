@@ -1,5 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
+import GoogleAuthButton from '@/Components/GoogleAuthButton';
 import AuthLayout from '@/Layouts/AuthLayout';
 
 export default function Register() {
@@ -144,6 +145,8 @@ export default function Register() {
                     {form.processing ? 'Creating owner account...' : 'Create owner account'}
                 </button>
             </form>
+
+            <GoogleAuthButton label="Sign up with Google" />
 
             <div className="mt-6 border-t border-stone-200 pt-5">
                 <Link

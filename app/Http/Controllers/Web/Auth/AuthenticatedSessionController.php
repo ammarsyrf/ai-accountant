@@ -20,9 +20,18 @@ final class AuthenticatedSessionController extends Controller
 {
     public function create(): Response
     {
+        $demoAccounts = app()->environment('local')
+            ? [
+                ['label' => 'Superadmin', 'email' => 'superadmin@ai-accountant.local', 'password' => 'Superadmin123!'],
+                ['label' => 'Admin', 'email' => 'admin@ai-accountant.local', 'password' => 'Admin123!'],
+                ['label' => 'User', 'email' => 'user@ai-accountant.local', 'password' => 'User123!'],
+            ]
+            : [];
+
         return Inertia::render('Auth/Login', [
             'canRegister' => User::query()->count() === 0
                 || (bool) config('accountant.allow_registration', false),
+            'demoAccounts' => $demoAccounts,
         ]);
     }
 

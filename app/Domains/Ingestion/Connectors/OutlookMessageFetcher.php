@@ -31,7 +31,7 @@ final class OutlookMessageFetcher implements EmailMessageFetcherContract
             ? Http::withToken($accessToken)->timeout(20)->get($cursor)
             : Http::withToken($accessToken)->timeout(20)->get('https://graph.microsoft.com/v1.0/me/messages/delta', [
                 '$top' => max(1, min(100, $limit)),
-                '$select' => 'id,conversationId,from,subject,receivedDateTime,bodyPreview,hasAttachments',
+                '$select' => 'id,conversationId,from,subject,receivedDateTime,bodyPreview,body,hasAttachments',
             ]);
 
         if (! $response->successful()) {
@@ -71,6 +71,8 @@ final class OutlookMessageFetcher implements EmailMessageFetcherContract
                 ? mb_substr(trim($item['bodyPreview']), 0, 500)
                 : null;
 
+            $body = $this->extractBody($item);
+
             $messages[] = new FetchedEmailMessage(
                 externalMessageId: $messageId,
                 threadId: isset($item['conversationId']) ? (string) $item['conversationId'] : null,
@@ -79,6 +81,7 @@ final class OutlookMessageFetcher implements EmailMessageFetcherContract
                 receivedAt: $receivedAt,
                 snippet: $snippet,
                 attachments: $attachments,
+                body: $body,
             );
         }
 
@@ -94,6 +97,32 @@ final class OutlookMessageFetcher implements EmailMessageFetcherContract
             nextCursor: $nextLink ?? $deltaLink ?? $cursor,
             hasMore: $nextLink !== null,
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private function extractBody(array $item): ?string
+    {
+        $body = $item['body'] ?? null;
+        if (! is_array($body)) {
+            return null;
+        }
+
+        $content = $body['content'] ?? null;
+        if (! is_string($content) || trim($content) === '') {
+            return null;
+        }
+
+        $contentType = strtolower((string) ($body['contentType'] ?? 'text'));
+        if ($contentType === 'html') {
+            $content = html_entity_decode(strip_tags($content), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+
+        $content = (string) preg_replace('/[ \t]+/', ' ', $content);
+        $content = (string) preg_replace('/\n{2,}/', "\n", $content);
+
+        return mb_substr(trim($content), 0, 20000);
     }
 
     /**

@@ -27,10 +27,10 @@ final class GmailOAuthConnector implements OAuthConnectorContract
         ];
     }
 
-    public function authorizationUrl(string $state, string $codeChallenge): string
+    public function authorizationUrl(string $state, string $codeChallenge, ?string $redirectUri = null): string
     {
         $clientId = (string) config('services.gmail.client_id');
-        $redirect = (string) config('services.gmail.redirect');
+        $redirect = $redirectUri ?? (string) config('services.gmail.redirect');
 
         if ($clientId === '' || $redirect === '') {
             throw new IntegrationException('Gmail OAuth client configuration is missing.');
@@ -45,18 +45,18 @@ final class GmailOAuthConnector implements OAuthConnectorContract
             'code_challenge' => $codeChallenge,
             'code_challenge_method' => 'S256',
             'access_type' => 'offline',
-            'prompt' => 'consent',
+            'prompt' => 'select_account consent',
         ]);
 
         return "https://accounts.google.com/o/oauth2/v2/auth?{$query}";
     }
 
-    public function exchangeCode(string $code, string $codeVerifier): OAuthTokenPayload
+    public function exchangeCode(string $code, string $codeVerifier, ?string $redirectUri = null): OAuthTokenPayload
     {
         $response = Http::asForm()->timeout(15)->post('https://oauth2.googleapis.com/token', [
             'client_id' => (string) config('services.gmail.client_id'),
             'client_secret' => (string) config('services.gmail.client_secret'),
-            'redirect_uri' => (string) config('services.gmail.redirect'),
+            'redirect_uri' => $redirectUri ?? (string) config('services.gmail.redirect'),
             'grant_type' => 'authorization_code',
             'code' => $code,
             'code_verifier' => $codeVerifier,

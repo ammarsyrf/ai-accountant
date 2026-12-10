@@ -224,6 +224,10 @@ final class ReconciliationService
         return $match->fresh() ?? $match;
     }
 
+    /**
+     * Email-sourced transactions are created as Confirmed so they count toward
+     * dashboard totals straight away; a ledger posting stays optional.
+     */
     private function createCandidateTransaction(
         User $owner,
         ExtractionItem $item,
@@ -241,7 +245,7 @@ final class ReconciliationService
             'financial_account_id' => $financialAccountId,
             'merchant_name' => $item->merchant,
             'external_reference' => $item->reference,
-            'status' => TransactionStatus::Candidate,
+            'status' => TransactionStatus::Confirmed,
             'auto_post' => false,
         ]);
 

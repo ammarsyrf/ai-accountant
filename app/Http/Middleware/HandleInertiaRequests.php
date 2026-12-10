@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use App\Domains\Transactions\Models\FinancialAccount;
 use App\Http\Resources\Identity\UserResource;
+use App\Support\Inertia\EmailHealth;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -47,6 +48,7 @@ class HandleInertiaRequests extends Middleware
                     ->values()
                     ->all()
                 : [],
+            'emailHealth' => fn (): array => EmailHealth::for($request->user()),
         ];
     }
 }

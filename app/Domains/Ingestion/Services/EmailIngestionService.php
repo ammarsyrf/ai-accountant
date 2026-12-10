@@ -97,6 +97,7 @@ final class EmailIngestionService
                     'subject' => $message->subject,
                     'received_at' => $message->receivedAt,
                     'snippet' => $message->snippet,
+                    'body_encrypted' => $message->body,
                     'has_attachments' => $message->attachments !== [],
                     'attachment_metadata' => $message->attachments !== [] ? $message->attachments : null,
                     'payload_hash' => $message->payloadHash(),

@@ -14,7 +14,10 @@ use App\Domains\AI\Providers\DeterministicExtractionFallback;
 use App\Domains\Documents\Models\Document;
 use App\Domains\Identity\Services\AuditLogger;
 use App\Domains\Ingestion\Models\SourceMessage;
+use App\Domains\Ingestion\Parsers\NormalizedEmail;
+use App\Domains\Ingestion\Parsers\ParserPipeline;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
 final class AiExtractionPipelineService
@@ -25,6 +28,7 @@ final class AiExtractionPipelineService
         private readonly ExtractionSchemaValidator $validator,
         private readonly AiBudgetGuard $budgetGuard,
         private readonly AuditLogger $audit,
+        private readonly ParserPipeline $parserPipeline,
     ) {}
 
     public function extractFromDocument(User $owner, Document $document, ?Request $request = null): ExtractionResult
@@ -45,16 +49,25 @@ final class AiExtractionPipelineService
 
     public function extractFromSourceMessage(User $owner, SourceMessage $message, ?Request $request = null): ExtractionResult
     {
-        $combined = implode("\n", array_filter([
-            $message->sender !== null ? "From: {$message->sender}" : null,
-            $message->subject !== null ? "Subject: {$message->subject}" : null,
-            $message->received_at !== null ? 'Date: '.$message->received_at->toDateString() : null,
-            $message->snippet,
-        ]));
+        $rawText = $message->parsableText();
+
+        // Template parsers first (fast, deterministic, no token cost); the LLM is
+        // consulted only when no template recognised the format (PRD FR-11/12).
+        $normalized = NormalizedEmail::fromMessage(
+            $message->sender,
+            $message->subject,
+            $rawText,
+            $message->received_at !== null ? CarbonImmutable::instance($message->received_at) : null,
+        );
+
+        $parsed = $this->parserPipeline->run($normalized);
+        if ($parsed !== null) {
+            return $this->persistValidatedResponse($owner, null, $message->id, $parsed['response'], $request);
+        }
 
         return $this->extractText(
             owner: $owner,
-            rawText: $combined,
+            rawText: $rawText,
             documentId: null,
             sourceMessageId: $message->id,
             context: [

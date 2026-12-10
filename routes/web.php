@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\Accounting\AccountingOverviewController;
 use App\Http\Controllers\Web\AI\AiWorkspaceController;
 use App\Http\Controllers\Web\Assistant\AssistantWorkspaceController;
 use App\Http\Controllers\Web\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Web\Auth\GoogleAuthController;
 use App\Http\Controllers\Web\Auth\OwnerSetupController;
 use App\Http\Controllers\Web\Documents\DocumentWorkspaceController;
 use App\Http\Controllers\Web\FoundationStatusController;
@@ -26,6 +27,9 @@ Route::middleware('guest')->group(function (): void {
 
     Route::get('/register', [OwnerSetupController::class, 'create'])->name('register');
     Route::post('/register', [OwnerSetupController::class, 'store'])->name('register.store');
+
+    Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
+    Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
 });
 
 Route::middleware('auth')->group(function (): void {

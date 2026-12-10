@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'subject',
     'received_at',
     'snippet',
+    'body_encrypted',
     'has_attachments',
     'attachment_metadata',
     'payload_hash',
@@ -37,8 +38,27 @@ class SourceMessage extends Model
             'received_at' => 'datetime',
             'has_attachments' => 'boolean',
             'attachment_metadata' => 'array',
+            'body_encrypted' => 'encrypted',
             'processing_status' => SourceMessageStatus::class,
         ];
+    }
+
+    /**
+     * Parsable text for template parsers: the decrypted body when we have one,
+     * otherwise the Gmail snippet.
+     */
+    public function parsableText(): string
+    {
+        $body = $this->body_encrypted;
+        $text = is_string($body) && trim($body) !== '' ? $body : (string) $this->snippet;
+
+        $parts = array_filter([
+            $this->sender !== null ? "From: {$this->sender}" : null,
+            $this->subject !== null ? "Subject: {$this->subject}" : null,
+            trim($text) !== '' ? $text : null,
+        ], static fn (?string $part): bool => $part !== null);
+
+        return implode("\n", $parts);
     }
 
     /**

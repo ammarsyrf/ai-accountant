@@ -10,6 +10,7 @@ use App\Domains\Identity\Models\Concerns\BelongsToOwner;
 use App\Domains\Transactions\Enums\TransactionStatus;
 use App\Domains\Transactions\Enums\TransactionType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -99,5 +100,20 @@ class Transaction extends Model implements OwnedResource
     public function journalEntries(): HasMany
     {
         return $this->hasMany(JournalEntry::class, 'transaction_id')->orderBy('id');
+    }
+
+    /**
+     * Statuses that count toward dashboard totals and reports. Email-sourced
+     * transactions land as Confirmed and therefore count immediately without a
+     * ledger posting; Posted stays included so ledger-posted rows keep counting.
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeCounted(Builder $query): Builder
+    {
+        return $query->whereIn('status', [
+            TransactionStatus::Confirmed->value,
+            TransactionStatus::Posted->value,
+        ]);
     }
 }

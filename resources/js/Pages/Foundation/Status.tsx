@@ -12,7 +12,9 @@ import {
 } from 'chart.js';
 import { useState } from 'react';
 import { Doughnut, Line } from 'react-chartjs-2';
+import TransactionIcon from '@/Components/TransactionIcon';
 import AppLayout from '@/Layouts/AppLayout';
+import { maskAmount, useHideAmounts } from '@/lib/privacy';
 import type { AuditLogItem } from '@/types/identity';
 import type { DashboardReportDto, ExpenseAnalyticsDto } from '@/types/reports';
 
@@ -42,6 +44,10 @@ export interface StatusPageProps {
         as_of_date: string;
         net_worth: string;
     }>;
+    dailySpending?: Array<{
+        date: string;
+        total: string;
+    }>;
     recentTransactions?: Array<{
         id: number;
         description: string;
@@ -55,7 +61,15 @@ export interface StatusPageProps {
     }>;
     topMerchants?: Array<{
         name: string;
+        count?: number;
         total: string;
+    }>;
+    recurringItems?: Array<{
+        name: string;
+        kind: 'bill' | 'salary';
+        count: number;
+        last_date: string | null;
+        amount: string;
     }>;
     postedTransactionCount?: number;
     pendingReviewCount?: number;
@@ -85,13 +99,20 @@ export default function Status({
     dashboard,
     expenses,
     netWorthHistory = [],
+    dailySpending = [],
     recentTransactions = [],
     topMerchants = [],
+    recurringItems = [],
     postedTransactionCount = 0,
     pendingReviewCount = 0,
     activePeriod = '30d',
 }: StatusPageProps) {
-    const [activeMode, setActiveMode] = useState<'net_worth' | 'expenses'>('net_worth');
+    const [activeMode, setActiveMode] = useState<'net_worth' | 'expenses'>('expenses');
+    const [showAllShops, setShowAllShops] = useState(false);
+    const [hideAmounts] = useHideAmounts();
+
+    const showIdr = (val: string) => maskAmount(formatIdr(val), hideAmounts);
+    const visibleMerchants = showAllShops ? topMerchants : topMerchants.slice(0, 5);
 
     const netWorthValue = dashboard?.net_worth.net_worth ?? '0.00';
     const expensesTotal = expenses?.total_expenses ?? '0.00';
@@ -105,19 +126,21 @@ export default function Status({
         return `${baseCurrency} ${num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
     };
 
-    const lineLabels = netWorthHistory.length > 0
-        ? netWorthHistory.map((p) => p.as_of_date)
+    const trendSource = activeMode === 'expenses' ? dailySpending : netWorthHistory;
+
+    const lineLabels = trendSource.length > 0
+        ? trendSource.map((p) => ('date' in p ? p.date : p.as_of_date))
         : [new Date().toISOString().slice(0, 10)];
 
-    const lineValues = netWorthHistory.length > 0
-        ? netWorthHistory.map((p) => Number(p.net_worth))
+    const lineValues = trendSource.length > 0
+        ? trendSource.map((p) => Number('total' in p ? p.total : p.net_worth))
         : [0];
 
     const lineData = {
         labels: lineLabels,
         datasets: [
             {
-                label: 'Net Worth',
+                label: activeMode === 'expenses' ? 'Spending' : 'Net Worth',
                 data: lineValues,
                 borderColor: '#38bdf8',
                 backgroundColor: 'rgba(56, 189, 248, 0.16)',
@@ -213,11 +236,11 @@ export default function Status({
                 </div>
 
                 <h1 className="mt-6 text-4xl font-semibold tracking-tight text-white tabular-nums sm:text-5xl">
-                    {formatIdr(heroValue)}
+                    {showIdr(heroValue)}
                 </h1>
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                     <span className="inline-flex items-center rounded-full border border-blue-900 bg-[#0f172a] px-3.5 py-1 text-xs text-sky-200">
-                        {postedTransactionCount} posted transactions
+                        {postedTransactionCount} transactions recorded
                     </span>
                     <Link
                         href={pendingReviewCount > 0 ? '/reconciliation' : '/transactions'}
@@ -231,7 +254,7 @@ export default function Status({
             <section aria-labelledby="trend-heading" className="mt-8 rounded-2xl border border-blue-950 bg-[#0f172a] p-5 sm:p-6">
                 <div className="flex items-center justify-between">
                     <h2 id="trend-heading" className="text-sm font-semibold text-white">
-                        Net worth trend
+                        {activeMode === 'expenses' ? 'Daily spending' : 'Net worth trend'}
                     </h2>
                     <Link href="/reports" className="text-xs font-medium text-sky-400 hover:underline">
                         Full reports
@@ -248,7 +271,7 @@ export default function Status({
                         Spend by category
                     </h2>
                     <span className="text-xs text-sky-200">
-                        {formatIdr(expensesTotal)}
+                        {showIdr(expensesTotal)}
                     </span>
                 </div>
 
@@ -259,7 +282,7 @@ export default function Status({
                     <div className="space-y-3 sm:col-span-8">
                         {categories.length === 0 ? (
                             <p className="text-sm text-slate-300">
-                                No posted expenses in the current month yet.
+                                No expenses recorded in this period yet. Connect your email so transactions arrive on their own.
                             </p>
                         ) : (
                             categories.map((cat, idx) => {
@@ -268,9 +291,12 @@ export default function Status({
 
                                 return (
                                     <div key={cat.category_name}>
-                                        <div className="flex justify-between text-xs">
-                                            <span className="font-medium text-white">{cat.category_name}</span>
-                                            <span className="tabular-nums text-sky-200">{formatIdr(cat.total)}</span>
+                                        <div className="flex items-center justify-between text-xs">
+                                            <span className="flex items-center gap-2 font-medium text-white">
+                                                <TransactionIcon category={cat.category_name} size="sm" />
+                                                {cat.category_name}
+                                            </span>
+                                            <span className="tabular-nums text-sky-200">{showIdr(cat.total)}</span>
                                         </div>
                                         <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
                                             <div
@@ -291,17 +317,36 @@ export default function Status({
 
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <section aria-labelledby="merchants-heading" className="rounded-2xl border border-blue-950 bg-[#0f172a] p-5 sm:p-6">
-                    <h2 id="merchants-heading" className="text-sm font-semibold text-white">
-                        Top merchants
-                    </h2>
+                    <div className="flex items-center justify-between">
+                        <h2 id="merchants-heading" className="text-sm font-semibold text-white">
+                            Top merchants
+                        </h2>
+                        {topMerchants.length > 5 && (
+                            <button
+                                type="button"
+                                onClick={() => setShowAllShops((prev) => !prev)}
+                                className="text-xs font-medium text-sky-400 hover:underline"
+                            >
+                                {showAllShops ? 'Show top 5' : `See all (${topMerchants.length})`}
+                            </button>
+                        )}
+                    </div>
                     {topMerchants.length === 0 ? (
                         <p className="mt-4 text-sm text-slate-300">No merchant expenses recorded yet.</p>
                     ) : (
                         <ul className="mt-4 divide-y divide-blue-950">
-                            {topMerchants.map((m) => (
+                            {visibleMerchants.map((m) => (
                                 <li key={m.name} className="flex items-center justify-between py-2.5 text-sm">
-                                    <span className="text-white truncate pr-3">{m.name}</span>
-                                    <span className="font-medium tabular-nums text-sky-300">{formatIdr(m.total)}</span>
+                                    <div className="flex min-w-0 items-center gap-3 pr-3">
+                                        <TransactionIcon label={m.name} size="md" />
+                                        <div className="min-w-0">
+                                            <span className="block truncate text-white">{m.name}</span>
+                                            {typeof m.count === 'number' && (
+                                                <span className="text-[11px] text-slate-400">{m.count}x transactions</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <span className="font-medium tabular-nums text-sky-300">{showIdr(m.total)}</span>
                                 </li>
                             ))}
                         </ul>
@@ -323,14 +368,22 @@ export default function Status({
                         <ul className="mt-4 divide-y divide-blue-950">
                             {recentTransactions.map((tx) => (
                                 <li key={tx.id} className="flex items-center justify-between py-2.5 text-sm">
-                                    <div className="min-w-0 pr-3">
-                                        <p className="font-medium text-white truncate">{tx.description}</p>
-                                        <p className="text-xs text-slate-400">
-                                            {tx.transaction_date} | {tx.account_name ?? tx.transaction_type}
-                                        </p>
+                                    <div className="flex min-w-0 items-center gap-3 pr-3">
+                                        <TransactionIcon
+                                            label={tx.description}
+                                            category={tx.category_name}
+                                            type={tx.transaction_type}
+                                            size="md"
+                                        />
+                                        <div className="min-w-0">
+                                            <p className="truncate font-medium text-white">{tx.description}</p>
+                                            <p className="text-xs text-slate-400">
+                                                {tx.transaction_date} | {tx.account_name ?? tx.transaction_type}
+                                            </p>
+                                        </div>
                                     </div>
                                     <span className="font-medium tabular-nums text-sky-300">
-                                        {formatIdr(tx.amount)}
+                                        {showIdr(tx.amount)}
                                     </span>
                                 </li>
                             ))}
@@ -338,6 +391,43 @@ export default function Status({
                     )}
                 </section>
             </div>
+
+            <section aria-labelledby="recurring-heading" className="mt-6 rounded-2xl border border-blue-950 bg-[#0f172a] p-5 sm:p-6">
+                <div className="flex items-center justify-between">
+                    <h2 id="recurring-heading" className="text-sm font-semibold text-white">
+                        Bills &amp; salary (recurring)
+                    </h2>
+                    <Link href="/planning" className="text-xs font-medium text-sky-400 hover:underline">
+                        Budgets &amp; goals
+                    </Link>
+                </div>
+                {recurringItems.length === 0 ? (
+                    <p className="mt-3 text-sm text-slate-300">
+                        No recurring bills or salary patterns detected yet. Repeating posted transactions appear here automatically.
+                    </p>
+                ) : (
+                    <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {recurringItems.map((item) => (
+                            <li
+                                key={`${item.name}-${item.kind}`}
+                                className="flex items-center justify-between rounded-xl border border-blue-950 bg-[#090d16] px-4 py-3 text-sm"
+                            >
+                                <div className="flex min-w-0 items-center gap-3 pr-3">
+                                    <TransactionIcon label={item.name} type={item.kind === 'salary' ? 'income' : 'expense'} size="md" />
+                                    <div className="min-w-0">
+                                        <p className="truncate font-medium text-white">{item.name}</p>
+                                        <p className="text-xs text-slate-400">
+                                            {item.kind === 'salary' ? 'Recurring income' : 'Recurring bill'} | {item.count}x
+                                            {item.last_date ? ` | Last ${item.last_date}` : ''}
+                                        </p>
+                                    </div>
+                                </div>
+                                <span className="font-medium tabular-nums text-sky-300">{showIdr(item.amount)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </section>
 
             <section
                 aria-labelledby="runtime-heading"

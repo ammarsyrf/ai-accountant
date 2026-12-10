@@ -60,29 +60,60 @@ final class FoundationStatusController extends Controller
             ->with('merchant')
             ->forOwner($user)
             ->where('transaction_type', TransactionType::Expense)
-            ->where('status', TransactionStatus::Posted)
+            ->counted()
             ->whereBetween('transaction_date', [$fromDate, $toDate])
             ->get();
 
         $merchantTotals = [];
+        $merchantCounts = [];
         foreach ($postedExpenses as $txn) {
             $name = $txn->merchant?->name ?? $txn->description;
             if (! isset($merchantTotals[$name])) {
                 $merchantTotals[$name] = MoneyDecimal::zero();
+                $merchantCounts[$name] = 0;
             }
             $merchantTotals[$name] = $merchantTotals[$name]->plus(
                 MoneyDecimal::of((string) ($txn->base_amount ?? $txn->amount ?? '0.00')),
             );
+            $merchantCounts[$name]++;
         }
 
         uasort($merchantTotals, static fn (MoneyDecimal $a, MoneyDecimal $b): int => $b->compareTo($a));
         $topMerchants = [];
-        foreach (array_slice($merchantTotals, 0, 5, true) as $name => $total) {
+        foreach (array_slice($merchantTotals, 0, 20, true) as $name => $total) {
             $topMerchants[] = [
                 'name' => $name,
+                'count' => $merchantCounts[$name],
                 'total' => $total->toDatabaseString(),
             ];
         }
+
+        $recurringGroups = Transaction::query()
+            ->with('merchant')
+            ->forOwner($user)
+            ->counted()
+            ->whereIn('transaction_type', [TransactionType::Expense, TransactionType::Income])
+            ->orderByDesc('transaction_date')
+            ->limit(200)
+            ->get()
+            ->groupBy(fn (Transaction $t): string => strtolower(trim((string) ($t->merchant?->name ?? $t->description))).'|'.$t->transaction_type->value)
+            ->filter(fn ($group): bool => $group->count() >= 2)
+            ->map(function ($group): array {
+                /** @var Transaction $latest */
+                $latest = $group->first();
+
+                return [
+                    'name' => (string) ($latest->merchant?->name ?? $latest->description),
+                    'kind' => $latest->transaction_type === TransactionType::Income ? 'salary' : 'bill',
+                    'count' => $group->count(),
+                    'last_date' => $latest->transaction_date?->toDateString(),
+                    'amount' => (string) ($latest->base_amount ?? $latest->amount),
+                ];
+            })
+            ->sortByDesc('count')
+            ->take(6)
+            ->values()
+            ->all();
 
         return Inertia::render('Foundation/Status', [
             'appName' => (string) config('app.name', 'AI Accountant'),
@@ -96,6 +127,7 @@ final class FoundationStatusController extends Controller
             'dashboard' => $reports->dashboard($user, $fromDate, $toDate),
             'expenses' => $reports->expenseAnalytics($user, $fromDate, $toDate),
             'netWorthHistory' => $netWorth->history($user, 12),
+            'dailySpending' => $reports->dailySpending($user, $fromDate, $toDate),
             'recentTransactions' => $recentTransactions->map(fn (Transaction $t): array => [
                 'id' => $t->id,
                 'description' => $t->description,
@@ -108,7 +140,8 @@ final class FoundationStatusController extends Controller
                 'category_name' => $t->category?->name,
             ])->values()->all(),
             'topMerchants' => $topMerchants,
-            'postedTransactionCount' => Transaction::query()->forOwner($user)->where('status', TransactionStatus::Posted)->count(),
+            'recurringItems' => $recurringGroups,
+            'postedTransactionCount' => Transaction::query()->forOwner($user)->counted()->count(),
             'pendingReviewCount' => ReconciliationMatch::query()
                 ->forOwner($user)
                 ->where('status', ReconciliationMatchStatus::NeedsReview)

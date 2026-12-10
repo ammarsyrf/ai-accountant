@@ -14,6 +14,10 @@ use Illuminate\Support\Facades\Http;
 
 final class GmailMessageFetcher implements EmailMessageFetcherContract
 {
+    private const INITIAL_LOOKBACK = '30d';
+
+    private const MAX_BODY_CHARS = 20000;
+
     public function provider(): string
     {
         return 'gmail';
@@ -27,11 +31,12 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
     ): EmailFetchBatch {
         $cursorState = $this->decodeCursor($cursor);
 
-        $query = ['maxResults' => max(1, min(100, $limit))];
+        $query = [
+            'maxResults' => max(1, min(100, $limit)),
+            'q' => $this->buildQuery($cursorState),
+        ];
         if (isset($cursorState['page_token']) && is_string($cursorState['page_token']) && $cursorState['page_token'] !== '') {
             $query['pageToken'] = $cursorState['page_token'];
-        } elseif (isset($cursorState['after_timestamp']) && is_int($cursorState['after_timestamp']) && $cursorState['after_timestamp'] > 0) {
-            $query['q'] = 'after:'.$cursorState['after_timestamp'];
         }
 
         $listResponse = Http::withToken($accessToken)
@@ -57,12 +62,11 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
             $detailResponse = Http::withToken($accessToken)
                 ->timeout(20)
                 ->get("https://gmail.googleapis.com/gmail/v1/users/me/messages/{$messageId}", [
-                    'format' => 'metadata',
-                    'metadataHeaders' => ['From', 'Subject', 'Date'],
+                    'format' => 'full',
                 ]);
 
             if (! $detailResponse->successful()) {
-                throw new IntegrationException("Failed to fetch Gmail message metadata for {$messageId}.");
+                throw new IntegrationException("Failed to fetch Gmail message {$messageId}.");
             }
 
             $detail = $detailResponse->json();
@@ -95,6 +99,46 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
             nextCursor: $nextCursor,
             hasMore: false,
         );
+    }
+
+    /**
+     * Restrict the Gmail query to registered financial senders so unrelated personal
+     * mail is never listed, downloaded, or stored (PRD FR-08, Google Limited Use).
+     *
+     * @param  array<string, mixed>  $cursorState
+     */
+    private function buildQuery(array $cursorState): string
+    {
+        $after = is_int($cursorState['after_timestamp'] ?? null) ? $cursorState['after_timestamp'] : 0;
+
+        $window = $after > 0
+            ? 'after:'.$after
+            : 'newer_than:'.self::INITIAL_LOOKBACK;
+
+        return trim($this->senderClause().' '.$window);
+    }
+
+    private function senderClause(): string
+    {
+        /** @var list<string> $domains */
+        $domains = config('ingestion.provider_domains', []);
+
+        $parts = [];
+        foreach ($domains as $domain) {
+            $domain = strtolower(trim((string) $domain));
+            if ($domain === '') {
+                continue;
+            }
+            $parts[] = 'from:'.$domain;
+        }
+
+        if ($parts === []) {
+            // Fail closed: with no registered senders the query matches nothing
+            // rather than exposing the whole mailbox.
+            return 'from:invalid.invalid';
+        }
+
+        return '('.implode(' OR ', $parts).')';
     }
 
     /**
@@ -138,7 +182,8 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
             }
         }
 
-        $attachments = $this->extractAttachments($detail['payload'] ?? []);
+        $payload = is_array($detail['payload'] ?? null) ? $detail['payload'] : [];
+        $attachments = $this->extractAttachments($payload);
         $snippet = isset($detail['snippet']) && is_string($detail['snippet'])
             ? mb_substr(trim($detail['snippet']), 0, 500)
             : null;
@@ -151,7 +196,79 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
             receivedAt: $receivedAt,
             snippet: $snippet,
             attachments: $attachments,
+            body: $this->extractBody($payload),
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function extractBody(array $payload): ?string
+    {
+        $plain = $this->findPartBody($payload, 'text/plain');
+        if ($plain !== null && trim($plain) !== '') {
+            return mb_substr(trim($plain), 0, self::MAX_BODY_CHARS);
+        }
+
+        $html = $this->findPartBody($payload, 'text/html');
+        if ($html !== null && trim($html) !== '') {
+            $text = $this->htmlToText($html);
+
+            return $text === '' ? null : mb_substr($text, 0, self::MAX_BODY_CHARS);
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $part
+     */
+    private function findPartBody(array $part, string $mimeType): ?string
+    {
+        $partMime = strtolower((string) ($part['mimeType'] ?? ''));
+        if ($partMime === $mimeType) {
+            $data = $part['body']['data'] ?? null;
+            if (is_string($data) && $data !== '') {
+                return $this->decodeBase64Url($data);
+            }
+        }
+
+        foreach ((array) ($part['parts'] ?? []) as $child) {
+            if (! is_array($child)) {
+                continue;
+            }
+
+            $found = $this->findPartBody($child, $mimeType);
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+
+    private function decodeBase64Url(string $data): string
+    {
+        $normalized = strtr($data, '-_', '+/');
+        $remainder = strlen($normalized) % 4;
+        if ($remainder !== 0) {
+            $normalized .= str_repeat('=', 4 - $remainder);
+        }
+
+        $decoded = base64_decode($normalized, true);
+
+        return $decoded === false ? '' : $decoded;
+    }
+
+    private function htmlToText(string $html): string
+    {
+        $withBreaks = (string) preg_replace('/<(br|\/p|\/div|\/tr|\/li|\/h[1-6])[^>]*>/i', "\n", $html);
+        $text = (string) strip_tags($withBreaks);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = (string) preg_replace('/[ \t\r]+/', ' ', $text);
+        $text = (string) preg_replace('/\n{2,}/', "\n", $text);
+
+        return trim($text);
     }
 
     /**

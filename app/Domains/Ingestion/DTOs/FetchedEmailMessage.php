@@ -19,7 +19,22 @@ final readonly class FetchedEmailMessage
         public ?CarbonImmutable $receivedAt,
         public ?string $snippet,
         public array $attachments = [],
+        public ?string $body = null,
     ) {}
+
+    /**
+     * Text the parsers read: the e-mail body when available, else the Gmail snippet.
+     */
+    public function parsableText(): string
+    {
+        $parts = array_filter([
+            $this->sender !== null ? "From: {$this->sender}" : null,
+            $this->subject !== null ? "Subject: {$this->subject}" : null,
+            $this->body !== null && trim($this->body) !== '' ? $this->body : $this->snippet,
+        ], static fn (?string $part): bool => $part !== null && trim($part) !== '');
+
+        return implode("\n", $parts);
+    }
 
     public function payloadHash(): string
     {

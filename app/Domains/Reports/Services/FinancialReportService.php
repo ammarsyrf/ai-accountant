@@ -273,7 +273,7 @@ final class FinancialReportService
             ->with('category')
             ->forOwner($owner)
             ->where('transaction_type', TransactionType::Expense)
-            ->where('status', TransactionStatus::Posted)
+            ->counted()
             ->whereBetween('transaction_date', [$fromDate, $toDate])
             ->get();
 
@@ -307,6 +307,30 @@ final class FinancialReportService
             'total_expenses' => $total->toDatabaseString(),
             'categories' => $categories,
         ];
+    }
+
+    /**
+     * Daily spending series for the dashboard trend, computed straight from
+     * transactions so it works before any ledger posting exists.
+     *
+     * @return list<array{date: string, total: string}>
+     */
+    public function dailySpending(User $owner, string $fromDate, string $toDate): array
+    {
+        $rows = Transaction::query()
+            ->selectRaw('transactions.transaction_date as spent_on, SUM(COALESCE(transactions.base_amount, transactions.amount)) as total')
+            ->forOwner($owner)
+            ->where('transaction_type', TransactionType::Expense)
+            ->counted()
+            ->whereBetween('transaction_date', [$fromDate, $toDate])
+            ->groupBy('transactions.transaction_date')
+            ->orderBy('transactions.transaction_date')
+            ->get();
+
+        return $rows->map(static fn ($row): array => [
+            'date' => substr((string) $row->spent_on, 0, 10),
+            'total' => MoneyDecimal::of((string) $row->total)->toDatabaseString(),
+        ])->values()->all();
     }
 
     /**

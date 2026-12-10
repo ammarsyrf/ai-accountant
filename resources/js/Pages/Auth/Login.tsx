@@ -1,12 +1,18 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
+import GoogleAuthButton from '@/Components/GoogleAuthButton';
 import AuthLayout from '@/Layouts/AuthLayout';
 
 export interface LoginPageProps {
     canRegister: boolean;
+    demoAccounts?: Array<{
+        label: string;
+        email: string;
+        password: string;
+    }>;
 }
 
-export default function Login({ canRegister }: LoginPageProps) {
+export default function Login({ canRegister, demoAccounts = [] }: LoginPageProps) {
     const [showPassword, setShowPassword] = useState(false);
 
     const form = useForm({
@@ -116,10 +122,39 @@ export default function Login({ canRegister }: LoginPageProps) {
                 </button>
             </form>
 
+            <GoogleAuthButton label="Continue with Google" />
+
+            {demoAccounts.length > 0 && (
+                <div className="mt-6 rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-3.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-blue-900">
+                        Quick demo account (local)
+                    </p>
+                    <div className="mt-2.5 grid grid-cols-3 gap-2">
+                        {demoAccounts.map((acc) => (
+                            <button
+                                key={acc.email}
+                                type="button"
+                                disabled={form.processing}
+                                onClick={() =>
+                                    router.post('/login', {
+                                        email: acc.email,
+                                        password: acc.password,
+                                        remember: true,
+                                    })
+                                }
+                                className="inline-flex min-h-9 items-center justify-center rounded-lg border border-blue-900 bg-white px-2.5 text-xs font-semibold text-blue-950 shadow-xs transition hover:bg-blue-950 hover:text-white disabled:opacity-60"
+                            >
+                                {acc.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+
             {canRegister && (
                 <div className="mt-7 rounded-lg border border-stone-200 bg-stone-50 px-4 py-3.5">
                     <p className="text-sm text-stone-700">
-                        No owner account exists in this local database yet.
+                        Don&apos;t have an account yet? Create a new account or sign up with Google.
                     </p>
                     <Link
                         href="/register"

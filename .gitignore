@@ -21,8 +21,10 @@
 /storage/*.key
 /storage/app/private/*
 !/storage/app/private/.gitignore
+/storage/framework/lsp-*.php
 /storage/pail
 /vendor
+/.claude/settings.local.json
 Homestead.json
 Homestead.yaml
 Thumbs.db

@@ -26,6 +26,13 @@ export interface QuickAddAccountOption {
     account_type: string;
 }
 
+export interface EmailHealth {
+    connected: number;
+    needs_reauth: number;
+    never_synced: number;
+    last_synced_at: string | null;
+}
+
 export interface SharedInertiaProps {
     auth: {
         user: AuthUser | null;
@@ -34,5 +41,6 @@ export interface SharedInertiaProps {
         status: string | null;
     };
     quickAddAccounts?: QuickAddAccountOption[];
+    emailHealth?: EmailHealth;
     [key: string]: unknown;
 }
