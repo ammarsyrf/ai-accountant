@@ -31,6 +31,16 @@ final class IntegrationService
         OAuthTokenPayload $payload,
         ?Request $request = null,
     ): ConnectedAccount {
+        $existing = ConnectedAccount::query()
+            ->where('user_id', $owner->id)
+            ->where('provider', $provider->value)
+            ->where('provider_account_id', $payload->providerAccountId)
+            ->first();
+
+        $refreshTokenEncrypted = $payload->refreshToken !== null
+            ? EncryptedCredential::fromPlaintext($payload->refreshToken)->ciphertext()
+            : $existing?->refresh_token_encrypted;
+
         $account = ConnectedAccount::query()->updateOrCreate(
             [
                 'user_id' => $owner->id,
@@ -41,9 +51,7 @@ final class IntegrationService
                 'display_name' => $payload->displayName,
                 'email_address' => $payload->emailAddress,
                 'access_token_encrypted' => EncryptedCredential::fromPlaintext($payload->accessToken)->ciphertext(),
-                'refresh_token_encrypted' => $payload->refreshToken !== null
-                    ? EncryptedCredential::fromPlaintext($payload->refreshToken)->ciphertext()
-                    : null,
+                'refresh_token_encrypted' => $refreshTokenEncrypted,
                 'token_expires_at' => $payload->expiresAt,
                 'scopes' => $payload->scopes,
                 'status' => ConnectionStatus::Active,
@@ -71,9 +79,10 @@ final class IntegrationService
             throw new IntegrationException('You do not own this connected account.');
         }
 
-        if ($account->access_token_encrypted !== null) {
+        $tokenToRevoke = $account->refresh_token_encrypted ?? $account->access_token_encrypted;
+        if ($tokenToRevoke !== null) {
             try {
-                $token = EncryptedCredential::fromCiphertext($account->access_token_encrypted)->reveal();
+                $token = EncryptedCredential::fromCiphertext($tokenToRevoke)->reveal();
                 $this->registry->forProvider($account->provider->value)->revokeToken($token);
             } catch (Throwable) {
                 // Best-effort remote revoke; local token wipe must always succeed.

@@ -154,7 +154,8 @@ it('queries only registered senders, fetches bodies, and stays idempotent', func
         ->where('cursor_key', 'email_sync')
         ->first();
     expect($cursor)->not->toBeNull()
-        ->and($cursor->cursor_value)->toContain('1765000200');
+        // Intentional 1-second overlap (maxTimestamp - 1) so messages on the same second boundary are not missed.
+        ->and($cursor->cursor_value)->toContain('1765000199');
 
     // Second sync: re-encountering gm-2 must be strictly idempotent
     $secondRun = SyncRun::query()->create([
@@ -166,9 +167,10 @@ it('queries only registered senders, fetches bodies, and stays idempotent', func
 
     $secondRun->refresh();
     expect($secondRun->status)->toBe(SyncRunStatus::Completed)
-        ->and($secondRun->items_scanned)->toBe(1)
+        ->and($secondRun->items_scanned)->toBe(3)
         ->and($secondRun->items_processed)->toBe(0)
         ->and(SourceMessage::query()->count())->toBe(2)
+        ->and(SourceMessage::query()->where('external_message_id', 'gm-2')->count())->toBe(1)
         ->and(IngestionEvent::query()->count())->toBe(2);
 });
 

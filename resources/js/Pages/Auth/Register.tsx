@@ -3,7 +3,7 @@ import { useState } from 'react';
 import GoogleAuthButton from '@/Components/GoogleAuthButton';
 import AuthLayout from '@/Layouts/AuthLayout';
 
-export default function Register() {
+export default function Register({ googleRedirectUri = '' }: { googleRedirectUri?: string }) {
     const [showPassword, setShowPassword] = useState(false);
 
     const form = useForm({
@@ -146,7 +146,7 @@ export default function Register() {
                 </button>
             </form>
 
-            <GoogleAuthButton label="Sign up with Google" />
+            <GoogleAuthButton label="Sign up with Google" redirectUri={googleRedirectUri} />
 
             <div className="mt-6 border-t border-stone-200 pt-5">
                 <Link

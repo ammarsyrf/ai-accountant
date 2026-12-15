@@ -29,6 +29,10 @@ export default function Index({
     todayUtc,
 }: TransactionsPageProps) {
     const [reversingId, setReversingId] = useState<number | null>(null);
+    const [selectedId, setSelectedId] = useState<number | null>(() => {
+        const id = Number(new URLSearchParams(window.location.search).get('transaction'));
+        return Number.isInteger(id) && id > 0 ? id : null;
+    });
 
     const accountForm = useForm({
         name: '',
@@ -57,6 +61,7 @@ export default function Index({
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key === 'Escape') {
                 setReversingId(null);
+                setSelectedId(null);
             }
         };
 
@@ -103,7 +108,8 @@ export default function Index({
     const [searchQuery, setSearchQuery] = useState('');
     const [accountFilter, setAccountFilter] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
-    const [sortBy, setSortBy] = useState<'newest' | 'highest'>('newest');
+    const [categoryFilter, setCategoryFilter] = useState('');
+    const [sortBy, setSortBy] = useState<'newest' | 'date' | 'highest'>('newest');
     const [onlyWhatCounts, setOnlyWhatCounts] = useState(false);
 
     const filteredTransactions = transactions
@@ -117,9 +123,10 @@ export default function Index({
             if (statusFilter && txn.status !== statusFilter) {
                 return false;
             }
+            if (categoryFilter && (txn.category_name ?? 'Not sorted') !== categoryFilter) return false;
             if (searchQuery.trim() !== '') {
                 const q = searchQuery.toLowerCase();
-                const hay = [txn.description, txn.category_name, txn.financial_account_name, txn.transaction_type]
+                const hay = [txn.merchant_name, txn.description, txn.category_name, txn.financial_account_name, txn.transaction_type]
                     .filter(Boolean)
                     .join(' ')
                     .toLowerCase();
@@ -133,20 +140,23 @@ export default function Index({
             if (sortBy === 'highest') {
                 return Number(b.amount) - Number(a.amount);
             }
-            return (b.transaction_date ?? '').localeCompare(a.transaction_date ?? '') || b.id - a.id;
+            return sortBy === 'date'
+                ? (b.transaction_date ?? '').localeCompare(a.transaction_date ?? '') || b.id - a.id
+                : b.id - a.id;
         });
 
-    const hasActiveFilter = searchQuery !== '' || accountFilter !== '' || statusFilter !== '' || sortBy !== 'newest' || onlyWhatCounts;
+    const hasActiveFilter = searchQuery !== '' || accountFilter !== '' || statusFilter !== '' || categoryFilter !== '' || sortBy !== 'newest' || onlyWhatCounts;
+    const selectedTransaction = transactions.find((txn) => txn.id === selectedId);
 
     return (
         <AppLayout>
             <Head title="Transactions" />
 
             <h1 className="text-2xl font-semibold tracking-tight text-white">
-                Financial accounts and transactions
+                Transactions
             </h1>
             <p className="mt-2 text-sm leading-6 text-slate-300">
-                Manage cash, bank, and e-wallet accounts, record normalized transactions with source evidence, and post them to the double-entry ledger.
+                Browse your activity, find a payment, and see its details.
             </p>
 
             {ledgerError && (
@@ -158,7 +168,8 @@ export default function Index({
                 </div>
             )}
 
-            <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="flex flex-col">
+            <div className="order-2 mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <section aria-labelledby="accounts-heading" className="rounded-lg border border-blue-900 bg-[#0f172a] p-5 lg:col-span-1">
                     <h2 id="accounts-heading" className="text-base font-semibold text-white">
                         Financial accounts ({financialAccounts.length})
@@ -445,7 +456,7 @@ export default function Index({
                 </section>
             </div>
 
-            <section aria-labelledby="txn-list-heading" className="mt-8 rounded-lg border border-blue-900 bg-[#0f172a]">
+            <section aria-labelledby="txn-list-heading" className="order-1 mt-8 rounded-lg border border-blue-900 bg-[#0f172a]">
                 <div className="flex flex-col gap-3 border-b border-blue-950 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                     <h2 id="txn-list-heading" className="text-base font-semibold text-white">
                         Recent transactions ({filteredTransactions.length})
@@ -460,6 +471,15 @@ export default function Index({
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-3 text-xs text-white placeholder:text-slate-500"
                         />
+                        <select
+                            aria-label="Filter by category"
+                            value={categoryFilter}
+                            onChange={(e) => setCategoryFilter(e.target.value)}
+                            className="min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-2.5 text-xs text-white"
+                        >
+                            <option value="">All categories</option>
+                            {Array.from(new Set(transactions.map((txn) => txn.category_name ?? 'Not sorted'))).sort().map((category) => <option key={category} value={category}>{category}</option>)}
+                        </select>
                         <select
                             aria-label="Filter by account"
                             value={accountFilter}
@@ -488,10 +508,11 @@ export default function Index({
                         <select
                             aria-label="Sort transactions"
                             value={sortBy}
-                            onChange={(e) => setSortBy(e.target.value as 'newest' | 'highest')}
+                            onChange={(e) => setSortBy(e.target.value as 'newest' | 'date' | 'highest')}
                             className="min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-2.5 text-xs text-white"
                         >
-                            <option value="newest">Newest</option>
+                            <option value="newest">Recently added</option>
+                            <option value="date">Transaction date</option>
                             <option value="highest">Highest amount</option>
                         </select>
                         <button
@@ -512,6 +533,7 @@ export default function Index({
                                     setSearchQuery('');
                                     setAccountFilter('');
                                     setStatusFilter('');
+                                    setCategoryFilter('');
                                     setSortBy('newest');
                                     setOnlyWhatCounts(false);
                                 }}
@@ -530,104 +552,40 @@ export default function Index({
                             : 'No transactions match the active search or filter.'}
                     </div>
                 ) : (
-                    <div className="divide-y divide-blue-950">
-                        {filteredTransactions.map((txn) => (
-                            <div key={txn.id} className="p-5">
-                                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                    <div className="flex items-start gap-3">
-                                        <TransactionIcon
-                                            label={txn.description}
-                                            category={txn.category_name}
-                                            type={txn.transaction_type}
-                                            size="md"
-                                        />
-                                        <div>
-                                            <span className="text-sm font-semibold text-white">{txn.description}</span>
-                                            <p className="text-xs text-slate-400">
-                                                {txn.transaction_date} | {txn.transaction_type}
-                                                {txn.financial_account_name ? ` | ${txn.financial_account_name}` : ''}
-                                                {txn.destination_financial_account_name ? ` -> ${txn.destination_financial_account_name}` : ''}
-                                                {txn.category_name ? ` | ${txn.category_name}` : ''}
-                                                {txn.sources.length > 0 ? ` | Source: ${txn.sources[0].source_type}` : ''}
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex flex-wrap items-center gap-3">
-                                        <span className="text-sm font-semibold text-white tabular-nums">
-                                            {maskAmount(`${txn.currency_code} ${txn.amount}`, hideAmounts)}
-                                        </span>
-                                        <span className="rounded border border-stone-400 bg-blue-950 px-2 py-0.5 text-xs font-semibold uppercase text-slate-100">
-                                            {txn.status}
-                                        </span>
-
-                                        {(txn.status === 'confirmed' || txn.status === 'candidate') && (
-                                            <button
-                                                type="button"
-                                                onClick={() => postTransaction(txn.id)}
-                                                className="inline-flex min-h-11 items-center rounded-md border border-blue-900 bg-blue-900 px-3 text-xs font-semibold text-white hover:bg-blue-900"
-                                            >
-                                                Post to ledger
-                                            </button>
-                                        )}
-
-                                        {txn.status === 'posted' && (
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    reversalForm.reset();
-                                                    setReversingId(reversingId === txn.id ? null : txn.id);
-                                                }}
-                                                className="inline-flex min-h-11 items-center rounded-md border border-blue-800 bg-[#0f172a] px-3 text-xs font-semibold text-white hover:bg-blue-950"
-                                            >
-                                                Reverse
-                                            </button>
-                                        )}
-                                    </div>
+                    <div className="px-3 pb-4 sm:px-5">
+                        {filteredTransactions.map((txn, index) => {
+                            const showDate = sortBy === 'date' && (index === 0 || filteredTransactions[index - 1].transaction_date !== txn.transaction_date);
+                            const name = txn.merchant_name || txn.description;
+                            return (
+                                <div key={txn.id}>
+                                    {showDate && <h3 className="px-2 pb-2 pt-5 text-xs font-semibold text-slate-400">{new Date(`${txn.transaction_date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</h3>}
+                                    <button type="button" onClick={() => setSelectedId(txn.id)} className="grid min-h-16 w-full grid-cols-[1fr_auto] items-center gap-3 border-b border-slate-800 px-2 py-3 text-left transition hover:bg-slate-800/60 focus-visible:outline-2 focus-visible:outline-sky-400 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                                        <span className="flex min-w-0 items-center gap-3"><TransactionIcon label={name} category={txn.category_name} type={txn.transaction_type} /><span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{name}</span><span className="block truncate text-xs text-slate-400 sm:hidden">{txn.transaction_date} · {txn.category_name ?? 'Not sorted'} · {txn.financial_account_name ?? 'No account'}</span></span></span>
+                                        <span className="hidden truncate text-xs text-slate-400 sm:block">{txn.category_name ?? 'Not sorted'} · {txn.transaction_date}</span>
+                                        <span className="hidden truncate text-xs text-slate-400 sm:block">{txn.financial_account_name ?? 'No account'}</span>
+                                        <span className={`text-right text-sm font-semibold tabular-nums ${txn.transaction_type === 'expense' || txn.transaction_type === 'fee' ? 'text-rose-300' : 'text-slate-100'}`}>{maskAmount(`${txn.transaction_type === 'expense' || txn.transaction_type === 'fee' ? '−' : ''}${txn.currency_code} ${Number(txn.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}</span>
+                                    </button>
                                 </div>
-
-                                {reversingId === txn.id && (
-                                    <form
-                                        onSubmit={(e) => submitReversal(e, txn.id)}
-                                        className="mt-4 flex flex-col gap-3 rounded-md border border-blue-900 bg-[#090d16] p-4 sm:flex-row sm:items-end"
-                                    >
-                                        <div className="flex-1">
-                                            <label htmlFor={`txn-rev-${txn.id}`} className="block text-xs font-medium text-white">
-                                                Reversal reason
-                                            </label>
-                                            <input
-                                                id={`txn-rev-${txn.id}`}
-                                                type="text"
-                                                required
-                                                value={reversalForm.data.reason}
-                                                onChange={(e) => reversalForm.setData('reason', e.target.value)}
-                                                placeholder="Entered wrong amount or account"
-                                                className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
-                                            />
-                                        </div>
-                                        <div className="flex gap-2">
-                                            <button
-                                                type="submit"
-                                                disabled={reversalForm.processing}
-                                                className="inline-flex min-h-11 items-center rounded-md border border-stone-900 bg-blue-900 px-4 text-xs font-semibold text-white"
-                                            >
-                                                Confirm reversal
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setReversingId(null)}
-                                                className="inline-flex min-h-11 items-center rounded-md border border-blue-800 bg-[#0f172a] px-3 text-xs font-medium text-slate-100"
-                                            >
-                                                Cancel
-                                            </button>
-                                        </div>
-                                    </form>
-                                )}
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
+
             </section>
+            </div>
+            {selectedTransaction && (
+                <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/70" onClick={() => { setSelectedId(null); setReversingId(null); }}>
+                    <aside role="dialog" aria-modal="true" aria-labelledby="transaction-detail-title" className="h-full w-full max-w-md overflow-y-auto border-l border-slate-700 bg-[#101a2c] p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+                        <div className="flex items-center justify-between"><h2 id="transaction-detail-title" className="text-lg font-semibold text-white">Transaction details</h2><button type="button" onClick={() => { setSelectedId(null); setReversingId(null); }} aria-label="Close details" className="rounded-lg px-3 py-2 text-xl text-slate-300 hover:bg-slate-800">×</button></div>
+                        <div className="mt-7 flex items-center gap-3"><TransactionIcon label={selectedTransaction.merchant_name || selectedTransaction.description} category={selectedTransaction.category_name} type={selectedTransaction.transaction_type} /><div className="min-w-0"><h3 className="break-words text-lg font-semibold text-white">{selectedTransaction.merchant_name || selectedTransaction.description}</h3><p className="text-sm text-slate-400">{selectedTransaction.transaction_date}</p></div></div>
+                        <p className="mt-5 text-2xl font-semibold text-white tabular-nums">{maskAmount(`${selectedTransaction.currency_code} ${Number(selectedTransaction.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}</p>
+                        <dl className="mt-6 space-y-2 text-sm">{[['Description', selectedTransaction.description], ['Category', selectedTransaction.category_name ?? 'Not sorted'], ['Type', selectedTransaction.transaction_type], ['Account', selectedTransaction.financial_account_name ?? 'Not assigned'], ...(selectedTransaction.destination_financial_account_name ? [['Destination', selectedTransaction.destination_financial_account_name]] : []), ['Status', selectedTransaction.status], ['Source', selectedTransaction.sources.map((source) => source.source_type).join(', ') || 'Manual'], ...(selectedTransaction.notes ? [['Notes', selectedTransaction.notes]] : [])].map(([label, value]) => <div key={label} className="flex justify-between gap-4 rounded-lg bg-slate-800/60 px-4 py-3"><dt className="text-slate-400">{label}</dt><dd className="max-w-[65%] break-words text-right text-slate-100">{value}</dd></div>)}</dl>
+                        {(selectedTransaction.status === 'confirmed' || selectedTransaction.status === 'candidate') && <button type="button" onClick={() => postTransaction(selectedTransaction.id)} className="mt-6 min-h-11 rounded-lg bg-sky-400 px-4 text-sm font-semibold text-slate-950">Post to ledger</button>}
+                        {selectedTransaction.status === 'posted' && <button type="button" onClick={() => { reversalForm.reset(); setReversingId(selectedTransaction.id); }} className="mt-6 min-h-11 rounded-lg border border-slate-600 px-4 text-sm font-semibold text-white">Reverse transaction</button>}
+                        {reversingId === selectedTransaction.id && <form onSubmit={(e) => submitReversal(e, selectedTransaction.id)} className="mt-4 space-y-3"><label htmlFor="reversal-reason" className="block text-sm text-slate-300">Reversal reason</label><input id="reversal-reason" required value={reversalForm.data.reason} onChange={(e) => reversalForm.setData('reason', e.target.value)} className="min-h-11 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 text-white" /><button disabled={reversalForm.processing} className="min-h-11 rounded-lg bg-rose-700 px-4 text-sm font-semibold text-white">Confirm reversal</button></form>}
+                    </aside>
+                </div>
+            )}
         </AppLayout>
     );
 }

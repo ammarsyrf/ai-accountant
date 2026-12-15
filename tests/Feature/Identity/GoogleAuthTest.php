@@ -10,6 +10,21 @@ use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
 
+it('reports Google sign-in availability and rejects incomplete configuration', function (): void {
+    config()->set('services.gmail.client_id', 'google-client-id');
+    config()->set('services.gmail.client_secret', '');
+
+    $this->get('/login')->assertInertia(fn ($page) => $page
+        ->component('Auth/Login')
+        ->where('googleAuthAvailable', false)
+        ->where('googleRedirectUri', route('auth.google.callback')));
+
+    $this->get('/auth/google')->assertRedirect(route('login'))->assertSessionHasErrors('email');
+
+    config()->set('services.gmail.client_secret', 'google-client-secret');
+    $this->get('/login')->assertInertia(fn ($page) => $page->where('googleAuthAvailable', true));
+});
+
 it('redirects to Google OAuth account chooser and signs in + connects Gmail for matching user', function (): void {
     config()->set('services.gmail.client_id', 'google-client-id');
     config()->set('services.gmail.client_secret', 'google-client-secret');
@@ -29,6 +44,7 @@ it('redirects to Google OAuth account chooser and signs in + connects Gmail for 
         ->toContain('gmail.readonly');
 
     parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+    expect($query['redirect_uri'])->toBe(route('auth.google.callback'));
 
     Http::fake([
         'https://oauth2.googleapis.com/token' => Http::response([

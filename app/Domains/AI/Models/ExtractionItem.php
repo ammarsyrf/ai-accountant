@@ -42,7 +42,7 @@ class ExtractionItem extends Model implements OwnedResource
     {
         return [
             'transaction_date' => 'date',
-            'raw_item_json' => 'array',
+            'raw_item_json' => \App\Support\Security\Casts\SafeEncryptedArray::class,
         ];
     }
 

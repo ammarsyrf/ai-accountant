@@ -42,5 +42,7 @@ export interface SharedInertiaProps {
     };
     quickAddAccounts?: QuickAddAccountOption[];
     emailHealth?: EmailHealth;
+    googleAuthAvailable?: boolean;
+    googleRedirectUri?: string;
     [key: string]: unknown;
 }

@@ -51,7 +51,6 @@ final class FoundationStatusController extends Controller
         $recentTransactions = Transaction::query()
             ->with(['category', 'merchant', 'financialAccount'])
             ->forOwner($user)
-            ->orderByDesc('transaction_date')
             ->orderByDesc('id')
             ->limit(5)
             ->get();
@@ -130,7 +129,7 @@ final class FoundationStatusController extends Controller
             'dailySpending' => $reports->dailySpending($user, $fromDate, $toDate),
             'recentTransactions' => $recentTransactions->map(fn (Transaction $t): array => [
                 'id' => $t->id,
-                'description' => $t->description,
+                'description' => $t->merchant?->name ?? $t->description,
                 'transaction_type' => $t->transaction_type->value,
                 'transaction_date' => $t->transaction_date?->toDateString(),
                 'amount' => (string) ($t->base_amount ?? $t->amount),

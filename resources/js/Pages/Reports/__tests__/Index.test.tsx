@@ -37,6 +37,7 @@ describe('Reports Index page', () => {
     it('renders ledger-reconciled income statement, balance sheet, and cash flow', () => {
         render(
             <Index
+                transactionSummary={{ income: '5000000.00', expenses: '1500000.00', net: '3500000.00', count: 2, unposted_count: 0 }}
                 report={{
                     period: { from_date: '2026-12-01', to_date: '2026-12-31' },
                     income_statement: {

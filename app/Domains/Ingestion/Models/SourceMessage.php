@@ -36,6 +36,8 @@ class SourceMessage extends Model
     {
         return [
             'received_at' => 'datetime',
+            'subject' => \App\Support\Security\Casts\SafeEncryptedString::class,
+            'snippet' => \App\Support\Security\Casts\SafeEncryptedString::class,
             'has_attachments' => 'boolean',
             'attachment_metadata' => 'array',
             'body_encrypted' => 'encrypted',

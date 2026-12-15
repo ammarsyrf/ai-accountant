@@ -152,6 +152,20 @@ final class TransactionService
         });
     }
 
+    public function delete(User $owner, Transaction $transaction): void
+    {
+        DB::transaction(function () use ($owner, $transaction): void {
+            /** @var Transaction $locked */
+            $locked = Transaction::query()->forOwner($owner)->whereKey($transaction->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === TransactionStatus::Reversed) {
+                throw new LedgerException('Reversed transactions cannot be deleted.');
+            }
+
+            $locked->delete();
+        });
+    }
+
     public function confirm(User $owner, Transaction $transaction): Transaction
     {
         return DB::transaction(function () use ($owner, $transaction): Transaction {

@@ -26,6 +26,12 @@ final class GoogleAuthController extends Controller
 
     public function redirect(Request $request, GmailOAuthConnector $connector): RedirectResponse
     {
+        if ((string) config('services.gmail.client_id') === '' || (string) config('services.gmail.client_secret') === '') {
+            return redirect()->route('login')->withErrors([
+                'email' => 'Google OAuth belum dikonfigurasi. Isi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET di .env.',
+            ]);
+        }
+
         $state = Str::random(40);
         $codeVerifier = Str::random(64);
         $codeChallenge = rtrim(strtr(base64_encode(hash('sha256', $codeVerifier, true)), '+/', '-_'), '=');

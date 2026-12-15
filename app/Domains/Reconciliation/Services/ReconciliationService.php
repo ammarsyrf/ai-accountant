@@ -7,6 +7,7 @@ namespace App\Domains\Reconciliation\Services;
 use App\Domains\Accounting\Exceptions\LedgerException;
 use App\Domains\AI\Models\ExtractionItem;
 use App\Domains\Identity\Services\AuditLogger;
+use App\Domains\Ingestion\Services\EmailCategoryResolver;
 use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
 use App\Domains\Reconciliation\Enums\ReconciliationMatchType;
 use App\Domains\Reconciliation\Models\ReconciliationMatch;
@@ -24,6 +25,7 @@ final class ReconciliationService
         private readonly DeduplicationService $deduplication,
         private readonly TransactionService $transactions,
         private readonly AuditLogger $audit,
+        private readonly EmailCategoryResolver $categories,
     ) {}
 
     public function evaluateExtractionItem(
@@ -243,6 +245,7 @@ final class ReconciliationService
             'description' => $item->description ?? ($item->merchant ? "Extracted: {$item->merchant}" : 'Extracted candidate'),
             'amount' => $amount,
             'financial_account_id' => $financialAccountId,
+            'category_id' => $this->categories->resolve($owner, $type, $item->merchant),
             'merchant_name' => $item->merchant,
             'external_reference' => $item->reference,
             'status' => TransactionStatus::Confirmed,

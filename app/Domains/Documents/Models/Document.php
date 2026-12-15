@@ -46,6 +46,7 @@ class Document extends Model implements OwnedResource
             'document_type' => DocumentType::class,
             'status' => DocumentStatus::class,
             'extraction_metadata' => 'array',
+            'extracted_text' => \App\Support\Security\Casts\SafeEncryptedString::class,
             'extracted_at' => 'datetime',
             'retention_until' => 'datetime',
         ];

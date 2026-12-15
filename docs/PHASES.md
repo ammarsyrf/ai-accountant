@@ -13,8 +13,8 @@ Dokumen ini hanya mengatur **urutan dan batas** tiap fase.
 
 ## Aturan Tetap (berlaku di semua fase)
 
-- Stack: Laravel 11, PostgreSQL, Redis + Horizon, React + Inertia, Tailwind (mobile-first).
-- Uang disimpan sebagai integer (satuan terkecil), jangan float.
+- Stack: Laravel 13, MySQL 8, queue driver `database` (boleh pindah ke Redis + Horizon saat deploy), React + Inertia, Tailwind (mobile-first).
+- Uang disimpan sebagai `DECIMAL(20,2)` lewat `App\Support\Money\MoneyDecimal`, jangan float. Tabel baru wajib mengikuti aturan uang yang sama.
 - Scope Gmail hanya `gmail.readonly`. Jangan pernah meminta scope tulis.
 - Token OAuth dan hasil ekstraksi email wajib dienkripsi. Jangan log isi email atau token.
 - Semua job idempoten (aman dijalankan ulang).
@@ -27,14 +27,18 @@ Dokumen ini hanya mengatur **urutan dan batas** tiap fase.
 - **Query Gmail wajib difilter pengirim** (`from:` dari `config/ingestion.provider_domains`).
   Jangan pernah menarik daftar seluruh mailbox.
 
+- **Migration baru wajib additive.** Jangan mengubah atau menghapus file migration lama; tambahkan kolom/tabel/index lewat migration baru.
+- **Regresi nol:** semua test yang sudah lulus harus tetap lulus di setiap akhir fase.
+- **Menu non-MVP disembunyikan:** `Wealth`, `Documents`, `Outlook`, dan `Budgets` disembunyikan dari navigasi UI tanpa menghapus kode domain/halamannya.
+
 ## Status
 
-- [x] Fase 0: Audit (hanya jika sudah ada kode dari percobaan sebelumnya)
-- [ ] Fase 1: Fondasi
-- [ ] Fase 2: Sinkronisasi Gmail
-- [ ] Fase 3: Parser
-- [ ] Fase 4: Dedup dan Transaksi Manual
-- [ ] Fase 5: Kategorisasi dan Dashboard
+- [x] Fase 0: Audit (selesai — `docs/AUDIT.md` disetujui, keputusan: perbaiki codebase)
+- [x] Fase 1: Perbaikan Keamanan & Fondasi Data
+- [x] Fase 2: Decouple MVP dari Ledger Akuntansi
+- [ ] Fase 3: `sender_registry` & Sinkronisasi Gmail
+- [ ] Fase 4: Parser Template & Adapter LLM
+- [ ] Fase 5: Kategorisasi & Dashboard
 - [ ] Fase 6: Tagihan Rutin, Kurs, Rekap Mingguan
 - [ ] Fase 7: Fallback LLM, Kontrol Data, Hardening
 
@@ -59,98 +63,95 @@ Dokumen ini hanya mengatur **urutan dan batas** tiap fase.
 
 ---
 
-## Fase 1: Fondasi
+## Fase 1: Perbaikan Keamanan & Fondasi Data (Brownfield)
 
-**Tujuan:** project berjalan, database lengkap, login Google berfungsi.
+**Tujuan:** menutup temuan keamanan K-01 s/d K-05 dari `docs/AUDIT.md` dan memastikan data sensitif terenkripsi serta akun bisa di-hard-delete.
 
 **Tugas**
-1. Inisialisasi Laravel 11 + Inertia React + Tailwind. Konfigurasi PostgreSQL dan Redis.
-2. Migration, model, dan factory untuk: `users`, `gmail_accounts`, `sender_registry`, `source_emails`, `instruments`, `categories`, `merchants`, `transactions`, `transaction_sources`, `transaction_items`, `recurring_bills`, `weekly_recaps`, `fx_rates`, `user_rules`, `audit_logs` (sesuai PRD bagian B).
-3. Login Google lewat Socialite dengan scope `gmail.readonly`, `openid`, `email`, `profile`.
-4. Simpan refresh token terenkripsi. Tangani status `needs_reauth` dan `revoked`.
-5. Halaman: landing sederhana, halaman privasi (draft), daftar transaksi (kosong).
-6. Seeder kategori bawaan.
+1. **K-01:** Perbaiki query Gmail yang masih tanpa filter pengirim dan perketat `EmailRelevanceFilter` yang terlalu longgar.
+2. **K-02:** Enkripsi kolom sensitif (`subject`, `snippet`, `extracted_json`, `raw_item_json`, `extracted_text`) yang masih plaintext di database lewat cast/mutator model dan migration additive bila perlu.
+3. **K-03:** *(Catatan: tetap dikerjakan di Fase 3 — perubahan ke `format=full` saat sinkronisasi Gmail).*
+4. **K-04:** Perbaiki foreign key `restrictOnDelete` lewat migration additive agar penghapusan akun dapat melakukan hard delete bersih tanpa terblokir constraint.
+5. **K-05:** Perbaiki bug `refresh_token` tertimpa `null` saat re-auth, dan pastikan `refresh_token` di-revoke saat disconnect.
 
-**Di luar cakupan:** sinkronisasi email, parser, dedup, rekap.
+**Di luar cakupan:** mengubah alur ledger, sinkronisasi Gmail `format=full` (K-03 di Fase 3), atau parser baru.
 
 **Kriteria selesai**
-- `php artisan migrate:fresh --seed` berjalan tanpa error.
-- Pengguna bisa login Google dan akun Gmail tersimpan dengan token terenkripsi.
-- Token tidak terbaca sebagai plaintext di database.
-- Test untuk alur login dan enkripsi token lulus.
+- Test pembuktian **K-01** lulus (query Gmail terfilter pengirim & `EmailRelevanceFilter` menolak email di luar kriteria).
+- Test pembuktian **K-02** lulus (`subject`, `snippet`, `extracted_json`, `raw_item_json`, `extracted_text` tidak terbaca sebagai plaintext di DB).
+- Test pembuktian **K-04** lulus (hard delete user menghapus seluruh data terkait tanpa error FK `restrictOnDelete`).
+- Test pembuktian **K-05** lulus (`refresh_token` tidak tertimpa `null` saat re-auth, dan ter-revoke saat disconnect).
+- Seluruh test yang sudah ada tetap lulus.
 
 ---
 
-## Fase 2: Sinkronisasi Gmail
+## Fase 2: Decouple MVP dari Ledger Akuntansi
 
-**Tujuan:** email dari pengirim yang dikenal masuk ke `source_emails`.
+**Tujuan:** transaksi dari email dan input manual langsung terhitung di dashboard serta bisa diedit/dihapus tanpa wajib posting jurnal double-entry.
 
 **Tugas**
-1. Service `GmailClient` (google/apiclient) dengan auto-refresh token dan backoff saat kena rate limit.
-2. Job `FetchGmailMessages` untuk initial sync 30 hari, hanya dari pengirim aktif di `sender_registry`.
-3. Idempotensi lewat unique `(gmail_account_id, gmail_message_id)`.
-4. Seeder `sender_registry` untuk 3 pengirim contoh (OCBC, GoPay, Gojek).
-5. Scheduler polling tiap 10 menit memakai `last_history_id`.
-6. Indikator progres sync di UI.
-7. Aksi "putuskan Gmail": revoke token Google dan hentikan sync.
+1. Lepaskan ketergantungan dashboard, daftar transaksi, dan ringkasan MVP dari tabel jurnal/ledger (`journal_entries`/`journal_lines`).
+2. Pastikan transaksi hasil email dan transaksi manual (tunai) langsung masuk ke perhitungan dashboard.
+3. Pastikan transaksi bisa dibuat, diedit, dan dihapus langsung di UI/API tanpa memblokir atau mewajibkan posting jurnal.
+4. Pertahankan domain `Accounting` tetap ada sebagai fitur opsional (tidak dihapus, tidak wajib dipakai oleh alur MVP).
+5. Sembunyikan menu non-MVP (`Wealth`, `Documents`, `Outlook`, `Budgets`) dari navigasi UI tanpa menghapus kodenya.
 
-**Di luar cakupan:** parsing isi email, Pub/Sub push (opsional di fase 7).
+**Di luar cakupan:** menghapus domain Accounting, mengubah skema ledger lama, atau sinkronisasi Gmail baru.
 
 **Kriteria selesai**
-- Initial sync memasukkan email ke `source_emails` berstatus `pending`.
+- Transaksi email dan manual langsung tampil dan terhitung akurat di dashboard tanpa posting jurnal.
+- Edit dan hapus transaksi berjalan lancar tanpa error akuntansi.
+- Menu `Wealth`, `Documents`, `Outlook`, `Budgets` tidak tampil di navigasi, namun route/kodenya tetap utuh.
+- Seluruh test yang sudah ada tetap lulus + test alur transaksi non-ledger lulus.
+
+---
+
+## Fase 3: `sender_registry` & Sinkronisasi Gmail
+
+**Tujuan:** sinkronisasi Gmail hanya menarik email dari pengirim terdaftar, menyimpan payload penuh secara idempoten, dan berjalan otomatis tiap 10 menit.
+
+**Tugas**
+1. Tambahkan tabel `sender_registry` (migration additive) dan seeder untuk pengirim awal (OCBC, GoPay, Gojek).
+2. Perbarui `GmailMessageFetcher` / service sinkronisasi agar memakai query `from:(...) newer_than:30d` berdasarkan `sender_registry` aktif (bukan menarik seluruh mailbox).
+3. Ambil pesan dengan `format=full` agar body HTML/teks tersedia untuk parser.
+4. Simpan dan gunakan `last_history_id` untuk incremental sync.
+5. Jadwalkan polling sinkronisasi tiap 10 menit di scheduler.
+6. Pastikan idempotensi lewat unique `(gmail_account_id, gmail_message_id)` dan sediakan indikator progres serta aksi putuskan Gmail.
+
+**Di luar cakupan:** parser template baru, dedup multi-email, Pub/Sub push (fase 7).
+
+**Kriteria selesai**
+- Initial sync hanya mengambil email dari `sender_registry` aktif dengan `newer_than:30d` dan `format=full`.
 - Menjalankan sync dua kali tidak membuat duplikat.
-- Email dari pengirim di luar registry tidak pernah dibuka isinya.
-- Feature test dengan Gmail API yang di-mock lulus.
+- Incremental sync memakai `last_history_id` dan scheduler 10 menit terdaftar.
+- Feature test dengan Gmail API yang di-mock lulus, dan seluruh test lama tetap lulus.
 
 ---
 
-## Fase 3: Parser
+## Fase 4: Parser Template & Adapter LLM
 
-**Tujuan:** email `pending` berubah menjadi transaksi.
-
-**Tugas**
-1. Interface `EmailParser`, class `NormalizedEmail` dan `ParsedTransaction` (PRD bagian C).
-2. `OcbcCardAlertParser` dan `GojekReceiptParser`, plus `ParserPipeline`.
-3. Normalizer email: ambil body, bersihkan HTML menjadi teks.
-4. Job `ParseSourceEmail`: simpan hasil ke `source_emails.extracted`, set status `parsed`, `skipped`, atau `failed`, lalu buat `transactions`.
-5. Interface `LlmExtractor` dengan implementasi kosong (belum dipakai).
-6. Fixture email di `tests/Fixtures/emails/` dan unit test per parser.
-
-**Di luar cakupan:** dedup antar email, kategorisasi, fallback LLM sungguhan.
-
-**Kriteria selesai**
-- Setiap parser lulus test dengan fixture email asli (disamarkan).
-- Email yang gagal parse berstatus `failed` dengan `error_message`, job tidak crash.
-- Memproses `message_id` yang sama dua kali tidak membuat transaksi ganda.
-- Daftar transaksi di UI menampilkan hasil parse.
-
-**Prasyarat dari saya:** sampel email asli yang disamarkan ditaruh di `tests/Fixtures/emails/` sebelum fase ini dimulai.
-
----
-
-## Fase 4: Dedup dan Transaksi Manual
-
-**Tujuan:** satu transaksi dari banyak email tercatat sekali.
+**Tujuan:** email `pending` diparsing secara deterministik oleh template parser, dengan adapter `LlmExtractor` siap pakai sebagai fallback.
 
 **Tugas**
-1. `TransactionReconciler` (jumlah + mata uang + jendela 48 jam + instrumen + kemiripan merchant).
-2. Gabungkan sumber ke `transaction_sources` dengan `role` yang benar. Struk merchant mengisi `transaction_items`.
-3. UI detail transaksi: tampilkan semua email sumber dan field yang diekstrak.
-4. Aksi merge manual dan unmerge.
-5. Tambah, ubah, hapus transaksi manual (tunai).
+1. Buat interface `EmailParser`, DTO `NormalizedEmail` dan `ParsedTransaction` (sesuai PRD bagian C).
+2. Implementasikan `OcbcCardAlertParser`, `GojekReceiptParser`, dan `ParserPipeline` (termasuk normalizer HTML-ke-teks).
+3. Buat adapter `LlmExtractor` yang membungkus `AiExtractionPipelineService` yang sudah ada.
+4. Perbarui job pemrosesan email agar menyimpan hasil ke kolom terenkripsi, mengatur status (`parsed`/`skipped`/`failed`), dan membuat/memperbarui transaksi secara idempoten.
+5. Tambahkan fixture email yang disamarkan di `tests/Fixtures/emails/` dan unit test per parser.
 
-**Di luar cakupan:** kategorisasi otomatis.
+**Di luar cakupan:** dedup kompleks antar banyak email (atau gunakan `ReconciliationService` yang sudah ada jika belum disentuh), kategorisasi LLM penuh.
 
 **Kriteria selesai**
-- Tiga email untuk satu transaksi menghasilkan satu record dengan tiga sumber.
-- Unmerge mengembalikan transaksi ke keadaan terpisah.
-- Test dedup (cocok, tidak cocok, nyaris cocok) lulus.
+- Setiap parser template lulus unit test dengan fixture email di `tests/Fixtures/emails/`.
+- `LlmExtractor` membungkus `AiExtractionPipelineService` tanpa merusak test AI yang sudah ada.
+- Email yang gagal parse berstatus `failed` dengan `error_message` dan job tidak crash.
+- Seluruh test lama tetap lulus.
 
 ---
 
 ## Fase 5: Kategorisasi dan Dashboard
 
-**Tujuan:** transaksi terkelompok dan bisa dianalisis.
+**Tujuan:** transaksi terkelompok dan bisa dianalisis (tabel yang sudah ada seperti `categories`, `merchants`, `transactions` cukup ditambah kolom lewat migration additive, jangan dibuat ulang).
 
 **Tugas**
 1. Kategorisasi berurutan: `user_rules` → kamus merchant global → "Lainnya".
@@ -170,7 +171,7 @@ Dokumen ini hanya mengatur **urutan dan batas** tiap fase.
 
 ## Fase 6: Tagihan Rutin, Kurs, Rekap Mingguan
 
-**Tujuan:** fitur turunan yang membuat produk terasa pintar.
+**Tujuan:** fitur turunan yang membuat produk terasa pintar (tabel yang sudah ada cukup ditambah kolom lewat migration additive jika kurang, jangan dibuat ulang).
 
 **Tugas**
 1. Deteksi tagihan berulang (merchant sama, nominal mirip, interval konsisten, minimal 2-3 kemunculan). Status `suggested`, pengguna konfirmasi atau tolak.
@@ -187,7 +188,7 @@ Dokumen ini hanya mengatur **urutan dan batas** tiap fase.
 
 ## Fase 7: Fallback LLM, Kontrol Data, Hardening
 
-**Tujuan:** siap dipakai pengguna sungguhan.
+**Tujuan:** siap dipakai pengguna sungguhan (tabel yang sudah ada seperti `audit_logs` cukup ditambah kolom lewat migration additive jika perlu, jangan dibuat ulang).
 
 **Tugas**
 1. Implementasi `LlmExtractor` (output JSON ketat, validasi sisi aplikasi, `confidence` < 0.7 → `needs_review`). Dipakai hanya untuk email dari pengirim di registry yang tidak cocok template.

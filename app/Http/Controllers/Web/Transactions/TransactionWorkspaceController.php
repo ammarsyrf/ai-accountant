@@ -52,9 +52,7 @@ final class TransactionWorkspaceController extends Controller
         $transactions = Transaction::query()
             ->forOwner($user)
             ->with(['financialAccount', 'destinationFinancialAccount', 'category', 'merchant', 'sources', 'journalEntries'])
-            ->latest('transaction_date')
             ->latest('id')
-            ->limit(30)
             ->get();
 
         return Inertia::render('Transactions/Index', [

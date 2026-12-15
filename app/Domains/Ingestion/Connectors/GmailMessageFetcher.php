@@ -31,9 +31,19 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
     ): EmailFetchBatch {
         $cursorState = $this->decodeCursor($cursor);
 
+        // Older page cursors changed the search between pages. Restart that
+        // window rather than continue with a token tied to another query.
+        if (isset($cursorState['page_token']) && ! isset($cursorState['query'])) {
+            $cursorState = [];
+        }
+
+        $searchQuery = is_string($cursorState['query'] ?? null)
+            ? $cursorState['query']
+            : $this->buildQuery($cursorState);
+
         $query = [
             'maxResults' => max(1, min(100, $limit)),
-            'q' => $this->buildQuery($cursorState),
+            'q' => $searchQuery,
         ];
         if (isset($cursorState['page_token']) && is_string($cursorState['page_token']) && $cursorState['page_token'] !== '') {
             $query['pageToken'] = $cursorState['page_token'];
@@ -51,7 +61,10 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
         $messageRefs = is_array($listData['messages'] ?? null) ? $listData['messages'] : [];
 
         $messages = [];
-        $maxTimestamp = is_int($cursorState['after_timestamp'] ?? null) ? $cursorState['after_timestamp'] : 0;
+        $maxTimestamp = is_int($cursorState['max_timestamp'] ?? null)
+            ? $cursorState['max_timestamp']
+            : (is_int($cursorState['after_timestamp'] ?? null) ? $cursorState['after_timestamp'] : 0);
+        $hasTimestamp = isset($cursorState['max_timestamp']);
 
         foreach ($messageRefs as $ref) {
             $messageId = (string) ($ref['id'] ?? '');
@@ -75,6 +88,7 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
 
             if ($fetched->receivedAt !== null && $fetched->receivedAt->timestamp > $maxTimestamp) {
                 $maxTimestamp = $fetched->receivedAt->timestamp;
+                $hasTimestamp = true;
             }
         }
 
@@ -85,13 +99,13 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
         if ($nextPageToken !== null) {
             return new EmailFetchBatch(
                 messages: $messages,
-                nextCursor: json_encode(['page_token' => $nextPageToken, 'after_timestamp' => $maxTimestamp], JSON_THROW_ON_ERROR),
+                nextCursor: json_encode(['page_token' => $nextPageToken, 'query' => $searchQuery, 'max_timestamp' => $maxTimestamp], JSON_THROW_ON_ERROR),
                 hasMore: true,
             );
         }
 
-        $nextCursor = $maxTimestamp > 0
-            ? json_encode(['after_timestamp' => $maxTimestamp], JSON_THROW_ON_ERROR)
+        $nextCursor = $hasTimestamp && $maxTimestamp > 0
+            ? json_encode(['after_timestamp' => max(0, $maxTimestamp - 1)], JSON_THROW_ON_ERROR)
             : $cursor;
 
         return new EmailFetchBatch(

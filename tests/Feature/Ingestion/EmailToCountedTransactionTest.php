@@ -84,6 +84,12 @@ it('turns a synced bank email into a counted dashboard expense with no manual st
             ->component('Foundation/Status')
             ->where('expenses.total_expenses', '68500.00')
         );
+
+    $this->actingAs($owner)->get('/reports?from_date=2026-09-01&to_date=2026-09-30')
+        ->assertOk()->assertInertia(fn ($page) => $page
+            ->where('transactionSummary.expenses', '68500.00')
+            ->where('transactionSummary.unposted_count', 1)
+            ->where('report.income_statement.total_expenses', '0.00'));
 });
 
 it('counts confirmed and posted transactions but ignores candidates and excluded rows', function (): void {

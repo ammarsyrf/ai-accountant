@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import type { DashboardReportDto, ExpenseAnalyticsDto } from '@/types/reports';
@@ -6,9 +6,10 @@ import type { DashboardReportDto, ExpenseAnalyticsDto } from '@/types/reports';
 export interface ReportsPageProps {
     report: DashboardReportDto;
     expenses: ExpenseAnalyticsDto;
+    transactionSummary: { income: string; expenses: string; net: string; count: number; unposted_count: number };
 }
 
-export default function Index({ report, expenses }: ReportsPageProps) {
+export default function Index({ report, expenses, transactionSummary }: ReportsPageProps) {
     const [fromDate, setFromDate] = useState(report.period.from_date);
     const [toDate, setToDate] = useState(report.period.to_date);
 
@@ -27,7 +28,7 @@ export default function Index({ report, expenses }: ReportsPageProps) {
                 Financial reports and dashboard
             </h1>
             <p className="mt-2 text-sm leading-6 text-slate-300">
-                Ledger-reconciled Income Statement, Balance Sheet, Cash Flow, and Expense analytics. Historical date filters are reproducible directly from posted journal entries.
+                Review imported transactions and your posted accounting reports for the selected period.
             </p>
 
             <form onSubmit={applyFilter} className="mt-6 flex flex-wrap items-end gap-4 rounded-lg border border-blue-900 bg-[#0f172a] p-4">
@@ -63,7 +64,13 @@ export default function Index({ report, expenses }: ReportsPageProps) {
                 </button>
             </form>
 
-            <section aria-labelledby="kpi-heading" className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-4">
+            <section aria-labelledby="activity-heading" className="mt-6 rounded-xl border border-sky-800 bg-sky-950/30 p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="activity-heading" className="text-base font-semibold text-white">Transaction activity</h2><p className="mt-1 text-xs leading-5 text-slate-300">Confirmed and posted income and expenses · {transactionSummary.count} counted transactions in this period. Transfers are not income or expenses.</p></div><Link href="/transactions" className="text-xs font-semibold text-sky-300 hover:underline">View transactions →</Link></div>
+                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">{[['Income', transactionSummary.income], ['Expenses', transactionSummary.expenses], ['Income minus expenses', transactionSummary.net]].map(([label, value]) => <div key={label} className="rounded-lg bg-slate-950/50 px-4 py-3"><p className="text-xs text-slate-400">{label}</p><p className="mt-1 text-lg font-semibold text-white">{currency} {Number(value).toLocaleString('id-ID', { maximumFractionDigits: 2 })}</p></div>)}</div>
+                {transactionSummary.unposted_count > 0 && <p className="mt-4 text-xs leading-5 text-sky-100">{transactionSummary.unposted_count} confirmed transactions are not yet posted to the ledger. The accounting reports below use posted journal entries only, so their totals can differ.</p>}
+            </section>
+            <h2 className="mt-8 text-base font-semibold text-white">Accounting reports <span className="text-xs font-normal text-slate-400">· posted journals only</span></h2>
+            <section aria-labelledby="kpi-heading" className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-4">
                 <h2 id="kpi-heading" className="sr-only">Financial summary</h2>
                 <div className="rounded-lg border border-blue-900 bg-[#0f172a] p-4">
                     <p className="text-xs font-medium text-slate-400">Net Income</p>
@@ -166,7 +173,7 @@ export default function Index({ report, expenses }: ReportsPageProps) {
                         Expenses by category ({currency} {expenses.total_expenses})
                     </h2>
                     {expenses.categories.length === 0 ? (
-                        <p className="mt-4 text-sm text-slate-400">No posted expenses in this period.</p>
+                        <p className="mt-4 text-sm text-slate-400">No confirmed or posted expenses in this period.</p>
                     ) : (
                         <ul className="mt-4 space-y-2 text-sm text-slate-100">
                             {expenses.categories.map((cat) => (

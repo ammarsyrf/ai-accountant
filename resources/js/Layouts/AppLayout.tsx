@@ -53,9 +53,6 @@ export default function AppLayout({ children, darkCanvas = false }: AppLayoutPro
         { href: '/ingestion', label: 'Ingested email' },
         { href: '/reconciliation', label: 'Review queue' },
         { href: '/imports', label: 'CSV imports' },
-        { href: '/planning', label: 'Budgets & goals' },
-        { href: '/wealth', label: 'Wealth' },
-        { href: '/documents', label: 'Documents' },
         { href: '/ai', label: 'AI engine' },
     ];
 

@@ -10,43 +10,42 @@ final class EmailRelevanceFilter
 {
     public function isRelevant(FetchedEmailMessage $message): bool
     {
-        $sender = strtolower((string) ($message->sender ?? ''));
-        $subject = strtolower((string) ($message->subject ?? ''));
-        $snippet = strtolower((string) ($message->snippet ?? ''));
+        $senderDomain = $this->extractSenderDomain((string) ($message->sender ?? ''));
+        if ($senderDomain === null) {
+            return false;
+        }
 
         /** @var list<string> $domains */
         $domains = config('ingestion.provider_domains', []);
         foreach ($domains as $domain) {
-            if ($domain !== '' && str_contains($sender, strtolower($domain))) {
-                return true;
-            }
-        }
-
-        $searchable = trim("{$subject} {$snippet}");
-
-        /** @var list<string> $keywords */
-        $keywords = config('ingestion.keywords', []);
-        foreach ($keywords as $keyword) {
-            if ($keyword !== '' && str_contains($searchable, strtolower($keyword))) {
-                return true;
-            }
-        }
-
-        foreach ($message->attachments as $attachment) {
-            $filename = strtolower($attachment['filename']);
-
-            foreach ($keywords as $keyword) {
-                if ($keyword !== '' && str_contains($filename, strtolower($keyword))) {
-                    return true;
-                }
+            $domain = strtolower(trim((string) $domain));
+            if ($domain === '') {
+                continue;
             }
 
-            $ext = pathinfo($filename, PATHINFO_EXTENSION);
-            if (in_array($ext, ['pdf', 'csv', 'xlsx', 'xls'], true)) {
+            if ($senderDomain === $domain || str_ends_with($senderDomain, '.'.$domain)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private function extractSenderDomain(string $sender): ?string
+    {
+        $address = $sender;
+        if (preg_match('/<([^>]+)>/', $sender, $matches) === 1) {
+            $address = $matches[1];
+        }
+
+        $address = trim($address);
+        $atPos = strrpos($address, '@');
+        if ($atPos === false) {
+            return null;
+        }
+
+        $domain = strtolower(trim(substr($address, $atPos + 1), " \t\n\r\0\x0B>"));
+
+        return $domain !== '' ? $domain : null;
     }
 }

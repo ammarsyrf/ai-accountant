@@ -10,9 +10,10 @@ export interface LoginPageProps {
         email: string;
         password: string;
     }>;
+    googleRedirectUri?: string;
 }
 
-export default function Login({ canRegister, demoAccounts = [] }: LoginPageProps) {
+export default function Login({ canRegister, demoAccounts = [], googleRedirectUri = '' }: LoginPageProps) {
     const [showPassword, setShowPassword] = useState(false);
 
     const form = useForm({
@@ -122,7 +123,7 @@ export default function Login({ canRegister, demoAccounts = [] }: LoginPageProps
                 </button>
             </form>
 
-            <GoogleAuthButton label="Continue with Google" />
+            <GoogleAuthButton label="Continue with Google" redirectUri={googleRedirectUri} />
 
             {demoAccounts.length > 0 && (
                 <div className="mt-6 rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-3.5">

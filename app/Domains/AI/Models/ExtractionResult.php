@@ -42,7 +42,7 @@ class ExtractionResult extends Model implements OwnedResource
     protected function casts(): array
     {
         return [
-            'extracted_json' => 'array',
+            'extracted_json' => \App\Support\Security\Casts\SafeEncryptedArray::class,
             'validation_errors' => 'array',
             'validation_status' => ExtractionValidationStatus::class,
             'processed_at' => 'datetime',

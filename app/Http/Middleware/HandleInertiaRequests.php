@@ -49,6 +49,9 @@ class HandleInertiaRequests extends Middleware
                     ->all()
                 : [],
             'emailHealth' => fn (): array => EmailHealth::for($request->user()),
+            'googleAuthAvailable' => fn (): bool => (string) config('services.gmail.client_id') !== ''
+                && (string) config('services.gmail.client_secret') !== '',
+            'googleRedirectUri' => fn (): string => route('auth.google.callback'),
         ];
     }
 }

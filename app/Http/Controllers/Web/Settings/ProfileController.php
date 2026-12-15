@@ -6,6 +6,8 @@ namespace App\Http\Controllers\Web\Settings;
 
 use App\Domains\Identity\Models\AuditLog;
 use App\Domains\Identity\Services\AuditLogger;
+use App\Domains\Integrations\Models\ConnectedAccount;
+use App\Domains\Integrations\Enums\ConnectionStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Identity\UpdatePasswordRequest;
 use App\Http\Requests\Identity\UpdateProfileRequest;
@@ -34,6 +36,15 @@ final class ProfileController extends Controller
             'user' => UserResource::make($user)->resolve($request),
             'auditLogs' => AuditLogResource::collection($auditLogs)->resolve($request),
             'timezones' => ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'UTC', 'Asia/Singapore'],
+            'emailAccounts' => ConnectedAccount::query()->forOwner($user)
+                ->where('status', '!=', ConnectionStatus::Disconnected->value)
+                ->get(['provider', 'email_address', 'status', 'last_synced_at'])
+                ->map(fn (ConnectedAccount $account): array => [
+                    'provider' => $account->provider->value,
+                    'email' => $account->email_address,
+                    'status' => $account->status->value,
+                    'last_synced_at' => $account->last_synced_at?->toIso8601String(),
+                ])->values()->all(),
         ]);
     }
 
