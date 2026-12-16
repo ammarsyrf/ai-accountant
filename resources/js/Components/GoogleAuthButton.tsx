@@ -7,7 +7,7 @@ interface GoogleAuthButtonProps {
 }
 
 export default function GoogleAuthButton({
-    label = 'Continue with Google',
+    label = 'Lanjutkan dengan Google',
     redirectUri,
 }: GoogleAuthButtonProps) {
     const { props } = usePage<SharedInertiaProps>();
@@ -16,31 +16,33 @@ export default function GoogleAuthButton({
     return (
         <div className="mt-4">
             <div className="relative my-4 flex items-center">
-                <span className="flex-1 border-t border-stone-200" />
-                <span className="px-3 text-xs font-medium uppercase tracking-wider text-stone-400">or</span>
-                <span className="flex-1 border-t border-stone-200" />
+                <span className="flex-1 border-t border-stone-200 dark:border-zinc-800" />
+                <span className="px-3 text-xs font-medium uppercase tracking-wider text-stone-500 dark:text-zinc-400">
+                    atau
+                </span>
+                <span className="flex-1 border-t border-stone-200 dark:border-zinc-800" />
             </div>
 
             {configured ? (
                 <a
                     href="/auth/google"
-                    className="inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-900 shadow-xs transition hover:border-blue-900 hover:bg-stone-50"
+                    className="ui-btn-secondary w-full"
                 >
                     <GoogleMark />
                     {label}
                 </a>
             ) : (
-                <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3.5">
-                    <p className="text-sm font-semibold text-amber-950">
-                        Google sign-in is not set up yet
+                <div className="rounded-lg border border-amber-700/60 bg-amber-50 px-4 py-3.5 dark:border-amber-400/60 dark:bg-amber-950/50">
+                    <p className="text-sm font-semibold text-amber-950 dark:text-amber-100">
+                        Login Google belum dikonfigurasi
                     </p>
-                    <p className="mt-1 text-xs leading-5 text-amber-900">
-                        Add <code className="font-mono font-semibold">GOOGLE_CLIENT_ID</code> and{' '}
-                        <code className="font-mono font-semibold">GOOGLE_CLIENT_SECRET</code> to your{' '}
-                        <code className="font-mono font-semibold">.env</code> file, then reload this page.
-                        In the Google Cloud console, set the authorized redirect URI to:
+                    <p className="mt-1 text-xs leading-5 text-amber-900 dark:text-amber-200">
+                        Tambahkan <code className="font-mono font-semibold">GOOGLE_CLIENT_ID</code> dan{' '}
+                        <code className="font-mono font-semibold">GOOGLE_CLIENT_SECRET</code> ke file{' '}
+                        <code className="font-mono font-semibold">.env</code>, lalu muat ulang halaman ini.
+                        Pada Google Cloud Console, atur authorized redirect URI ke:
                     </p>
-                    <p className="mt-2 break-all rounded border border-amber-200 bg-white px-2 py-1.5 font-mono text-[11px] text-amber-950">
+                    <p className="mt-2 break-all rounded-md border border-amber-300 bg-white px-2.5 py-1.5 font-mono text-[11px] text-amber-950 dark:border-amber-700 dark:bg-zinc-900 dark:text-amber-100">
                         {redirectUri}
                     </p>
                 </div>
@@ -51,7 +53,7 @@ export default function GoogleAuthButton({
 
 function GoogleMark() {
     return (
-        <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
             <path
                 fill="#4285F4"
                 d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"

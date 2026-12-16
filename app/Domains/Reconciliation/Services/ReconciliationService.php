@@ -245,11 +245,12 @@ final class ReconciliationService
             'description' => $item->description ?? ($item->merchant ? "Extracted: {$item->merchant}" : 'Extracted candidate'),
             'amount' => $amount,
             'financial_account_id' => $financialAccountId,
-            'category_id' => $this->categories->resolve($owner, $type, $item->merchant),
+            'category_id' => $this->categories->resolve($owner, $type, $item->merchant, $item->suggested_category, $item->description),
             'merchant_name' => $item->merchant,
             'external_reference' => $item->reference,
             'status' => TransactionStatus::Confirmed,
             'auto_post' => false,
+            'source_type' => 'email_message',
         ]);
 
         $this->deduplication->attachEvidence($txn, $item);

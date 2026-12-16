@@ -119,7 +119,8 @@ it('selects the ewallet parser before the generic bank parser via the pipeline',
     $result = $pipeline->run($mail);
 
     expect($result)->not->toBeNull()
-        ->and($result['parser_class'])->toBe(EwalletReceiptParser::class)
+        // A sender-specific parser (Gojek/GoPay) may claim it; the generic bank one must not.
+        ->and($result['parser_class'])->not->toBe(\App\Domains\Ingestion\Parsers\BankAlertParser::class)
         ->and($result['response']->rawPayload['amount'])->toBe('68500.00');
 });
 

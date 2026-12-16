@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import TransactionIcon from '@/Components/TransactionIcon';
 import AppLayout from '@/Layouts/AppLayout';
+import { amountPrefix, amountToneClass, labelAccountType, labelSources, labelStatus, labelType } from '@/lib/format';
 import { maskAmount, useHideAmounts } from '@/lib/privacy';
 import type {
     CategoryItem,
@@ -30,6 +31,9 @@ export default function Index({
 }: TransactionsPageProps) {
     const [reversingId, setReversingId] = useState<number | null>(null);
     const [selectedId, setSelectedId] = useState<number | null>(() => {
+        if (typeof window === 'undefined') {
+            return null;
+        }
         const id = Number(new URLSearchParams(window.location.search).get('transaction'));
         return Number.isInteger(id) && id > 0 ? id : null;
     });
@@ -64,9 +68,7 @@ export default function Index({
                 setSelectedId(null);
             }
         };
-
         window.addEventListener('keydown', onKeyDown);
-
         return () => window.removeEventListener('keydown', onKeyDown);
     }, []);
 
@@ -109,11 +111,32 @@ export default function Index({
     const [accountFilter, setAccountFilter] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [categoryFilter, setCategoryFilter] = useState('');
-    const [sortBy, setSortBy] = useState<'newest' | 'date' | 'highest'>('newest');
+    const [typeFilter, setTypeFilter] = useState<'all' | 'expense' | 'income' | 'transfer'>('all');
+    const [sortBy, setSortBy] = useState<'newest' | 'date' | 'highest'>('date');
     const [onlyWhatCounts, setOnlyWhatCounts] = useState(false);
+
+    const typeCounts = transactions.reduce(
+        (acc, txn) => {
+            acc.all += 1;
+            if (txn.transaction_type === 'expense' || txn.transaction_type === 'fee') acc.expense += 1;
+            else if (txn.transaction_type === 'income' || txn.transaction_type === 'refund') acc.income += 1;
+            else if (txn.transaction_type === 'transfer') acc.transfer += 1;
+            return acc;
+        },
+        { all: 0, expense: 0, income: 0, transfer: 0 },
+    );
 
     const filteredTransactions = transactions
         .filter((txn) => {
+            if (typeFilter === 'expense' && txn.transaction_type !== 'expense' && txn.transaction_type !== 'fee') {
+                return false;
+            }
+            if (typeFilter === 'income' && txn.transaction_type !== 'income' && txn.transaction_type !== 'refund') {
+                return false;
+            }
+            if (typeFilter === 'transfer' && txn.transaction_type !== 'transfer') {
+                return false;
+            }
             if (onlyWhatCounts && (txn.transaction_type === 'transfer' || txn.status === 'excluded')) {
                 return false;
             }
@@ -123,7 +146,9 @@ export default function Index({
             if (statusFilter && txn.status !== statusFilter) {
                 return false;
             }
-            if (categoryFilter && (txn.category_name ?? 'Not sorted') !== categoryFilter) return false;
+            if (categoryFilter && (txn.category_name ?? 'Belum dikategorikan') !== categoryFilter) {
+                return false;
+            }
             if (searchQuery.trim() !== '') {
                 const q = searchQuery.toLowerCase();
                 const hay = [txn.merchant_name, txn.description, txn.category_name, txn.financial_account_name, txn.transaction_type]
@@ -145,444 +170,625 @@ export default function Index({
                 : b.id - a.id;
         });
 
-    const hasActiveFilter = searchQuery !== '' || accountFilter !== '' || statusFilter !== '' || categoryFilter !== '' || sortBy !== 'newest' || onlyWhatCounts;
+    const filteredTotal = filteredTransactions.reduce((sum, txn) => sum + Number(txn.amount), 0);
+    const hasActiveFilter = searchQuery !== '' || accountFilter !== '' || statusFilter !== '' || categoryFilter !== '' || typeFilter !== 'all' || sortBy !== 'date' || onlyWhatCounts;
     const selectedTransaction = transactions.find((txn) => txn.id === selectedId);
 
     return (
         <AppLayout>
-            <Head title="Transactions" />
+            <Head title="Transaksi" />
 
-            <h1 className="text-2xl font-semibold tracking-tight text-white">
-                Transactions
-            </h1>
-            <p className="mt-2 text-sm leading-6 text-slate-300">
-                Browse your activity, find a payment, and see its details.
-            </p>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <h1 className="text-2xl font-semibold tracking-tight">
+                        Rekening keuangan dan transaksi
+                    </h1>
+                    <p className="mt-2 text-sm leading-6 ui-muted">
+                        Kelola rekening bank/e-wallet, catat transaksi manual, dan telusuri detail setiap aktivitas keuangan.
+                    </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                    <a href="#accounts-heading" className="ui-btn-secondary text-xs">
+                        + Tambah rekening ({financialAccounts.length})
+                    </a>
+                    <a href="#record-txn-heading" className="ui-btn-primary text-xs">
+                        + Catat manual
+                    </a>
+                </div>
+            </div>
 
             {ledgerError && (
-                <div
-                    role="alert"
-                    className="mt-6 rounded-md border border-red-800 bg-red-950/60 px-4 py-3 text-sm font-medium text-red-200"
-                >
+                <div role="alert" className="ui-alert-error mt-6">
                     {ledgerError}
                 </div>
             )}
 
             <div className="flex flex-col">
-            <div className="order-2 mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
-                <section aria-labelledby="accounts-heading" className="rounded-lg border border-blue-900 bg-[#0f172a] p-5 lg:col-span-1">
-                    <h2 id="accounts-heading" className="text-base font-semibold text-white">
-                        Financial accounts ({financialAccounts.length})
-                    </h2>
-
-                    {financialAccounts.length === 0 ? (
-                        <p className="mt-3 text-sm text-slate-400">
-                            No financial accounts yet. Add a cash, bank, or e-wallet account below first.
-                        </p>
-                    ) : (
-                        <ul className="mt-4 divide-y divide-blue-950">
-                            {financialAccounts.map((acc) => (
-                                <li key={acc.id} className="py-3 first:pt-0 last:pb-0">
-                                    <div className="flex items-baseline justify-between gap-2">
-                                        <div>
-                                            <p className="text-sm font-semibold text-white">{acc.name}</p>
-                                            <p className="text-xs text-slate-400">
-                                                {acc.account_type}
-                                                {acc.institution ? ` | ${acc.institution}` : ''}
-                                                {acc.account_number_masked ? ` | ${acc.account_number_masked}` : ''}
-                                            </p>
-                                        </div>
-                                        <span className="text-sm font-semibold text-white tabular-nums">
-                                            {acc.currency_code} {acc.ledger_balance}
-                                        </span>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-
-                    <form onSubmit={submitAccount} className="mt-5 space-y-3 border-t border-blue-950 pt-4" noValidate>
-                        <h3 className="text-sm font-semibold text-white">Add financial account</h3>
-
-                        <div>
-                            <label htmlFor="fa-name" className="block text-xs font-medium text-white">
-                                Account name
-                            </label>
-                            <input
-                                id="fa-name"
-                                type="text"
-                                required
-                                value={accountForm.data.name}
-                                onChange={(e) => accountForm.setData('name', e.target.value)}
-                                placeholder="Main Bank Checking"
-                                className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
-                            />
-                            {accountForm.errors.name && (
-                                <p role="alert" className="mt-1 text-xs font-medium text-red-300">
-                                    {accountForm.errors.name}
-                                </p>
+                <section aria-labelledby="txn-list-heading" className="ui-card order-2 mt-6 overflow-hidden">
+                    <div className="flex flex-col gap-3 border-b border-stone-200 px-5 py-4 dark:border-zinc-800">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                                <h2 id="txn-list-heading" className="text-base font-semibold">
+                                    Daftar transaksi ({filteredTransactions.length})
+                                </h2>
+                                {filteredTransactions.length > 0 && (
+                                    <span className="text-xs font-semibold tabular-nums ui-muted">
+                                        Total: {maskAmount(`IDR ${filteredTotal.toLocaleString('id-ID', { maximumFractionDigits: 0 })}`, hideAmounts)}
+                                    </span>
+                                )}
+                            </div>
+                            {hasActiveFilter && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSearchQuery('');
+                                        setAccountFilter('');
+                                        setStatusFilter('');
+                                        setCategoryFilter('');
+                                        setTypeFilter('all');
+                                        setSortBy('date');
+                                        setOnlyWhatCounts(false);
+                                    }}
+                                    className="inline-flex min-h-11 items-center px-2 text-xs font-semibold text-teal-800 hover:underline dark:text-teal-300"
+                                >
+                                    Reset filter
+                                </button>
                             )}
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label htmlFor="fa-type" className="block text-xs font-medium text-white">
-                                    Type
-                                </label>
-                                <select
-                                    id="fa-type"
-                                    value={accountForm.data.account_type}
-                                    onChange={(e) => accountForm.setData('account_type', e.target.value as FinancialAccountType)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-2.5 text-sm text-white"
-                                >
-                                    {accountTypes.map((t) => (
-                                        <option key={t} value={t}>
-                                            {t}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div>
-                                <label htmlFor="fa-opening" className="block text-xs font-medium text-white">
-                                    Opening balance
-                                </label>
-                                <input
-                                    id="fa-opening"
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={accountForm.data.opening_balance}
-                                    onChange={(e) => accountForm.setData('opening_balance', e.target.value)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white tabular-nums"
-                                />
-                            </div>
+                        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter tipe transaksi">
+                            {(
+                                [
+                                    { id: 'all', label: 'Semua', count: typeCounts.all },
+                                    { id: 'expense', label: 'Pengeluaran', count: typeCounts.expense },
+                                    { id: 'income', label: 'Pemasukan', count: typeCounts.income },
+                                    { id: 'transfer', label: 'Transfer', count: typeCounts.transfer },
+                                ] as const
+                            ).map((tab) => {
+                                const active = typeFilter === tab.id;
+                                return (
+                                    <button
+                                        key={tab.id}
+                                        type="button"
+                                        onClick={() => setTypeFilter(tab.id)}
+                                        aria-pressed={active}
+                                        className={
+                                            active
+                                                ? 'min-h-10 rounded-lg bg-teal-700 px-3.5 text-xs font-semibold text-white shadow-xs dark:bg-teal-500 dark:text-white'
+                                                : 'min-h-10 rounded-lg border border-stone-300/90 bg-white px-3.5 text-xs font-medium text-stone-600 transition hover:bg-stone-50 hover:text-stone-900 dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-zinc-300 dark:hover:bg-white/[0.07]'
+                                        }
+                                    >
+                                        {tab.label} <span className="ml-1 tabular-nums opacity-80">{tab.count}</span>
+                                    </button>
+                                );
+                            })}
                         </div>
 
-                        <button
-                            type="submit"
-                            disabled={accountForm.processing}
-                            className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-stone-800 bg-blue-900 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
-                        >
-                            {accountForm.processing ? 'Adding account...' : 'Add account'}
-                        </button>
-                    </form>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6">
+                            <input
+                                type="search"
+                                aria-label="Cari transaksi"
+                                placeholder="Cari merchant / kategori..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="ui-input text-xs lg:col-span-2"
+                            />
+                            <select
+                                aria-label="Filter kategori"
+                                value={categoryFilter}
+                                onChange={(e) => setCategoryFilter(e.target.value)}
+                                className="ui-select text-xs"
+                            >
+                                <option value="">Semua kategori</option>
+                                {Array.from(new Set(transactions.map((txn) => txn.category_name ?? 'Belum dikategorikan')))
+                                    .sort()
+                                    .map((category) => (
+                                        <option key={category} value={category}>
+                                            {category}
+                                        </option>
+                                    ))}
+                            </select>
+                            <select
+                                aria-label="Filter rekening"
+                                value={accountFilter}
+                                onChange={(e) => setAccountFilter(e.target.value)}
+                                className="ui-select text-xs"
+                            >
+                                <option value="">Semua rekening</option>
+                                {financialAccounts.map((acc) => (
+                                    <option key={acc.id} value={acc.name}>
+                                        {acc.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <select
+                                aria-label="Filter status"
+                                value={statusFilter}
+                                onChange={(e) => setStatusFilter(e.target.value)}
+                                className="ui-select text-xs"
+                            >
+                                <option value="">Semua status</option>
+                                <option value="candidate">Kandidat</option>
+                                <option value="confirmed">Tercatat</option>
+                                <option value="posted">Terbukukan</option>
+                                <option value="reversed">Dibalikkan</option>
+                            </select>
+                            <select
+                                aria-label="Urutkan transaksi"
+                                value={sortBy}
+                                onChange={(e) => setSortBy(e.target.value as 'newest' | 'date' | 'highest')}
+                                className="ui-select text-xs"
+                            >
+                                <option value="newest">Terbaru ditambahkan</option>
+                                <option value="date">Tanggal transaksi</option>
+                                <option value="highest">Nominal tertinggi</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <button
+                                type="button"
+                                onClick={() => setOnlyWhatCounts((prev) => !prev)}
+                                aria-pressed={onlyWhatCounts}
+                                className={
+                                    onlyWhatCounts
+                                        ? 'min-h-11 rounded-lg border border-teal-800 bg-teal-50 px-3.5 text-xs font-semibold text-teal-900 dark:border-teal-400 dark:bg-teal-950/70 dark:text-teal-200'
+                                        : 'ui-btn-secondary text-xs'
+                                }
+                            >
+                                Hanya yang dihitung (tanpa transfer)
+                            </button>
+                        </div>
+                    </div>
+
+                    {filteredTransactions.length === 0 ? (
+                        <div className="px-5 py-6 text-sm ui-muted">
+                            {transactions.length === 0
+                                ? 'Belum ada transaksi tercatat. Tambahkan rekening keuangan lalu simpan transaksi pertama Anda di bawah.'
+                                : 'Tidak ada transaksi yang cocok dengan pencarian atau filter aktif.'}
+                        </div>
+                    ) : (
+                        <div className="px-3 pb-3 sm:px-5">
+                            {filteredTransactions.map((txn, index) => {
+                                const showDate = sortBy === 'date' && (index === 0 || filteredTransactions[index - 1].transaction_date !== txn.transaction_date);
+                                const name = txn.merchant_name || txn.description;
+                                const isTransferRow = txn.transaction_type === 'transfer';
+                                const subtitle = txn.category_name ?? (isTransferRow ? 'Pemindahan dana' : 'Belum dikategorikan');
+                                return (
+                                    <div key={txn.id}>
+                                        {showDate && (
+                                            <h3 className="px-2 pb-2 pt-5 text-xs font-semibold ui-muted">
+                                                {new Date(`${txn.transaction_date}T12:00:00`).toLocaleDateString('id-ID', {
+                                                    weekday: 'short',
+                                                    day: 'numeric',
+                                                    month: 'short',
+                                                    year: 'numeric',
+                                                })}
+                                            </h3>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedId(txn.id)}
+                                            className="grid min-h-16 w-full grid-cols-[1fr_auto] items-center gap-3 border-b border-stone-200 px-2 py-3 text-left transition last:border-0 hover:bg-stone-50 dark:border-zinc-800 dark:hover:bg-zinc-800/60 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                                        >
+                                            <span className="flex min-w-0 items-center gap-3">
+                                                <TransactionIcon label={name} category={txn.category_name} type={txn.transaction_type} />
+                                                <span className="min-w-0">
+                                                    <span className="block truncate text-sm font-semibold">{name}</span>
+                                                    <span className="block truncate text-xs ui-muted sm:hidden">
+                                                        {txn.transaction_date} · {subtitle} · {labelType(txn.transaction_type)}
+                                                    </span>
+                                                </span>
+                                            </span>
+                                            <span className="hidden truncate text-xs ui-muted sm:block">
+                                                {subtitle} · {txn.transaction_date}
+                                            </span>
+                                            <span className="hidden truncate text-xs ui-muted sm:block">
+                                                {txn.financial_account_name ?? labelType(txn.transaction_type)}
+                                            </span>
+                                            <span className={`text-right text-sm font-semibold tabular-nums ${amountToneClass(txn.transaction_type)}`}>
+                                                {maskAmount(`${amountPrefix(txn.transaction_type)}${txn.currency_code} ${Number(txn.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}
+                                            </span>
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
                 </section>
 
-                <section aria-labelledby="record-txn-heading" className="rounded-lg border border-blue-900 bg-[#0f172a] p-6 lg:col-span-2">
-                    <h2 id="record-txn-heading" className="text-base font-semibold text-white">
-                        Record manual transaction
-                    </h2>
+                <div className="order-1 mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+                    <section id="accounts-section" aria-labelledby="accounts-heading" className="ui-card scroll-mt-6 p-5 lg:col-span-1">
+                        <h2 id="accounts-heading" className="scroll-mt-6 text-base font-semibold">
+                            Rekening keuangan ({financialAccounts.length})
+                        </h2>
 
-                    <form onSubmit={submitTransaction} className="mt-4 space-y-4" noValidate>
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                            <div>
-                                <label htmlFor="txn-type" className="block text-sm font-medium text-white">
-                                    Type
-                                </label>
-                                <select
-                                    id="txn-type"
-                                    value={txnForm.data.transaction_type}
-                                    onChange={(e) => txnForm.setData('transaction_type', e.target.value as TransactionType)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
-                                >
-                                    {transactionTypes.map((t) => (
-                                        <option key={t} value={t}>
-                                            {t}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+                        {financialAccounts.length === 0 ? (
+                            <p className="mt-3 text-sm ui-muted">
+                                Belum ada rekening keuangan. Tambahkan rekening tunai, bank, atau e-wallet di bawah ini terlebih dahulu.
+                            </p>
+                        ) : (
+                            <ul className="mt-4 divide-y divide-stone-200 dark:divide-zinc-800">
+                                {financialAccounts.map((acc) => (
+                                    <li key={acc.id} className="py-3 first:pt-0 last:pb-0">
+                                        <div className="flex items-baseline justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <p className="truncate text-sm font-semibold">{acc.name}</p>
+                                                <p className="text-xs ui-muted">
+                                                    {labelAccountType(acc.account_type)}
+                                                    {acc.institution ? ` · ${acc.institution}` : ''}
+                                                    {acc.account_number_masked ? ` · ${acc.account_number_masked}` : ''}
+                                                </p>
+                                            </div>
+                                            <span className="shrink-0 text-sm font-semibold tabular-nums">
+                                                {acc.currency_code} {acc.ledger_balance}
+                                            </span>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
 
-                            <div>
-                                <label htmlFor="txn-date" className="block text-sm font-medium text-white">
-                                    Date (UTC)
-                                </label>
-                                <input
-                                    id="txn-date"
-                                    type="date"
-                                    required
-                                    value={txnForm.data.transaction_date}
-                                    onChange={(e) => txnForm.setData('transaction_date', e.target.value)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white tabular-nums"
-                                />
-                            </div>
+                        <form onSubmit={submitAccount} className="mt-5 space-y-3 border-t border-stone-200 pt-4 dark:border-zinc-800" noValidate>
+                            <h3 className="text-sm font-semibold">Tambah rekening keuangan</h3>
 
                             <div>
-                                <label htmlFor="txn-amount" className="block text-sm font-medium text-white">
-                                    Amount (IDR)
+                                <label htmlFor="fa-name" className="ui-label text-xs">
+                                    Nama rekening
                                 </label>
                                 <input
-                                    id="txn-amount"
+                                    id="fa-name"
                                     type="text"
-                                    inputMode="decimal"
                                     required
-                                    value={txnForm.data.amount}
-                                    onChange={(e) => txnForm.setData('amount', e.target.value)}
-                                    placeholder="50000.00"
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white tabular-nums"
+                                    value={accountForm.data.name}
+                                    onChange={(e) => accountForm.setData('name', e.target.value)}
+                                    placeholder="BCA Utama"
+                                    className="ui-input mt-1"
                                 />
-                                {txnForm.errors.amount && (
-                                    <p role="alert" className="mt-1 text-xs font-medium text-red-300">
-                                        {txnForm.errors.amount}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div>
-                                <label htmlFor="txn-account" className="block text-sm font-medium text-white">
-                                    {isTransfer ? 'Source account' : 'Financial account'}
-                                </label>
-                                <select
-                                    id="txn-account"
-                                    required
-                                    value={txnForm.data.financial_account_id}
-                                    onChange={(e) => txnForm.setData('financial_account_id', e.target.value)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
-                                >
-                                    <option value="">Select account</option>
-                                    {financialAccounts.map((acc) => (
-                                        <option key={acc.id} value={acc.id}>
-                                            {acc.name} ({acc.account_type})
-                                        </option>
-                                    ))}
-                                </select>
-                                {txnForm.errors.financial_account_id && (
-                                    <p role="alert" className="mt-1 text-xs font-medium text-red-300">
-                                        {txnForm.errors.financial_account_id}
+                                {accountForm.errors.name && (
+                                    <p role="alert" className="mt-1 text-xs font-medium text-red-800 dark:text-red-300">
+                                        {accountForm.errors.name}
                                     </p>
                                 )}
                             </div>
 
-                            {isTransfer ? (
+                            <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label htmlFor="txn-dest-account" className="block text-sm font-medium text-white">
-                                        Destination account
+                                    <label htmlFor="fa-type" className="ui-label text-xs">
+                                        Tipe
                                     </label>
                                     <select
-                                        id="txn-dest-account"
-                                        required
-                                        value={txnForm.data.destination_financial_account_id}
-                                        onChange={(e) => txnForm.setData('destination_financial_account_id', e.target.value)}
-                                        className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
+                                        id="fa-type"
+                                        value={accountForm.data.account_type}
+                                        onChange={(e) => accountForm.setData('account_type', e.target.value as FinancialAccountType)}
+                                        className="ui-select mt-1"
                                     >
-                                        <option value="">Select destination account</option>
+                                        {accountTypes.map((t) => (
+                                            <option key={t} value={t}>
+                                                {labelAccountType(t)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="fa-opening" className="ui-label text-xs">
+                                        Saldo awal
+                                    </label>
+                                    <input
+                                        id="fa-opening"
+                                        type="text"
+                                        inputMode="decimal"
+                                        value={accountForm.data.opening_balance}
+                                        onChange={(e) => accountForm.setData('opening_balance', e.target.value)}
+                                        className="ui-input mt-1 tabular-nums"
+                                    />
+                                </div>
+                            </div>
+
+                            <button type="submit" disabled={accountForm.processing} className="ui-btn-primary w-full">
+                                {accountForm.processing ? 'Menambahkan...' : 'Tambah rekening'}
+                            </button>
+                        </form>
+                    </section>
+
+                    <section id="record-txn-section" aria-labelledby="record-txn-heading" className="ui-card scroll-mt-6 p-6 lg:col-span-2">
+                        <h2 id="record-txn-heading" className="scroll-mt-6 text-base font-semibold">
+                            Catat transaksi manual
+                        </h2>
+
+                        <form onSubmit={submitTransaction} className="mt-4 space-y-4" noValidate>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                <div>
+                                    <label htmlFor="txn-type" className="ui-label">
+                                        Tipe
+                                    </label>
+                                    <select
+                                        id="txn-type"
+                                        value={txnForm.data.transaction_type}
+                                        onChange={(e) => txnForm.setData('transaction_type', e.target.value as TransactionType)}
+                                        className="ui-select mt-1"
+                                    >
+                                        {transactionTypes.map((t) => (
+                                            <option key={t} value={t}>
+                                                {labelType(t)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="txn-date" className="ui-label">
+                                        Tanggal (UTC)
+                                    </label>
+                                    <input
+                                        id="txn-date"
+                                        type="date"
+                                        required
+                                        value={txnForm.data.transaction_date}
+                                        onChange={(e) => txnForm.setData('transaction_date', e.target.value)}
+                                        className="ui-input mt-1 tabular-nums"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label htmlFor="txn-amount" className="ui-label">
+                                        Nominal (IDR)
+                                    </label>
+                                    <input
+                                        id="txn-amount"
+                                        type="text"
+                                        inputMode="decimal"
+                                        required
+                                        value={txnForm.data.amount}
+                                        onChange={(e) => txnForm.setData('amount', e.target.value)}
+                                        placeholder="50000.00"
+                                        className="ui-input mt-1 tabular-nums"
+                                    />
+                                    {txnForm.errors.amount && (
+                                        <p role="alert" className="mt-1 text-xs font-medium text-red-800 dark:text-red-300">
+                                            {txnForm.errors.amount}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label htmlFor="txn-account" className="ui-label">
+                                        {isTransfer ? 'Rekening asal' : 'Rekening keuangan'}
+                                    </label>
+                                    <select
+                                        id="txn-account"
+                                        required
+                                        value={txnForm.data.financial_account_id}
+                                        onChange={(e) => txnForm.setData('financial_account_id', e.target.value)}
+                                        className="ui-select mt-1"
+                                    >
+                                        <option value="">Pilih rekening</option>
                                         {financialAccounts.map((acc) => (
                                             <option key={acc.id} value={acc.id}>
                                                 {acc.name} ({acc.account_type})
                                             </option>
                                         ))}
                                     </select>
+                                    {txnForm.errors.financial_account_id && (
+                                        <p role="alert" className="mt-1 text-xs font-medium text-red-800 dark:text-red-300">
+                                            {txnForm.errors.financial_account_id}
+                                        </p>
+                                    )}
                                 </div>
-                            ) : (
-                                <div>
-                                    <label htmlFor="txn-category" className="block text-sm font-medium text-white">
-                                        Category
-                                    </label>
-                                    <select
-                                        id="txn-category"
-                                        value={txnForm.data.category_id}
-                                        onChange={(e) => txnForm.setData('category_id', e.target.value)}
-                                        className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
-                                    >
-                                        <option value="">Default category</option>
-                                        {categories.map((cat) => (
-                                            <option key={cat.id} value={cat.id}>
-                                                {cat.name} ({cat.category_type})
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
-                        </div>
 
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div>
-                                <label htmlFor="txn-desc" className="block text-sm font-medium text-white">
-                                    Description
-                                </label>
-                                <input
-                                    id="txn-desc"
-                                    type="text"
-                                    required
-                                    value={txnForm.data.description}
-                                    onChange={(e) => txnForm.setData('description', e.target.value)}
-                                    placeholder="Groceries or monthly transfer"
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
-                                />
-                                {txnForm.errors.description && (
-                                    <p role="alert" className="mt-1 text-xs font-medium text-red-300">
-                                        {txnForm.errors.description}
-                                    </p>
+                                {isTransfer ? (
+                                    <div>
+                                        <label htmlFor="txn-dest-account" className="ui-label">
+                                            Rekening tujuan
+                                        </label>
+                                        <select
+                                            id="txn-dest-account"
+                                            required
+                                            value={txnForm.data.destination_financial_account_id}
+                                            onChange={(e) => txnForm.setData('destination_financial_account_id', e.target.value)}
+                                            className="ui-select mt-1"
+                                        >
+                                            <option value="">Pilih rekening tujuan</option>
+                                            {financialAccounts.map((acc) => (
+                                                <option key={acc.id} value={acc.id}>
+                                                    {acc.name} ({acc.account_type})
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                ) : (
+                                    <div>
+                                        <label htmlFor="txn-category" className="ui-label">
+                                            Kategori
+                                        </label>
+                                        <select
+                                            id="txn-category"
+                                            value={txnForm.data.category_id}
+                                            onChange={(e) => txnForm.setData('category_id', e.target.value)}
+                                            className="ui-select mt-1"
+                                        >
+                                            <option value="">Kategori default</option>
+                                            {categories.map((cat) => (
+                                                <option key={cat.id} value={cat.id}>
+                                                    {cat.name} ({cat.category_type})
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
                                 )}
                             </div>
 
-                            <div>
-                                <label htmlFor="txn-merchant" className="block text-sm font-medium text-white">
-                                    Merchant (optional)
-                                </label>
-                                <input
-                                    id="txn-merchant"
-                                    type="text"
-                                    value={txnForm.data.merchant_name}
-                                    onChange={(e) => txnForm.setData('merchant_name', e.target.value)}
-                                    placeholder="Merchant name"
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
-                                />
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label htmlFor="txn-desc" className="ui-label">
+                                        Deskripsi
+                                    </label>
+                                    <input
+                                        id="txn-desc"
+                                        type="text"
+                                        required
+                                        value={txnForm.data.description}
+                                        onChange={(e) => txnForm.setData('description', e.target.value)}
+                                        placeholder="Belanja harian atau transfer bulanan"
+                                        className="ui-input mt-1"
+                                    />
+                                    {txnForm.errors.description && (
+                                        <p role="alert" className="mt-1 text-xs font-medium text-red-800 dark:text-red-300">
+                                            {txnForm.errors.description}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label htmlFor="txn-merchant" className="ui-label">
+                                        Merchant (opsional)
+                                    </label>
+                                    <input
+                                        id="txn-merchant"
+                                        type="text"
+                                        value={txnForm.data.merchant_name}
+                                        onChange={(e) => txnForm.setData('merchant_name', e.target.value)}
+                                        placeholder="Nama merchant"
+                                        className="ui-input mt-1"
+                                    />
+                                </div>
                             </div>
-                        </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-                            <label className="inline-flex min-h-11 items-center gap-2 text-sm text-slate-100">
-                                <input
-                                    type="checkbox"
-                                    checked={txnForm.data.auto_post}
-                                    onChange={(e) => txnForm.setData('auto_post', e.target.checked)}
-                                    className="h-4 w-4 rounded border-blue-800 text-blue-900"
-                                />
-                                Post to ledger immediately
-                            </label>
+                            <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+                                <label className="inline-flex min-h-11 items-center gap-2.5 text-sm text-stone-700 dark:text-zinc-300">
+                                    <input
+                                        type="checkbox"
+                                        checked={txnForm.data.auto_post}
+                                        onChange={(e) => txnForm.setData('auto_post', e.target.checked)}
+                                        className="h-4 w-4 rounded border-stone-500 accent-teal-800 dark:accent-teal-400"
+                                    />
+                                    Posting langsung ke buku besar
+                                </label>
 
-                            <button
-                                type="submit"
-                                disabled={txnForm.processing || financialAccounts.length === 0}
-                                className="inline-flex min-h-11 items-center justify-center rounded-md border border-blue-900 bg-blue-900 px-5 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-60"
-                            >
-                                {txnForm.processing ? 'Saving...' : 'Save transaction'}
-                            </button>
-                        </div>
-                    </form>
-                </section>
+                                <button
+                                    type="submit"
+                                    disabled={txnForm.processing || financialAccounts.length === 0}
+                                    className="ui-btn-primary"
+                                >
+                                    {txnForm.processing ? 'Menyimpan...' : 'Simpan transaksi'}
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+                </div>
             </div>
 
-            <section aria-labelledby="txn-list-heading" className="order-1 mt-8 rounded-lg border border-blue-900 bg-[#0f172a]">
-                <div className="flex flex-col gap-3 border-b border-blue-950 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-                    <h2 id="txn-list-heading" className="text-base font-semibold text-white">
-                        Recent transactions ({filteredTransactions.length})
-                    </h2>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        <input
-                            type="search"
-                            aria-label="Search transactions"
-                            placeholder="Search merchant or category..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-3 text-xs text-white placeholder:text-slate-500"
-                        />
-                        <select
-                            aria-label="Filter by category"
-                            value={categoryFilter}
-                            onChange={(e) => setCategoryFilter(e.target.value)}
-                            className="min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-2.5 text-xs text-white"
-                        >
-                            <option value="">All categories</option>
-                            {Array.from(new Set(transactions.map((txn) => txn.category_name ?? 'Not sorted'))).sort().map((category) => <option key={category} value={category}>{category}</option>)}
-                        </select>
-                        <select
-                            aria-label="Filter by account"
-                            value={accountFilter}
-                            onChange={(e) => setAccountFilter(e.target.value)}
-                            className="min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-2.5 text-xs text-white"
-                        >
-                            <option value="">All accounts</option>
-                            {financialAccounts.map((acc) => (
-                                <option key={acc.id} value={acc.name}>
-                                    {acc.name}
-                                </option>
-                            ))}
-                        </select>
-                        <select
-                            aria-label="Filter by status"
-                            value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value)}
-                            className="min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-2.5 text-xs text-white"
-                        >
-                            <option value="">All statuses</option>
-                            <option value="candidate">candidate</option>
-                            <option value="confirmed">confirmed</option>
-                            <option value="posted">posted</option>
-                            <option value="reversed">reversed</option>
-                        </select>
-                        <select
-                            aria-label="Sort transactions"
-                            value={sortBy}
-                            onChange={(e) => setSortBy(e.target.value as 'newest' | 'date' | 'highest')}
-                            className="min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-2.5 text-xs text-white"
-                        >
-                            <option value="newest">Recently added</option>
-                            <option value="date">Transaction date</option>
-                            <option value="highest">Highest amount</option>
-                        </select>
-                        <button
-                            type="button"
-                            onClick={() => setOnlyWhatCounts((prev) => !prev)}
-                            className={
-                                onlyWhatCounts
-                                    ? 'min-h-9 rounded-md border border-sky-400 bg-sky-400/20 px-3 text-xs font-semibold text-white'
-                                    : 'min-h-9 rounded-md border border-blue-900 bg-[#090d16] px-3 text-xs font-medium text-slate-300'
-                            }
-                        >
-                            Only what counts
-                        </button>
-                        {hasActiveFilter && (
+            {selectedTransaction && (
+                <div
+                    className="fixed inset-0 z-50 flex justify-end bg-stone-950/60"
+                    onClick={() => {
+                        setSelectedId(null);
+                        setReversingId(null);
+                    }}
+                >
+                    <aside
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="transaction-detail-title"
+                        className="h-full w-full max-w-md overflow-y-auto border-l border-stone-200 bg-white p-6 text-stone-900 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between">
+                            <h2 id="transaction-detail-title" className="text-lg font-semibold">
+                                Detail transaksi
+                            </h2>
                             <button
                                 type="button"
                                 onClick={() => {
-                                    setSearchQuery('');
-                                    setAccountFilter('');
-                                    setStatusFilter('');
-                                    setCategoryFilter('');
-                                    setSortBy('newest');
-                                    setOnlyWhatCounts(false);
+                                    setSelectedId(null);
+                                    setReversingId(null);
                                 }}
-                                className="min-h-9 rounded-md px-2 text-xs font-medium text-sky-400 hover:underline"
+                                aria-label="Tutup detail"
+                                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-2xl text-stone-600 hover:bg-stone-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
                             >
-                                Reset
+                                ×
+                            </button>
+                        </div>
+
+                        <div className="mt-6 flex items-center gap-3">
+                            <TransactionIcon
+                                label={selectedTransaction.merchant_name || selectedTransaction.description}
+                                category={selectedTransaction.category_name}
+                                type={selectedTransaction.transaction_type}
+                            />
+                            <div className="min-w-0">
+                                <h3 className="break-words text-lg font-semibold">
+                                    {selectedTransaction.merchant_name || selectedTransaction.description}
+                                </h3>
+                                <p className="text-sm tabular-nums ui-muted">{selectedTransaction.transaction_date}</p>
+                            </div>
+                        </div>
+
+                        <p className="mt-5 text-2xl font-semibold tabular-nums">
+                            {maskAmount(`${selectedTransaction.currency_code} ${Number(selectedTransaction.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}
+                        </p>
+
+                        <dl className="mt-6 space-y-2 text-sm">
+                            {[
+                                ['Deskripsi', selectedTransaction.description],
+                                ['Kategori', selectedTransaction.category_name ?? (selectedTransaction.transaction_type === 'transfer' ? 'Pemindahan dana' : 'Belum dikategorikan')],
+                                ['Tipe', labelType(selectedTransaction.transaction_type)],
+                                ['Rekening', selectedTransaction.financial_account_name ?? 'Belum ditetapkan'],
+                                ...(selectedTransaction.destination_financial_account_name ? [['Tujuan', selectedTransaction.destination_financial_account_name]] : []),
+                                ['Status', labelStatus(selectedTransaction.status)],
+                                ['Sumber', labelSources(selectedTransaction.sources)],
+                                ...(selectedTransaction.notes ? [['Catatan', selectedTransaction.notes]] : []),
+                            ].map(([label, value]) => (
+                                <div key={label} className="ui-card-subtle flex justify-between gap-4 px-4 py-3">
+                                    <dt className="ui-muted">{label}</dt>
+                                    <dd className="max-w-[65%] break-words text-right font-medium">{value}</dd>
+                                </div>
+                            ))}
+                        </dl>
+
+                        {(selectedTransaction.status === 'confirmed' || selectedTransaction.status === 'candidate') && (
+                            <button
+                                type="button"
+                                onClick={() => postTransaction(selectedTransaction.id)}
+                                className="ui-btn-primary mt-6 w-full"
+                            >
+                                Posting ke buku besar
                             </button>
                         )}
-                    </div>
-                </div>
 
-                {filteredTransactions.length === 0 ? (
-                    <div className="px-5 py-6 text-sm text-slate-400">
-                        {transactions.length === 0
-                            ? 'No transactions recorded yet. Add a financial account and save your first transaction above.'
-                            : 'No transactions match the active search or filter.'}
-                    </div>
-                ) : (
-                    <div className="px-3 pb-4 sm:px-5">
-                        {filteredTransactions.map((txn, index) => {
-                            const showDate = sortBy === 'date' && (index === 0 || filteredTransactions[index - 1].transaction_date !== txn.transaction_date);
-                            const name = txn.merchant_name || txn.description;
-                            return (
-                                <div key={txn.id}>
-                                    {showDate && <h3 className="px-2 pb-2 pt-5 text-xs font-semibold text-slate-400">{new Date(`${txn.transaction_date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</h3>}
-                                    <button type="button" onClick={() => setSelectedId(txn.id)} className="grid min-h-16 w-full grid-cols-[1fr_auto] items-center gap-3 border-b border-slate-800 px-2 py-3 text-left transition hover:bg-slate-800/60 focus-visible:outline-2 focus-visible:outline-sky-400 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-                                        <span className="flex min-w-0 items-center gap-3"><TransactionIcon label={name} category={txn.category_name} type={txn.transaction_type} /><span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{name}</span><span className="block truncate text-xs text-slate-400 sm:hidden">{txn.transaction_date} · {txn.category_name ?? 'Not sorted'} · {txn.financial_account_name ?? 'No account'}</span></span></span>
-                                        <span className="hidden truncate text-xs text-slate-400 sm:block">{txn.category_name ?? 'Not sorted'} · {txn.transaction_date}</span>
-                                        <span className="hidden truncate text-xs text-slate-400 sm:block">{txn.financial_account_name ?? 'No account'}</span>
-                                        <span className={`text-right text-sm font-semibold tabular-nums ${txn.transaction_type === 'expense' || txn.transaction_type === 'fee' ? 'text-rose-300' : 'text-slate-100'}`}>{maskAmount(`${txn.transaction_type === 'expense' || txn.transaction_type === 'fee' ? '−' : ''}${txn.currency_code} ${Number(txn.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}</span>
-                                    </button>
-                                </div>
-                            );
-                        })}
-                    </div>
-                )}
+                        {selectedTransaction.status === 'posted' && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    reversalForm.reset();
+                                    setReversingId(selectedTransaction.id);
+                                }}
+                                className="ui-btn-secondary mt-6 w-full"
+                            >
+                                Balikkan transaksi
+                            </button>
+                        )}
 
-            </section>
-            </div>
-            {selectedTransaction && (
-                <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/70" onClick={() => { setSelectedId(null); setReversingId(null); }}>
-                    <aside role="dialog" aria-modal="true" aria-labelledby="transaction-detail-title" className="h-full w-full max-w-md overflow-y-auto border-l border-slate-700 bg-[#101a2c] p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
-                        <div className="flex items-center justify-between"><h2 id="transaction-detail-title" className="text-lg font-semibold text-white">Transaction details</h2><button type="button" onClick={() => { setSelectedId(null); setReversingId(null); }} aria-label="Close details" className="rounded-lg px-3 py-2 text-xl text-slate-300 hover:bg-slate-800">×</button></div>
-                        <div className="mt-7 flex items-center gap-3"><TransactionIcon label={selectedTransaction.merchant_name || selectedTransaction.description} category={selectedTransaction.category_name} type={selectedTransaction.transaction_type} /><div className="min-w-0"><h3 className="break-words text-lg font-semibold text-white">{selectedTransaction.merchant_name || selectedTransaction.description}</h3><p className="text-sm text-slate-400">{selectedTransaction.transaction_date}</p></div></div>
-                        <p className="mt-5 text-2xl font-semibold text-white tabular-nums">{maskAmount(`${selectedTransaction.currency_code} ${Number(selectedTransaction.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}</p>
-                        <dl className="mt-6 space-y-2 text-sm">{[['Description', selectedTransaction.description], ['Category', selectedTransaction.category_name ?? 'Not sorted'], ['Type', selectedTransaction.transaction_type], ['Account', selectedTransaction.financial_account_name ?? 'Not assigned'], ...(selectedTransaction.destination_financial_account_name ? [['Destination', selectedTransaction.destination_financial_account_name]] : []), ['Status', selectedTransaction.status], ['Source', selectedTransaction.sources.map((source) => source.source_type).join(', ') || 'Manual'], ...(selectedTransaction.notes ? [['Notes', selectedTransaction.notes]] : [])].map(([label, value]) => <div key={label} className="flex justify-between gap-4 rounded-lg bg-slate-800/60 px-4 py-3"><dt className="text-slate-400">{label}</dt><dd className="max-w-[65%] break-words text-right text-slate-100">{value}</dd></div>)}</dl>
-                        {(selectedTransaction.status === 'confirmed' || selectedTransaction.status === 'candidate') && <button type="button" onClick={() => postTransaction(selectedTransaction.id)} className="mt-6 min-h-11 rounded-lg bg-sky-400 px-4 text-sm font-semibold text-slate-950">Post to ledger</button>}
-                        {selectedTransaction.status === 'posted' && <button type="button" onClick={() => { reversalForm.reset(); setReversingId(selectedTransaction.id); }} className="mt-6 min-h-11 rounded-lg border border-slate-600 px-4 text-sm font-semibold text-white">Reverse transaction</button>}
-                        {reversingId === selectedTransaction.id && <form onSubmit={(e) => submitReversal(e, selectedTransaction.id)} className="mt-4 space-y-3"><label htmlFor="reversal-reason" className="block text-sm text-slate-300">Reversal reason</label><input id="reversal-reason" required value={reversalForm.data.reason} onChange={(e) => reversalForm.setData('reason', e.target.value)} className="min-h-11 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 text-white" /><button disabled={reversalForm.processing} className="min-h-11 rounded-lg bg-rose-700 px-4 text-sm font-semibold text-white">Confirm reversal</button></form>}
+                        {reversingId === selectedTransaction.id && (
+                            <form onSubmit={(e) => submitReversal(e, selectedTransaction.id)} className="mt-4 space-y-3">
+                                <label htmlFor="reversal-reason" className="ui-label">
+                                    Alasan pembalikan (reversal)
+                                </label>
+                                <input
+                                    id="reversal-reason"
+                                    required
+                                    value={reversalForm.data.reason}
+                                    onChange={(e) => reversalForm.setData('reason', e.target.value)}
+                                    className="ui-input"
+                                />
+                                <button disabled={reversalForm.processing} className="ui-btn-danger w-full">
+                                    Konfirmasi pembalikan
+                                </button>
+                            </form>
+                        )}
                     </aside>
                 </div>
             )}

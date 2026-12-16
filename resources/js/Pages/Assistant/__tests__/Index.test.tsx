@@ -70,7 +70,7 @@ describe('Assistant Index page', () => {
             />,
         );
 
-        expect(screen.getByText('Read-only AI financial assistant')).toBeInTheDocument();
+        expect(screen.getByText('Asisten keuangan AI (baca-saja)')).toBeInTheDocument();
         expect(screen.getByText('Net Income is IDR 3500000.00.')).toBeInTheDocument();
         expect(screen.getByText(/Income Statement: Net IDR 3500000.00/)).toBeInTheDocument();
     });

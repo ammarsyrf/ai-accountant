@@ -65,6 +65,23 @@ final class AiExtractionPipelineService
             return $this->persistValidatedResponse($owner, null, $message->id, $parsed['response'], $request);
         }
 
+        // Without AI, an unrecognised email (promo, newsletter, notice) must not
+        // become a transaction from whatever "Rp" figure the regex fallback finds.
+        if (! ((bool) config('ai.enabled', false) && (string) config('ai.gemini.api_key', '') !== '')) {
+            return ExtractionResult::query()->create([
+                'user_id' => $owner->id,
+                'source_message_id' => $message->id,
+                'provider' => 'none',
+                'model' => 'disabled',
+                'prompt_version' => (string) config('ai.prompt_version', 'v1'),
+                'schema_version' => (string) config('ai.schema_version', '1.0'),
+                'validation_status' => ExtractionValidationStatus::SkippedAiDisabled,
+                'error_code' => 'NO_TEMPLATE',
+                'error_message' => 'No template parser recognised this email and AI is disabled.',
+                'processed_at' => now(),
+            ])->load('items');
+        }
+
         return $this->extractText(
             owner: $owner,
             rawText: $rawText,
@@ -218,7 +235,7 @@ final class AiExtractionPipelineService
             'processed_at' => now(),
         ]);
 
-        if ($validation['valid']) {
+        if ($validation['valid'] && $normalized['amount'] !== null && bccomp((string) $normalized['amount'], '0', 2) > 0) {
             ExtractionItem::query()->create([
                 'extraction_result_id' => $result->id,
                 'user_id' => $owner->id,

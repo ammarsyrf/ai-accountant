@@ -1,0 +1,7 @@
+Subject: Your Gojek order receipt
+
+Terima kasih telah memesan di GoFood!
+Outlet: Bakmi GM
+Total: Rp 68.500
+Tanggal: 15/12/2026
+Order ID: GK-20261215-01

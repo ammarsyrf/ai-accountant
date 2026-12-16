@@ -17,9 +17,6 @@ final class EwalletReceiptParser extends AbstractTemplateParser
         'pesanan',
         'order',
         'pembayaran berhasil',
-        'transaksi berhasil',
-        'pembayaran anda',
-        'detail transaksi',
         'e-receipt',
         'receipt',
     ];
@@ -50,14 +47,8 @@ final class EwalletReceiptParser extends AbstractTemplateParser
 
     public function supports(NormalizedEmail $email): bool
     {
-        $sender = $email->from;
-        foreach (self::SENDER_HINTS as $hint) {
-            if (str_contains($sender, $hint)) {
-                return true;
-            }
-        }
-
-        $haystack = strtolower($email->subject.' '.$email->text);
+        // Bank journals say "detail transaksi" too; only the subject counts here.
+        $haystack = strtolower($email->subject);
         foreach (self::RECEIPT_HINTS as $hint) {
             if (str_contains($haystack, $hint)) {
                 return true;

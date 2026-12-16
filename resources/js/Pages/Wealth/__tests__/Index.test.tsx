@@ -57,8 +57,8 @@ describe('Wealth page', () => {
             />,
         );
 
-        expect(screen.getByRole('heading', { level: 1, name: /wealth and net worth/i })).toBeInTheDocument();
-        expect(screen.getByText(/no physical, investment, or receivable assets tracked yet/i)).toBeInTheDocument();
-        expect(screen.getByText(/no liabilities tracked yet/i)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: /kekayaan dan nilai bersih/i })).toBeInTheDocument();
+        expect(screen.getByText(/belum ada aset fisik, investasi, atau piutang tercatat/i)).toBeInTheDocument();
+        expect(screen.getByText(/belum ada liabilitas tercatat/i)).toBeInTheDocument();
     });
 });

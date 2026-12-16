@@ -30,16 +30,17 @@ final class FoundationStatusController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $period = (string) $request->query('period', '30d');
-        $today = now()->utc();
+        $period = (string) $request->query('period', 'month');
+        $today = now('Asia/Jakarta')->copy();
         $toDate = $today->toDateString();
         $fromDate = match ($period) {
-            '3m' => $today->subMonths(3)->toDateString(),
-            '6m' => $today->subMonths(6)->toDateString(),
-            'ytd' => $today->startOfYear()->toDateString(),
-            '1y' => $today->subYear()->toDateString(),
+            '30d' => $today->copy()->subDays(30)->toDateString(),
+            '3m' => $today->copy()->subMonths(3)->toDateString(),
+            '6m' => $today->copy()->subMonths(6)->toDateString(),
+            'ytd' => $today->copy()->startOfYear()->toDateString(),
+            '1y' => $today->copy()->subYear()->toDateString(),
             'all' => '2000-01-01',
-            default => $today->subDays(30)->toDateString(),
+            default => $today->copy()->startOfMonth()->toDateString(),
         };
 
         $recentAuditLogs = AuditLog::query()
@@ -51,8 +52,10 @@ final class FoundationStatusController extends Controller
         $recentTransactions = Transaction::query()
             ->with(['category', 'merchant', 'financialAccount'])
             ->forOwner($user)
+            ->whereBetween('transaction_date', [$fromDate, $toDate])
+            ->orderByDesc('transaction_date')
             ->orderByDesc('id')
-            ->limit(5)
+            ->limit(6)
             ->get();
 
         $postedExpenses = Transaction::query()
@@ -121,7 +124,7 @@ final class FoundationStatusController extends Controller
             'storageTimezone' => (string) config('app.timezone', 'UTC'),
             'displayTimezone' => (string) ($user->timezone ?? config('accountant.display_timezone', 'Asia/Jakarta')),
             'queueDriver' => (string) config('queue.default', 'database'),
-            'aiEnabled' => (bool) config('accountant.ai_enabled', false),
+            'aiEnabled' => (bool) config('ai.enabled', false),
             'recentAuditLogs' => AuditLogResource::collection($recentAuditLogs)->resolve($request),
             'dashboard' => $reports->dashboard($user, $fromDate, $toDate),
             'expenses' => $reports->expenseAnalytics($user, $fromDate, $toDate),
@@ -140,7 +143,7 @@ final class FoundationStatusController extends Controller
             ])->values()->all(),
             'topMerchants' => $topMerchants,
             'recurringItems' => $recurringGroups,
-            'postedTransactionCount' => Transaction::query()->forOwner($user)->counted()->count(),
+            'postedTransactionCount' => Transaction::query()->forOwner($user)->counted()->whereBetween('transaction_date', [$fromDate, $toDate])->count(),
             'pendingReviewCount' => ReconciliationMatch::query()
                 ->forOwner($user)
                 ->where('status', ReconciliationMatchStatus::NeedsReview)

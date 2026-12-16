@@ -30,40 +30,37 @@ export default function Index({ accounts, messages, events }: IngestionPageProps
 
     return (
         <AppLayout>
-            <Head title="Email Ingestion" />
+            <Head title="Kotak Masuk Email" />
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-2xl font-semibold tracking-tight text-white">
-                        Email ingestion metadata
+                    <h1 className="text-2xl font-semibold tracking-tight">
+                        Metadata kotak masuk email
                     </h1>
-                    <p className="mt-1 text-sm leading-6 text-slate-300">
-                        Filtered financial email metadata and idempotent ingestion events synced from connected Gmail and Outlook accounts.
+                    <p className="mt-1 text-sm leading-6 ui-muted">
+                        Metadata email finansial terfilter dan log aktivitas ingestion idempoten dari akun Gmail serta Outlook yang terhubung.
                     </p>
                 </div>
 
-                <Link
-                    href="/integrations"
-                    className="inline-flex min-h-11 items-center justify-center rounded-md border border-blue-900 bg-[#0f172a] px-4 py-2 text-sm font-medium text-white hover:bg-blue-950"
-                >
-                    Manage integrations
+                <Link href="/integrations" className="ui-btn-secondary shrink-0">
+                    Kelola koneksi
                 </Link>
             </div>
 
-            <section aria-labelledby="filter-heading" className="mt-8 rounded-lg border border-blue-900 bg-[#0f172a] p-4">
-                <h2 id="filter-heading" className="sr-only">Filter ingested messages</h2>
+            <section aria-labelledby="filter-heading" className="ui-card mt-6 p-4">
+                <h2 id="filter-heading" className="sr-only">Filter email masuk</h2>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <label htmlFor="account-filter" className="block text-xs font-medium text-slate-300">
-                            Connected account
+                        <label htmlFor="account-filter" className="ui-label text-xs">
+                            Akun terhubung
                         </label>
                         <select
                             id="account-filter"
                             value={selectedAccountId}
                             onChange={(e) => setSelectedAccountId(e.target.value)}
-                            className="mt-1 block min-h-11 w-full rounded-md border border-blue-900 bg-[#0f172a] px-3 py-2 text-sm text-white"
+                            className="ui-select mt-1"
                         >
-                            <option value="all">All connected accounts</option>
+                            <option value="all">Semua akun terhubung</option>
                             {accounts.map((acc) => (
                                 <option key={acc.id} value={String(acc.id)}>
                                     {acc.display_name} ({acc.email_address ?? acc.provider})
@@ -73,8 +70,8 @@ export default function Index({ accounts, messages, events }: IngestionPageProps
                     </div>
 
                     <div>
-                        <label htmlFor="message-search" className="block text-xs font-medium text-slate-300">
-                            Search sender or subject
+                        <label htmlFor="message-search" className="ui-label text-xs">
+                            Cari pengirim atau subjek
                         </label>
                         <input
                             id="message-search"
@@ -82,38 +79,36 @@ export default function Index({ accounts, messages, events }: IngestionPageProps
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             placeholder="Invoice, BCA, GoPay..."
-                            className="mt-1 block min-h-11 w-full rounded-md border border-blue-900 bg-[#0f172a] px-3 py-2 text-sm text-white"
+                            className="ui-input mt-1"
                         />
                     </div>
                 </div>
             </section>
 
-            <section aria-labelledby="messages-heading" className="mt-6 rounded-lg border border-blue-900 bg-[#0f172a] p-6">
-                <div className="flex items-center justify-between gap-4">
-                    <h2 id="messages-heading" className="text-base font-semibold text-white">
-                        Source messages ({filteredMessages.length})
-                    </h2>
-                </div>
+            <section aria-labelledby="messages-heading" className="ui-card mt-6 p-6">
+                <h2 id="messages-heading" className="text-base font-semibold">
+                    Pesan sumber ({filteredMessages.length})
+                </h2>
 
                 {filteredMessages.length === 0 ? (
-                    <p className="mt-4 text-sm text-slate-400">
-                        No relevant financial email metadata ingested yet. Run a sync from Integrations to fetch messages.
+                    <p className="mt-4 text-sm ui-muted">
+                        Belum ada email finansial yang masuk. Jalankan sinkronisasi dari halaman Koneksi Email.
                     </p>
                 ) : (
-                    <ul className="mt-4 divide-y divide-blue-950">
+                    <ul className="mt-4 divide-y divide-stone-200 dark:divide-zinc-800">
                         {filteredMessages.map((message) => (
                             <li key={message.id} className="py-4">
                                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-semibold text-white break-words">
-                                            {message.subject ?? '(No subject)'}
+                                        <p className="break-words text-sm font-semibold">
+                                            {message.subject ?? '(Tanpa subjek)'}
                                         </p>
-                                        <p className="mt-0.5 text-xs text-slate-300">
-                                            From: {message.sender ?? 'Unknown'}
-                                            {message.account_email ? ` | Account: ${message.account_email}` : ''}
+                                        <p className="mt-0.5 text-xs ui-muted">
+                                            Dari: {message.sender ?? 'Tidak diketahui'}
+                                            {message.account_email ? ` · Akun: ${message.account_email}` : ''}
                                         </p>
                                         {message.snippet && (
-                                            <p className="mt-1 text-xs text-slate-400 line-clamp-2">
+                                            <p className="mt-1 line-clamp-2 text-xs ui-muted">
                                                 {message.snippet}
                                             </p>
                                         )}
@@ -121,12 +116,12 @@ export default function Index({ accounts, messages, events }: IngestionPageProps
 
                                     <div className="flex shrink-0 flex-wrap items-center gap-2 text-xs">
                                         {message.has_attachments && (
-                                            <span className="rounded bg-blue-950 px-2 py-1 font-medium text-slate-100">
-                                                {message.attachment_count} attachment{message.attachment_count === 1 ? '' : 's'}
+                                            <span className="rounded-md border border-stone-300 bg-stone-100 px-2 py-1 font-medium text-stone-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                                                {message.attachment_count} lampiran
                                             </span>
                                         )}
-                                        <span className="rounded bg-sky-100 px-2 py-1 font-medium text-blue-950">
-                                            {message.processing_status}
+                                        <span className="rounded-lg border border-teal-700/30 bg-teal-50 px-2.5 py-1 font-semibold text-teal-900 dark:border-teal-400/25 dark:bg-teal-500/12 dark:text-teal-300">
+                                            {({ processed: 'Diproses', queued: 'Antre', failed: 'Gagal' } as Record<string, string>)[message.processing_status] ?? message.processing_status}
                                         </span>
                                     </div>
                                 </div>
@@ -136,31 +131,31 @@ export default function Index({ accounts, messages, events }: IngestionPageProps
                 )}
             </section>
 
-            <section aria-labelledby="events-heading" className="mt-6 rounded-lg border border-blue-900 bg-[#0f172a] p-6">
-                <h2 id="events-heading" className="text-base font-semibold text-white">
-                    Recent ingestion events ({events.length})
+            <section aria-labelledby="events-heading" className="ui-card mt-6 p-6">
+                <h2 id="events-heading" className="text-base font-semibold">
+                    Aktivitas pencatatan terbaru ({events.length})
                 </h2>
 
                 {events.length === 0 ? (
-                    <p className="mt-4 text-sm text-slate-400">No ingestion events recorded yet.</p>
+                    <p className="mt-4 text-sm ui-muted">Belum ada aktivitas pencatatan email.</p>
                 ) : (
                     <div className="mt-4 overflow-x-auto">
-                        <table className="w-full text-left text-xs text-slate-300">
-                            <thead className="border-b border-blue-950 text-white">
+                        <table className="w-full text-left text-xs">
+                            <thead className="border-b border-stone-200 text-stone-700 dark:border-zinc-800 dark:text-zinc-300">
                                 <tr>
-                                    <th className="py-2 pr-4 font-medium">Event</th>
-                                    <th className="py-2 pr-4 font-medium">Message ID</th>
-                                    <th className="py-2 pr-4 font-medium">Status</th>
-                                    <th className="py-2 font-medium">Idempotency Key</th>
+                                    <th className="py-2 pr-4 font-semibold">Event</th>
+                                    <th className="py-2 pr-4 font-semibold">Message ID</th>
+                                    <th className="py-2 pr-4 font-semibold">Status</th>
+                                    <th className="py-2 font-semibold">Idempotency Key</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-blue-950">
+                            <tbody className="divide-y divide-stone-200 dark:divide-zinc-800">
                                 {events.map((event) => (
                                     <tr key={event.id}>
-                                        <td className="py-2 pr-4 font-medium text-white">{event.event_type}</td>
-                                        <td className="py-2 pr-4">#{event.source_message_id}</td>
-                                        <td className="py-2 pr-4">{event.status}</td>
-                                        <td className="py-2 font-mono text-[11px] text-slate-400">
+                                        <td className="py-2.5 pr-4 font-medium">{event.event_type}</td>
+                                        <td className="py-2.5 pr-4 ui-muted tabular-nums">#{event.source_message_id}</td>
+                                        <td className="py-2.5 pr-4">{event.status}</td>
+                                        <td className="py-2.5 font-mono text-[11px] ui-muted">
                                             {event.idempotency_key.slice(0, 16)}...
                                         </td>
                                     </tr>

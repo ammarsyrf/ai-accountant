@@ -114,7 +114,8 @@ abstract class AbstractTemplateParser implements EmailParser
      */
     protected function extractReference(string $text): ?string
     {
-        if (preg_match('/(?:no(?:mor)?|id|ref|reference|kode)\s*[.:#]\s*([A-Z0-9][A-Z0-9\-]{3,40})/i', $text, $m) === 1) {
+        // The captured id must contain a digit, so "No. Rekening" is not a reference.
+        if (preg_match('/\b(?:no(?:mor)?|id|ref|reference|kode)\s*[.:#]\s*(?=[A-Z\-]*\d)([A-Z0-9][A-Z0-9\-]{3,40})/i', $text, $m) === 1) {
             return strtoupper(trim($m[1]));
         }
 
@@ -136,7 +137,6 @@ abstract class AbstractTemplateParser implements EmailParser
         $patterns = [
             '/(?:merchant|toko|outlet|kepada)\s*[:\-]?\s+([A-Za-z0-9][A-Za-z0-9 .\-_&\']{2,60})/i',
             '/\b(?:pembayaran|pembelian|belanja)\s+(?:di|ke)\s+([A-Za-z0-9][A-Za-z0-9 .\-_&\']{2,60})/i',
-            '/\b(?:di|ke)\s+([A-Z][A-Za-z0-9 .\-_&\']{2,60})/u',
         ];
 
         foreach ($patterns as $pattern) {
@@ -160,7 +160,7 @@ abstract class AbstractTemplateParser implements EmailParser
      */
     protected function extractMerchantBeforeCurrency(string $text): ?string
     {
-        if (preg_match('/([A-Z0-9][A-Z0-9 .\-&\/\']{2,60}?)\s*-\s*(?:IDR|Rp\.?|USD|SGD)\s*[0-9]/i', $text, $m) !== 1) {
+        if (preg_match('/([A-Z0-9][A-Z0-9 .\-&\/\']{2,60}?)\s*-\s*(?:IDR|Rp\.?|USD|SGD)\s*[0-9]/', $text, $m) !== 1) {
             return null;
         }
 

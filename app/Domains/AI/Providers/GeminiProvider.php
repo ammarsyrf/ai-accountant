@@ -22,7 +22,7 @@ final class GeminiProvider implements AiProviderContract
     public function extractStructured(string $untrustedText, array $context = []): AiExtractionResponse
     {
         $apiKey = (string) config('ai.gemini.api_key', '');
-        $model = (string) config('ai.gemini.model', 'gemini-2.5-flash');
+        $model = (string) config('ai.gemini.model', 'gemini-3.5-flash-lite');
         $baseUrl = rtrim((string) config('ai.gemini.base_url', 'https://generativelanguage.googleapis.com/v1beta'), '/');
         $timeout = max(5, (int) config('ai.gemini.timeout_seconds', 30));
         $retries = max(0, (int) config('ai.gemini.max_retries', 2));

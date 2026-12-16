@@ -43,8 +43,8 @@ describe('Documents Index page', () => {
             <Index documents={[]} documentTypes={['invoice', 'receipt', 'bank_statement', 'csv_export', 'other']} />,
         );
 
-        expect(screen.getByText('Private document pipeline')).toBeInTheDocument();
-        expect(screen.getByText('No private documents uploaded yet.')).toBeInTheDocument();
+        expect(screen.getByText('Dokumen keuangan privat')).toBeInTheDocument();
+        expect(screen.getByText('Belum ada dokumen privat diunggah.')).toBeInTheDocument();
 
         rerender(
             <Index
@@ -72,6 +72,6 @@ describe('Documents Index page', () => {
         expect(screen.getByText('mutasi-bca.csv')).toBeInTheDocument();
         expect(screen.getByText('extracted')).toBeInTheDocument();
         expect(screen.getByText('date | description | amount')).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/documents/7/download');
+        expect(screen.getByRole('link', { name: 'Unduh' })).toHaveAttribute('href', '/documents/7/download');
     });
 });

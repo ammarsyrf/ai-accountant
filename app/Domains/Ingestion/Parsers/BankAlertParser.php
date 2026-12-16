@@ -33,7 +33,12 @@ final class BankAlertParser extends AbstractTemplateParser
 
     public function supports(NormalizedEmail $email): bool
     {
-        $haystack = strtolower($email->subject.' '.$email->text);
+        $subjectLower = strtolower($email->subject);
+        if (preg_match('/limit baru|optimalisasi|pemeliharaan|promo|diskon|newsletter|weekly|reminder|staycation|penutupan/i', $subjectLower) === 1) {
+            return false;
+        }
+
+        $haystack = $subjectLower.' '.strtolower($email->text);
 
         if ($haystack === ' ') {
             return false;
@@ -64,16 +69,18 @@ final class BankAlertParser extends AbstractTemplateParser
             ?? $this->extractMerchantLabeled($email->text);
 
         $last4 = $this->extractLast4($haystack);
+        $date = $this->parseDate($haystack, $email->receivedAt);
+        $reference = $this->extractReference($haystack);
         $direction = $this->detectDirection($haystack);
 
         return new ParsedTransaction(
             amount: $money['amount'],
             currency: $money['currency'],
             merchant: $merchant,
-            occurredAt: $this->parseDate($haystack, $email->receivedAt),
+            occurredAt: $date,
             last4: $last4,
             direction: $direction,
-            reference: $this->extractReference($haystack),
+            reference: $reference,
             description: $merchant ?? mb_substr($email->subject !== '' ? $email->subject : 'Bank transaction', 0, 200),
             confidence: $merchant !== null ? 0.9 : 0.75,
         );

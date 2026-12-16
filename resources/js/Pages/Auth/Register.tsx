@@ -21,25 +21,25 @@ export default function Register({ googleRedirectUri = '' }: { googleRedirectUri
     };
 
     return (
-        <AuthLayout eyebrow="First-Time Setup">
-            <Head title="Initialize Owner Account" />
+        <AuthLayout eyebrow="Pengaturan Awal">
+            <Head title="Buat Akun Pemilik" />
 
             <header>
-                <p className="text-xs font-semibold uppercase tracking-wider text-blue-900">
-                    Initial Installation
+                <p className="text-xs font-semibold uppercase tracking-wider text-teal-800 dark:text-teal-300">
+                    Instalasi Awal
                 </p>
-                <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-stone-900">
-                    Initialize owner account
+                <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-stone-900 dark:text-zinc-50">
+                    Buat akun pemilik
                 </h1>
-                <p className="mt-2 text-sm leading-6 text-stone-600">
-                    Creates the single personal owner account for this installation. Registration closes automatically afterward.
+                <p className="mt-2 text-sm leading-6 ui-muted">
+                    Membuat satu akun pemilik untuk instalasi ini. Pendaftaran ditutup otomatis setelah selesai.
                 </p>
             </header>
 
             <form onSubmit={handleSubmit} className="mt-7 space-y-4" noValidate>
                 <div>
-                    <label htmlFor="name" className="block text-sm font-medium text-stone-900">
-                        Full name
+                    <label htmlFor="name" className="ui-label">
+                        Nama lengkap
                     </label>
                     <input
                         id="name"
@@ -49,20 +49,20 @@ export default function Register({ googleRedirectUri = '' }: { googleRedirectUri
                         required
                         value={form.data.name}
                         onChange={(e) => form.setData('name', e.target.value)}
-                        placeholder="Your name"
+                        placeholder="Nama Anda"
                         aria-invalid={Boolean(form.errors.name)}
-                        className="mt-1.5 block min-h-11 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-sm text-stone-900 placeholder:text-stone-400 transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-400/30"
+                        className="ui-input mt-1.5"
                     />
                     {form.errors.name && (
-                        <p role="alert" className="mt-1.5 text-sm font-medium text-red-800">
+                        <p role="alert" className="mt-1.5 text-sm font-medium text-red-800 dark:text-red-300">
                             {form.errors.name}
                         </p>
                     )}
                 </div>
 
                 <div>
-                    <label htmlFor="email" className="block text-sm font-medium text-stone-900">
-                        Email address
+                    <label htmlFor="email" className="ui-label">
+                        Alamat email
                     </label>
                     <input
                         id="email"
@@ -72,12 +72,12 @@ export default function Register({ googleRedirectUri = '' }: { googleRedirectUri
                         required
                         value={form.data.email}
                         onChange={(e) => form.setData('email', e.target.value)}
-                        placeholder="owner@domain.com"
+                        placeholder="pemilik@domain.com"
                         aria-invalid={Boolean(form.errors.email)}
-                        className="mt-1.5 block min-h-11 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-sm text-stone-900 placeholder:text-stone-400 transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-400/30"
+                        className="ui-input mt-1.5"
                     />
                     {form.errors.email && (
-                        <p role="alert" className="mt-1.5 text-sm font-medium text-red-800">
+                        <p role="alert" className="mt-1.5 text-sm font-medium text-red-800 dark:text-red-300">
                             {form.errors.email}
                         </p>
                     )}
@@ -86,15 +86,15 @@ export default function Register({ googleRedirectUri = '' }: { googleRedirectUri
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <div className="flex items-center justify-between">
-                            <label htmlFor="password" className="block text-sm font-medium text-stone-900">
-                                Password
+                            <label htmlFor="password" className="ui-label">
+                                Kata sandi
                             </label>
                             <button
                                 type="button"
                                 onClick={() => setShowPassword((prev) => !prev)}
-                                className="text-xs font-medium text-blue-900 hover:text-blue-950"
+                                className="inline-flex min-h-11 items-center px-2 text-xs font-semibold text-teal-800 hover:underline dark:text-teal-300"
                             >
-                                {showPassword ? 'Hide' : 'Show'}
+                                {showPassword ? 'Sembunyikan' : 'Tampilkan'}
                             </button>
                         </div>
                         <input
@@ -107,13 +107,13 @@ export default function Register({ googleRedirectUri = '' }: { googleRedirectUri
                             onChange={(e) => form.setData('password', e.target.value)}
                             aria-invalid={Boolean(form.errors.password)}
                             aria-describedby="password-hint"
-                            className="mt-1.5 block min-h-11 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-sm text-stone-900 transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-400/30"
+                            className="ui-input mt-1"
                         />
                     </div>
 
-                    <div>
-                        <label htmlFor="password_confirmation" className="block text-sm font-medium text-stone-900">
-                            Confirm password
+                    <div className="flex flex-col justify-end">
+                        <label htmlFor="password_confirmation" className="ui-label mb-1 min-h-11 flex items-center">
+                            Konfirmasi kata sandi
                         </label>
                         <input
                             id="password_confirmation"
@@ -123,16 +123,16 @@ export default function Register({ googleRedirectUri = '' }: { googleRedirectUri
                             required
                             value={form.data.password_confirmation}
                             onChange={(e) => form.setData('password_confirmation', e.target.value)}
-                            className="mt-1.5 block min-h-11 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-sm text-stone-900 transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-400/30"
+                            className="ui-input"
                         />
                     </div>
                 </div>
 
-                <p id="password-hint" className="text-xs text-stone-600">
-                    Minimum 8 characters with letters and numbers.
+                <p id="password-hint" className="text-xs ui-muted">
+                    Minimal 8 karakter dengan kombinasi huruf dan angka.
                 </p>
                 {form.errors.password && (
-                    <p role="alert" className="text-sm font-medium text-red-800">
+                    <p role="alert" className="text-sm font-medium text-red-800 dark:text-red-300">
                         {form.errors.password}
                     </p>
                 )}
@@ -140,20 +140,20 @@ export default function Register({ googleRedirectUri = '' }: { googleRedirectUri
                 <button
                     type="submit"
                     disabled={form.processing}
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-blue-950 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-900 active:bg-slate-950 disabled:opacity-60"
+                    className="ui-btn-primary w-full"
                 >
-                    {form.processing ? 'Creating owner account...' : 'Create owner account'}
+                    {form.processing ? 'Membuat akun...' : 'Buat akun pemilik'}
                 </button>
             </form>
 
-            <GoogleAuthButton label="Sign up with Google" redirectUri={googleRedirectUri} />
+            <GoogleAuthButton label="Daftar dengan Google" redirectUri={googleRedirectUri} />
 
-            <div className="mt-6 border-t border-stone-200 pt-5">
+            <div className="mt-6 border-t border-stone-200 pt-4 dark:border-zinc-800">
                 <Link
                     href="/login"
-                    className="inline-flex min-h-10 items-center text-sm font-medium text-stone-700 underline underline-offset-4 hover:text-stone-950"
+                    className="inline-flex min-h-11 items-center text-sm font-medium text-stone-700 underline underline-offset-4 hover:text-stone-950 dark:text-zinc-300 dark:hover:text-zinc-50"
                 >
-                    Back to sign in
+                    Kembali ke halaman masuk
                 </Link>
             </div>
         </AuthLayout>

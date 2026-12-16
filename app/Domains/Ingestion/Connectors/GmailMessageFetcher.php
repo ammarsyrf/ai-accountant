@@ -7,6 +7,7 @@ namespace App\Domains\Ingestion\Connectors;
 use App\Domains\Ingestion\Contracts\EmailMessageFetcherContract;
 use App\Domains\Ingestion\DTOs\EmailFetchBatch;
 use App\Domains\Ingestion\DTOs\FetchedEmailMessage;
+use App\Domains\Ingestion\Models\SenderRegistry;
 use App\Domains\Integrations\Exceptions\IntegrationException;
 use App\Domains\Integrations\Models\ConnectedAccount;
 use Carbon\CarbonImmutable;
@@ -86,6 +87,11 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
             $fetched = $this->mapMessage($detail, $messageId);
             $messages[] = $fetched;
 
+            $historyId = isset($detail['historyId']) ? (string) $detail['historyId'] : null;
+            if ($historyId !== null && $historyId !== '' && (int) $historyId > (int) ($account->last_history_id ?? 0)) {
+                $account->last_history_id = $historyId;
+            }
+
             if ($fetched->receivedAt !== null && $fetched->receivedAt->timestamp > $maxTimestamp) {
                 $maxTimestamp = $fetched->receivedAt->timestamp;
                 $hasTimestamp = true;
@@ -102,6 +108,15 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
                 nextCursor: json_encode(['page_token' => $nextPageToken, 'query' => $searchQuery, 'max_timestamp' => $maxTimestamp], JSON_THROW_ON_ERROR),
                 hasMore: true,
             );
+        }
+
+        if ($account->exists) {
+            if ($account->initial_sync_at === null) {
+                $account->initial_sync_at = now();
+            }
+            if ($account->isDirty(['last_history_id', 'initial_sync_at'])) {
+                $account->save();
+            }
         }
 
         $nextCursor = $hasTimestamp && $maxTimestamp > 0
@@ -134,8 +149,11 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
 
     private function senderClause(): string
     {
-        /** @var list<string> $domains */
-        $domains = config('ingestion.provider_domains', []);
+        $domains = SenderRegistry::activeFromPatterns();
+        if ($domains === []) {
+            /** @var list<string> $domains */
+            $domains = config('ingestion.provider_domains', []);
+        }
 
         $parts = [];
         foreach ($domains as $domain) {

@@ -77,7 +77,7 @@ describe('Planning Index page', () => {
         );
 
         expect(screen.getByText('Monthly Dining')).toBeInTheDocument();
-        expect(screen.getByText('25.00% used')).toBeInTheDocument();
+        expect(screen.getByText('25.00% terpakai')).toBeInTheDocument();
         expect(screen.getByText('Emergency Fund')).toBeInTheDocument();
         expect(screen.getByText('active (50.00%)')).toBeInTheDocument();
     });

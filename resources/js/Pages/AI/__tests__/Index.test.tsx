@@ -80,7 +80,7 @@ describe('AI Engine Index page', () => {
             />,
         );
 
-        expect(screen.getByText('Disabled (Deterministic fallback)')).toBeInTheDocument();
+        expect(screen.getByText('Nonaktif (Fallback deterministik)')).toBeInTheDocument();
         expect(screen.getByText('2 / 100')).toBeInTheDocument();
         expect(screen.getByText('1500 / 250000')).toBeInTheDocument();
         expect(screen.getByText(/Example Hosting/)).toBeInTheDocument();

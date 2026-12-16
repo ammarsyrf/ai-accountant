@@ -13,6 +13,6 @@ Artisan::command('inspire', function () {
 // New financial emails must become transactions without the user pressing
 // anything (PRD FR-07). Polling is the fallback until Gmail Pub/Sub push lands.
 Schedule::command('accountant:sync-emails')
-    ->everyTenMinutes()
+    ->everyMinute()
     ->withoutOverlapping()
     ->runInBackground();

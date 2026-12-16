@@ -52,11 +52,11 @@ describe('Workspace Status page', () => {
 
         expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
         // Expenses is the default view, so the trend starts on daily spending.
-        expect(screen.getByText('Daily spending')).toBeInTheDocument();
-        expect(screen.getByText('Spend by category')).toBeInTheDocument();
+        expect(screen.getByText('Pengeluaran harian')).toBeInTheDocument();
+        expect(screen.getByText('Pengeluaran per kategori')).toBeInTheDocument();
         expect(screen.getByTestId('net-worth-line-chart')).toBeInTheDocument();
         expect(screen.getByTestId('spend-doughnut-chart')).toBeInTheDocument();
         expect(screen.getByText('IDR')).toBeInTheDocument();
-        expect(screen.getByText('No audit events recorded yet.')).toBeInTheDocument();
+        expect(screen.getByText('Belum ada catatan audit.')).toBeInTheDocument();
     });
 });

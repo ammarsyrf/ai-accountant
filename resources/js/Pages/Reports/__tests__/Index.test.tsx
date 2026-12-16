@@ -89,8 +89,8 @@ describe('Reports Index page', () => {
             />,
         );
 
-        expect(screen.getByText('Financial reports and dashboard')).toBeInTheDocument();
-        expect(screen.getByText('Balanced')).toBeInTheDocument();
+        expect(screen.getByText('Laporan keuangan')).toBeInTheDocument();
+        expect(screen.getByText('Seimbang')).toBeInTheDocument();
         expect(screen.getAllByText('IDR 3500000.00').length).toBeGreaterThan(0);
         expect(screen.getByText('Food & Dining (3)')).toBeInTheDocument();
     });

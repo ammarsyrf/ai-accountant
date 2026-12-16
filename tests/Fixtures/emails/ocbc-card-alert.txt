@@ -1,0 +1,7 @@
+Subject: Notifikasi Transaksi Kartu Kredit OCBC
+
+Transaksi Kartu Kredit OCBC akhir 4821 berhasil:
+Nominal: Rp 185.000
+Merchant: KOPI KENANGAN
+Tanggal: 15/12/2026
+Referensi: OCBC-9918273

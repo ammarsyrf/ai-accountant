@@ -42,8 +42,8 @@ describe('Integrations page', () => {
             />,
         );
 
-        expect(screen.getByRole('heading', { level: 1, name: /email and oauth integrations/i })).toBeInTheDocument();
-        expect(screen.getByText(/no email accounts connected yet/i)).toBeInTheDocument();
-        expect(screen.getByText(/no sync runs queued yet/i)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: /integrasi email dan oauth/i })).toBeInTheDocument();
+        expect(screen.getByText(/belum ada akun email terhubung/i)).toBeInTheDocument();
+        expect(screen.getByText(/belum ada riwayat sinkronisasi/i)).toBeInTheDocument();
     });
 });

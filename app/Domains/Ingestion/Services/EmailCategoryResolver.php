@@ -10,22 +10,53 @@ use App\Models\User;
 
 final class EmailCategoryResolver
 {
-    public function resolve(User $owner, TransactionType $type, ?string $merchant): ?int
-    {
-        if ($type !== TransactionType::Expense || $merchant === null) {
+    /** Keyword => owner category name. First match wins, so specific beats generic. */
+    private const RULES = [
+        '/\b(spbu|pertamina|shell|goride|gocar|grabcar|grabbike|grab|gojek|kai|krl|mrt|transjakarta|parkir|tol)\b/i' => 'Transport',
+        '/(food|resto|warkop|warung|kopi|coffee|bakso|mie|ayam|sate|cafe|kantin|kebab|makanan|minuma|madura|alfamart|indomaret|alfamidi|superindo|hypermart|lawson|family ?mart|roti|bakery|martabak|seblak)/i' => 'Food & Groceries',
+        '/(netflix|spotify|youtube|google|apple|steam|disney|vidio|icloud|chatgpt|openai|qiospay|domainesia|tix ?id|pulsa|paket data|telkomsel|indosat|smartfren)/i' => 'Subscriptions & Digital',
+        '/\b(pln|listrik|pdam|indihome|biznet|bpjs|kost|sewa)\b/i' => 'Housing & Utilities',
+        '/\b(biaya admin|admin fee|kredivo|spaylater|paylater|bunga|denda)\b/i' => 'Fees & Bank Charges',
+        '/(top ?up|transfer ke|shopeepay|gopay|ovo|dana)/i' => 'Transfer & Top Up',
+        '/\b(shopee|tokopedia|lazada|blibli|tiktok)\b/i' => 'Shopping',
+    ];
+
+    public function resolve(
+        User $owner,
+        TransactionType $type,
+        ?string $merchant,
+        ?string $suggested = null,
+        ?string $description = null,
+    ): ?int {
+        // Own-pocket moves are neither income nor spending.
+        if ($type === TransactionType::Transfer) {
             return null;
         }
 
-        // Match only identifiable merchants or services, not arbitrary email
-        // body text, which may contain promotions or unrelated transactions.
-        $name = match (true) {
-            (bool) preg_match('/\b(gofood|grabfood|indomaret|alfamart)\b/i', $merchant) => 'Food & Groceries',
-            (bool) preg_match('/\b(goride|gocar|grabcar|grabbike|spbu)\b/i', $merchant) => 'Transport',
-            (bool) preg_match('/\b(netflix|spotify)\b/i', $merchant) => 'Subscriptions & Digital',
-            default => null,
-        };
+        if ($type === TransactionType::Income || $type === TransactionType::Refund) {
+            return $this->find($owner, 'Other Income', 'income');
+        }
 
-        return $name === null ? null : Category::query()->forOwner($owner)
-            ->where('name', $name)->where('category_type', 'expense')->value('id');
+        $haystack = trim(($merchant ?? '').' '.($description ?? ''));
+        $name = $suggested;
+        if ($name === null || $name === '') {
+            $name = 'General Expenses';
+            foreach (self::RULES as $pattern => $category) {
+                if ($haystack !== '' && preg_match($pattern, $haystack) === 1) {
+                    $name = $category;
+                    break;
+                }
+            }
+        }
+
+        return $this->find($owner, $name, 'expense');
+    }
+
+    private function find(User $owner, string $name, string $type): int
+    {
+        return (int) Category::query()->firstOrCreate(
+            ['user_id' => $owner->id, 'name' => $name, 'category_type' => $type],
+            ['is_system' => false, 'is_active' => true],
+        )->id;
     }
 }

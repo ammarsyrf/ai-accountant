@@ -107,6 +107,12 @@ final class DeduplicationService
             $query->whereNotIn('id', $excludeIds);
         }
 
+        // Two rows with different bank references are different transactions,
+        // even when the amount repeats (e.g. several Rp50.000 pocket moves).
+        if ($item->reference !== null && $item->reference !== '') {
+            $query->where(fn ($q) => $q->whereNull('external_reference')->orWhere('external_reference', $item->reference));
+        }
+
         if ($item->transaction_date !== null) {
             $from = $item->transaction_date->subDays(3)->toDateString();
             $to = $item->transaction_date->addDays(3)->toDateString();

@@ -34,9 +34,9 @@ describe('Ingestion Index page', () => {
     it('renders empty state when no messages or events exist', () => {
         render(<Index accounts={[]} messages={[]} events={[]} />);
 
-        expect(screen.getByText('Email ingestion metadata')).toBeInTheDocument();
-        expect(screen.getByText(/No relevant financial email metadata ingested yet/i)).toBeInTheDocument();
-        expect(screen.getByText(/No ingestion events recorded yet/i)).toBeInTheDocument();
+        expect(screen.getByText('Metadata kotak masuk email')).toBeInTheDocument();
+        expect(screen.getByText(/Belum ada email finansial yang masuk/i)).toBeInTheDocument();
+        expect(screen.getByText(/Belum ada aktivitas pencatatan email/i)).toBeInTheDocument();
     });
 
     it('renders synced source messages and filters by search query', () => {
@@ -115,10 +115,10 @@ describe('Ingestion Index page', () => {
 
         expect(screen.getByText('Bukti Transfer BCA')).toBeInTheDocument();
         expect(screen.getByText('Stripe Invoice #1001')).toBeInTheDocument();
-        expect(screen.getByText('1 attachment')).toBeInTheDocument();
+        expect(screen.getByText('1 lampiran')).toBeInTheDocument();
         expect(screen.getByText('email.ingested')).toBeInTheDocument();
 
-        fireEvent.change(screen.getByLabelText('Search sender or subject'), {
+        fireEvent.change(screen.getByLabelText('Cari pengirim atau subjek'), {
             target: { value: 'Stripe' },
         });
 

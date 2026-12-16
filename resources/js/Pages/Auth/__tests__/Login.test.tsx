@@ -15,19 +15,23 @@ vi.mock('@inertiajs/react', () => ({
         processing: false,
         errors: {},
     }),
+    usePage: () => ({
+        url: '/login',
+        props: { googleAuthAvailable: false },
+    }),
 }));
 
 describe('Auth Login page', () => {
     it('renders accessible labels and shows owner setup link only when registration is open', () => {
         const { rerender } = render(<Login canRegister={true} />);
 
-        expect(screen.getByRole('heading', { level: 1, name: /sign in to your ledger/i })).toBeInTheDocument();
-        expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
-        expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: /initialize owner account/i })).toHaveAttribute('href', '/register');
+        expect(screen.getByRole('heading', { level: 1, name: /masuk ke buku besar anda/i })).toBeInTheDocument();
+        expect(screen.getByLabelText(/alamat email/i)).toBeInTheDocument();
+        expect(screen.getByLabelText(/kata sandi/i)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /buat akun pemilik/i })).toHaveAttribute('href', '/register');
 
         rerender(<Login canRegister={false} />);
 
-        expect(screen.queryByRole('link', { name: /initialize owner account/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: /buat akun pemilik/i })).not.toBeInTheDocument();
     });
 });

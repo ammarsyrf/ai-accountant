@@ -52,7 +52,8 @@ class SourceMessage extends Model
     public function parsableText(): string
     {
         $body = $this->body_encrypted;
-        $text = is_string($body) && trim($body) !== '' ? $body : (string) $this->snippet;
+        // Some senders (PasporBCA) send a placeholder body like "-"; the snippet is richer.
+        $text = is_string($body) && mb_strlen(trim($body)) >= 20 ? $body : (string) $this->snippet;
 
         $parts = array_filter([
             $this->sender !== null ? "From: {$this->sender}" : null,

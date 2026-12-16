@@ -48,8 +48,8 @@ describe('Transactions page', () => {
             />,
         );
 
-        expect(screen.getByRole('heading', { level: 1, name: /financial accounts and transactions/i })).toBeInTheDocument();
-        expect(screen.getByText(/no financial accounts yet/i)).toBeInTheDocument();
-        expect(screen.getByText(/no transactions recorded yet/i)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: /rekening keuangan dan transaksi/i })).toBeInTheDocument();
+        expect(screen.getByText(/belum ada rekening keuangan/i)).toBeInTheDocument();
+        expect(screen.getByText(/belum ada transaksi tercatat/i)).toBeInTheDocument();
     });
 });

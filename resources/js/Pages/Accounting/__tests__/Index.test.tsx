@@ -69,9 +69,9 @@ describe('Accounting Core page', () => {
             />,
         );
 
-        expect(screen.getByRole('heading', { level: 1, name: /accounting core/i })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: /inti akuntansi dan buku besar/i })).toBeInTheDocument();
         expect(screen.getByText('Bank Accounts')).toBeInTheDocument();
         expect(screen.getByText('2026-12')).toBeInTheDocument();
-        expect(screen.getByText(/no journal entries posted yet/i)).toBeInTheDocument();
+        expect(screen.getByText(/belum ada jurnal yang diposting/i)).toBeInTheDocument();
     });
 });

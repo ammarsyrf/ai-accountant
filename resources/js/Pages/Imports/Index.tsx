@@ -42,32 +42,32 @@ export default function Index({ batches, accounts }: ImportsPageProps) {
 
     return (
         <AppLayout>
-            <Head title="Historical Imports" />
+            <Head title="Impor Mutasi CSV" />
 
-            <h1 className="text-2xl font-semibold tracking-tight text-white">
-                Historical CSV import and opening balances
+            <h1 className="text-2xl font-semibold tracking-tight">
+                Impor mutasi CSV dan saldo awal
             </h1>
-            <p className="mt-2 text-sm leading-6 text-slate-300">
-                Upload historical bank or e-wallet CSV statements, map columns, inspect invalid rows with explicit error reasons, and commit idempotently without double-counting opening balances.
+            <p className="mt-2 text-sm leading-6 ui-muted">
+                Unggah file CSV mutasi bank atau e-wallet, periksa baris yang bermasalah beserta alasannya, lalu simpan secara idempoten tanpa menghitung ganda saldo awal.
             </p>
 
-            <section aria-labelledby="upload-csv-heading" className="mt-8 rounded-lg border border-blue-900 bg-[#0f172a] p-6">
-                <h2 id="upload-csv-heading" className="text-base font-semibold text-white">
-                    Start new CSV import batch
+            <section aria-labelledby="upload-csv-heading" className="ui-card mt-6 p-6">
+                <h2 id="upload-csv-heading" className="text-base font-semibold">
+                    Mulai batch impor CSV baru
                 </h2>
 
                 <form onSubmit={handleUpload} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <label htmlFor="import-account" className="block text-xs font-medium text-slate-300">
-                            Target financial account
+                        <label htmlFor="import-account" className="ui-label text-xs">
+                            Rekening tujuan
                         </label>
                         <select
                             id="import-account"
                             value={uploadForm.data.source_account_id}
                             onChange={(e) => uploadForm.setData('source_account_id', e.target.value)}
-                            className="mt-1 block min-h-11 w-full rounded-md border border-blue-900 bg-[#0f172a] px-3 py-2 text-sm text-white"
+                            className="ui-select mt-1"
                         >
-                            <option value="">Unassigned account</option>
+                            <option value="">Rekening belum ditetapkan</option>
                             {accounts.map((acc) => (
                                 <option key={acc.id} value={String(acc.id)}>
                                     {acc.name} ({acc.currency_code})
@@ -77,42 +77,43 @@ export default function Index({ batches, accounts }: ImportsPageProps) {
                     </div>
 
                     <div>
-                        <label htmlFor="import-file" className="block text-xs font-medium text-slate-300">
-                            CSV statement file
+                        <label htmlFor="import-file" className="ui-label text-xs">
+                            File mutasi CSV
                         </label>
                         <input
                             id="import-file"
                             type="file"
                             accept=".csv"
                             onChange={(e) => uploadForm.setData('file', e.target.files?.[0] ?? null)}
-                            className="mt-1 block min-h-11 w-full rounded-md border border-blue-900 bg-[#0f172a] px-3 py-2 text-sm text-white"
+                            className="ui-input mt-1"
                         />
                     </div>
 
                     <div>
-                        <label htmlFor="opening-amount" className="block text-xs font-medium text-slate-300">
-                            Optional opening balance (IDR)
+                        <label htmlFor="opening-amount" className="ui-label text-xs">
+                            Saldo awal opsional (IDR)
                         </label>
                         <input
                             id="opening-amount"
                             type="text"
+                            inputMode="decimal"
                             value={uploadForm.data.opening_balance_amount}
                             onChange={(e) => uploadForm.setData('opening_balance_amount', e.target.value)}
                             placeholder="1000000.00"
-                            className="mt-1 block min-h-11 w-full rounded-md border border-blue-900 bg-[#0f172a] px-3 py-2 text-sm text-white"
+                            className="ui-input mt-1 tabular-nums"
                         />
                     </div>
 
                     <div>
-                        <label htmlFor="opening-date" className="block text-xs font-medium text-slate-300">
-                            Opening balance effective date
+                        <label htmlFor="opening-date" className="ui-label text-xs">
+                            Tanggal efektif saldo awal
                         </label>
                         <input
                             id="opening-date"
                             type="date"
                             value={uploadForm.data.opening_balance_date}
                             onChange={(e) => uploadForm.setData('opening_balance_date', e.target.value)}
-                            className="mt-1 block min-h-11 w-full rounded-md border border-blue-900 bg-[#0f172a] px-3 py-2 text-sm text-white"
+                            className="ui-input mt-1 tabular-nums"
                         />
                     </div>
 
@@ -120,46 +121,46 @@ export default function Index({ batches, accounts }: ImportsPageProps) {
                         <button
                             type="submit"
                             disabled={uploadForm.processing || !uploadForm.data.file}
-                            className="inline-flex min-h-11 items-center justify-center rounded-md bg-blue-900 px-5 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
+                            className="ui-btn-primary"
                         >
-                            {uploadForm.processing ? 'Uploading...' : 'Upload CSV batch'}
+                            {uploadForm.processing ? 'Mengunggah...' : 'Unggah batch CSV'}
                         </button>
                     </div>
                 </form>
             </section>
 
-            <section aria-labelledby="batches-heading" className="mt-6 rounded-lg border border-blue-900 bg-[#0f172a] p-6">
-                <h2 id="batches-heading" className="text-base font-semibold text-white">
-                    Import batches ({batches.length})
+            <section aria-labelledby="batches-heading" className="ui-card mt-6 p-6">
+                <h2 id="batches-heading" className="text-base font-semibold">
+                    Batch impor ({batches.length})
                 </h2>
 
                 {batches.length === 0 ? (
-                    <p className="mt-4 text-sm text-slate-400">
-                        No CSV import batches created yet.
+                    <p className="mt-4 text-sm ui-muted">
+                        Belum ada batch impor CSV yang dibuat.
                     </p>
                 ) : (
-                    <ul className="mt-4 divide-y divide-blue-950">
+                    <ul className="mt-4 divide-y divide-stone-200 dark:divide-zinc-800">
                         {batches.map((batch) => (
                             <li key={batch.id} className="py-4">
                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-semibold text-white">
-                                            Batch #{batch.id}: {batch.filename ?? 'No file uploaded'}
+                                        <p className="text-sm font-semibold">
+                                            Batch #{batch.id}: {batch.filename ?? 'Tanpa file'}
                                         </p>
-                                        <p className="mt-1 text-xs text-slate-300">
-                                            Status: {batch.status} | Total: {batch.totals.total_rows ?? 0} | Valid: {batch.totals.valid_rows ?? 0} | Invalid: {batch.totals.invalid_rows ?? 0} | Duplicates: {batch.totals.duplicate_rows ?? 0} | Committed: {batch.totals.committed_rows ?? 0}
+                                        <p className="mt-1 text-xs ui-muted tabular-nums">
+                                            Status: {batch.status} · Total: {batch.totals.total_rows ?? 0} · Valid: {batch.totals.valid_rows ?? 0} · Tidak valid: {batch.totals.invalid_rows ?? 0} · Duplikat: {batch.totals.duplicate_rows ?? 0} · Tersimpan: {batch.totals.committed_rows ?? 0}
                                         </p>
 
                                         {(batch.rows ?? []).filter((r) => r.validation_errors.length > 0).length > 0 && (
-                                            <div className="mt-2 rounded border border-red-900 bg-red-950/60 p-3 text-xs text-red-200">
-                                                <p className="font-semibold">Rows with errors or duplicates:</p>
-                                                <ul className="mt-1 list-disc pl-4">
+                                            <div className="ui-alert-error mt-3 text-xs">
+                                                <p className="font-semibold">Baris dengan error atau duplikat:</p>
+                                                <ul className="mt-1 list-disc pl-4 space-y-0.5">
                                                     {(batch.rows ?? [])
                                                         .filter((r) => r.validation_errors.length > 0)
                                                         .slice(0, 10)
                                                         .map((row) => (
                                                             <li key={row.id}>
-                                                                Row #{row.row_number} ({row.status}): {row.validation_errors.join('; ')}
+                                                                Baris #{row.row_number} ({row.status}): {row.validation_errors.join('; ')}
                                                             </li>
                                                         ))}
                                                 </ul>
@@ -169,19 +170,11 @@ export default function Index({ batches, accounts }: ImportsPageProps) {
 
                                     {batch.status === 'validated' && (
                                         <div className="flex shrink-0 flex-wrap gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => commitBatch(batch.id)}
-                                                className="inline-flex min-h-10 items-center rounded bg-blue-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800"
-                                            >
-                                                Commit valid rows
+                                            <button type="button" onClick={() => commitBatch(batch.id)} className="ui-btn-primary text-xs">
+                                                Simpan baris valid
                                             </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => cancelBatch(batch.id)}
-                                                className="inline-flex min-h-10 items-center rounded border border-blue-900 bg-[#0f172a] px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-950"
-                                            >
-                                                Cancel
+                                            <button type="button" onClick={() => cancelBatch(batch.id)} className="ui-btn-secondary text-xs">
+                                                Batalkan
                                             </button>
                                         </div>
                                     )}

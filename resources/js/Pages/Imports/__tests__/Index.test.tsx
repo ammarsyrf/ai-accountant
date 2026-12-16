@@ -89,7 +89,7 @@ describe('Imports Index page', () => {
         );
 
         expect(screen.getByText(/Batch #3: bca-2026.csv/)).toBeInTheDocument();
-        expect(screen.getByText(/Row #2 \(invalid\): Invalid date 'bad-date'/)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Commit valid rows' })).toBeInTheDocument();
+        expect(screen.getByText(/Baris #2 \(invalid\): Invalid date 'bad-date'/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Simpan baris valid' })).toBeInTheDocument();
     });
 });

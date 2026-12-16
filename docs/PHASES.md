@@ -36,11 +36,11 @@ Dokumen ini hanya mengatur **urutan dan batas** tiap fase.
 - [x] Fase 0: Audit (selesai — `docs/AUDIT.md` disetujui, keputusan: perbaiki codebase)
 - [x] Fase 1: Perbaikan Keamanan & Fondasi Data
 - [x] Fase 2: Decouple MVP dari Ledger Akuntansi
-- [ ] Fase 3: `sender_registry` & Sinkronisasi Gmail
-- [ ] Fase 4: Parser Template & Adapter LLM
-- [ ] Fase 5: Kategorisasi & Dashboard
-- [ ] Fase 6: Tagihan Rutin, Kurs, Rekap Mingguan
-- [ ] Fase 7: Fallback LLM, Kontrol Data, Hardening
+- [x] Fase 3: `sender_registry` & Sinkronisasi Gmail
+- [x] Fase 4: Parser Template & Adapter LLM
+- [x] Fase 5: Kategorisasi & Dashboard
+- [x] Fase 6: Tagihan Rutin, Kurs, Rekap Mingguan
+- [x] Fase 7: Fallback LLM, Kontrol Data, Hardening
 
 ---
 

@@ -73,7 +73,6 @@ export default function Index({
         };
 
         window.addEventListener('keydown', onKeyDown);
-
         return () => window.removeEventListener('keydown', onKeyDown);
     }, []);
 
@@ -119,78 +118,75 @@ export default function Index({
 
     return (
         <AppLayout>
-            <Head title="Wealth & Net Worth" />
+            <Head title="Kekayaan & Nilai Bersih" />
 
-            <h1 className="text-2xl font-semibold tracking-tight text-white">
-                Wealth and net worth
+            <h1 className="text-2xl font-semibold tracking-tight">
+                Kekayaan dan nilai bersih
             </h1>
-            <p className="mt-2 text-sm leading-6 text-slate-300">
-                Net worth combines ledger-backed liquid accounts with non-cash asset valuations minus outstanding liabilities. Bank and e-wallet accounts stay in financial accounts so they are never counted twice.
+            <p className="mt-2 text-sm leading-6 ui-muted">
+                Kekayaan bersih menggabungkan saldo rekening likuid dari buku besar dengan valuasi aset non-tunai dikurangi liabilitas. Rekening bank dan e-wallet tidak dihitung ganda.
             </p>
 
             {ledgerError && (
-                <div
-                    role="alert"
-                    className="mt-6 rounded-md border border-red-800 bg-red-950/60 px-4 py-3 text-sm font-medium text-red-200"
-                >
+                <div role="alert" className="ui-alert-error mt-6">
                     {ledgerError}
                 </div>
             )}
 
-            <section aria-labelledby="net-worth-heading" className="mt-8 rounded-lg border border-blue-900 bg-[#0f172a]">
-                <div className="border-b border-blue-950 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
-                    <h2 id="net-worth-heading" className="text-base font-semibold text-white">
-                        Net worth statement (as of {summary.as_of_date})
+            <section aria-labelledby="net-worth-heading" className="ui-card mt-6 overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-5 py-4 dark:border-zinc-800">
+                    <h2 id="net-worth-heading" className="text-base font-semibold">
+                        Laporan nilai bersih (per {summary.as_of_date})
                     </h2>
-                    <span className="text-base font-semibold text-blue-900 tabular-nums">
+                    <span className="text-lg font-semibold tabular-nums text-teal-800 dark:text-teal-300">
                         {summary.currency_code} {summary.net_worth}
                     </span>
                 </div>
 
-                <dl className="divide-y divide-blue-950">
-                    <div className="px-5 py-3 flex justify-between text-sm">
-                        <dt className="text-slate-400">Liquid financial accounts (ledger)</dt>
-                        <dd className="font-medium text-white tabular-nums">{summary.currency_code} {summary.liquid_accounts}</dd>
+                <dl className="divide-y divide-stone-200 dark:divide-zinc-800">
+                    <div className="flex justify-between px-5 py-3 text-sm">
+                        <dt className="ui-muted">Rekening likuid (buku besar)</dt>
+                        <dd className="font-medium tabular-nums">{summary.currency_code} {summary.liquid_accounts}</dd>
                     </div>
-                    <div className="px-5 py-3 flex justify-between text-sm">
-                        <dt className="text-slate-400">Tracked non-cash assets (latest valuations)</dt>
-                        <dd className="font-medium text-white tabular-nums">{summary.currency_code} {summary.tracked_assets}</dd>
+                    <div className="flex justify-between px-5 py-3 text-sm">
+                        <dt className="ui-muted">Aset non-tunai (valuasi terbaru)</dt>
+                        <dd className="font-medium tabular-nums">{summary.currency_code} {summary.tracked_assets}</dd>
                     </div>
-                    <div className="px-5 py-3 flex justify-between text-sm bg-[#090d16]">
-                        <dt className="font-medium text-white">Total assets</dt>
-                        <dd className="font-semibold text-white tabular-nums">{summary.currency_code} {summary.total_assets}</dd>
+                    <div className="flex justify-between bg-stone-50 px-5 py-3 text-sm dark:bg-zinc-950">
+                        <dt className="font-semibold">Total aset</dt>
+                        <dd className="font-semibold tabular-nums">{summary.currency_code} {summary.total_assets}</dd>
                     </div>
-                    <div className="px-5 py-3 flex justify-between text-sm">
-                        <dt className="text-slate-400">Total liabilities (latest snapshots)</dt>
-                        <dd className="font-medium text-white tabular-nums">{summary.currency_code} {summary.total_liabilities}</dd>
+                    <div className="flex justify-between px-5 py-3 text-sm">
+                        <dt className="ui-muted">Total liabilitas (saldo terbaru)</dt>
+                        <dd className="font-medium tabular-nums">{summary.currency_code} {summary.total_liabilities}</dd>
                     </div>
                 </dl>
             </section>
 
-            <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <section aria-labelledby="assets-heading" className="rounded-lg border border-blue-900 bg-[#0f172a] p-6">
-                    <h2 id="assets-heading" className="text-base font-semibold text-white">
-                        Tracked assets ({assets.length})
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <section aria-labelledby="assets-heading" className="ui-card p-6">
+                    <h2 id="assets-heading" className="text-base font-semibold">
+                        Aset tercatat ({assets.length})
                     </h2>
 
                     {assets.length === 0 ? (
-                        <p className="mt-3 text-sm text-slate-400">
-                            No physical, investment, or receivable assets tracked yet. Add one below.
+                        <p className="mt-3 text-sm ui-muted">
+                            Belum ada aset fisik, investasi, atau piutang tercatat. Tambahkan di bawah.
                         </p>
                     ) : (
-                        <ul className="mt-4 divide-y divide-blue-950">
+                        <ul className="mt-4 divide-y divide-stone-200 dark:divide-zinc-800">
                             {assets.map((asset) => (
                                 <li key={asset.id} className="py-3.5 first:pt-0">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div>
-                                            <p className="text-sm font-semibold text-white">{asset.name}</p>
-                                            <p className="text-xs text-slate-400">
-                                                {asset.asset_type} | Acquired {asset.acquisition_date}
+                                            <p className="text-sm font-semibold">{asset.name}</p>
+                                            <p className="text-xs ui-muted tabular-nums">
+                                                {asset.asset_type} · Diperoleh {asset.acquisition_date}
                                             </p>
                                         </div>
 
                                         <div className="flex items-center gap-3">
-                                            <span className="text-sm font-semibold text-white tabular-nums">
+                                            <span className="text-sm font-semibold tabular-nums">
                                                 {asset.currency_code} {asset.current_value}
                                             </span>
                                             <button
@@ -199,9 +195,9 @@ export default function Index({
                                                     valuationForm.reset('value', 'source');
                                                     setValuatingAssetId(valuatingAssetId === asset.id ? null : asset.id);
                                                 }}
-                                                className="inline-flex min-h-11 items-center rounded-md border border-blue-800 bg-[#0f172a] px-3 text-xs font-semibold text-white hover:bg-blue-950"
+                                                className="ui-btn-secondary text-xs"
                                             >
-                                                Add valuation
+                                                Tambah valuasi
                                             </button>
                                         </div>
                                     </div>
@@ -209,11 +205,11 @@ export default function Index({
                                     {valuatingAssetId === asset.id && (
                                         <form
                                             onSubmit={(e) => submitValuation(e, asset.id)}
-                                            className="mt-3 grid grid-cols-1 gap-3 rounded-md border border-blue-900 bg-[#090d16] p-3 sm:grid-cols-3"
+                                            className="ui-card-subtle mt-3 grid grid-cols-1 gap-3 p-3.5 sm:grid-cols-3"
                                         >
                                             <div>
-                                                <label htmlFor={`val-date-${asset.id}`} className="block text-xs font-medium text-white">
-                                                    Date
+                                                <label htmlFor={`val-date-${asset.id}`} className="ui-label text-xs">
+                                                    Tanggal
                                                 </label>
                                                 <input
                                                     id={`val-date-${asset.id}`}
@@ -221,12 +217,12 @@ export default function Index({
                                                     required
                                                     value={valuationForm.data.valuation_date}
                                                     onChange={(e) => valuationForm.setData('valuation_date', e.target.value)}
-                                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-2.5 text-sm tabular-nums"
+                                                    className="ui-input mt-1 tabular-nums"
                                                 />
                                             </div>
                                             <div>
-                                                <label htmlFor={`val-amount-${asset.id}`} className="block text-xs font-medium text-white">
-                                                    Value (IDR)
+                                                <label htmlFor={`val-amount-${asset.id}`} className="ui-label text-xs">
+                                                    Nilai (IDR)
                                                 </label>
                                                 <input
                                                     id={`val-amount-${asset.id}`}
@@ -235,23 +231,15 @@ export default function Index({
                                                     required
                                                     value={valuationForm.data.value}
                                                     onChange={(e) => valuationForm.setData('value', e.target.value)}
-                                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-2.5 text-sm tabular-nums"
+                                                    className="ui-input mt-1 tabular-nums"
                                                 />
                                             </div>
                                             <div className="flex items-end gap-2">
-                                                <button
-                                                    type="submit"
-                                                    disabled={valuationForm.processing}
-                                                    className="inline-flex min-h-11 items-center rounded-md border border-blue-900 bg-blue-900 px-3 text-xs font-semibold text-white"
-                                                >
-                                                    Save
+                                                <button type="submit" disabled={valuationForm.processing} className="ui-btn-primary text-xs">
+                                                    Simpan
                                                 </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setValuatingAssetId(null)}
-                                                    className="inline-flex min-h-11 items-center rounded-md border border-blue-800 bg-[#0f172a] px-3 text-xs font-medium text-slate-100"
-                                                >
-                                                    Cancel
+                                                <button type="button" onClick={() => setValuatingAssetId(null)} className="ui-btn-secondary text-xs">
+                                                    Batal
                                                 </button>
                                             </div>
                                         </form>
@@ -261,12 +249,12 @@ export default function Index({
                         </ul>
                     )}
 
-                    <form onSubmit={submitAsset} className="mt-5 space-y-3 border-t border-blue-950 pt-4" noValidate>
-                        <h3 className="text-sm font-semibold text-white">Add non-cash asset</h3>
+                    <form onSubmit={submitAsset} className="mt-5 space-y-3 border-t border-stone-200 pt-4 dark:border-zinc-800" noValidate>
+                        <h3 className="text-sm font-semibold">Tambah aset non-tunai</h3>
 
                         <div>
-                            <label htmlFor="asset-name" className="block text-xs font-medium text-white">
-                                Asset name
+                            <label htmlFor="asset-name" className="ui-label text-xs">
+                                Nama aset
                             </label>
                             <input
                                 id="asset-name"
@@ -274,11 +262,11 @@ export default function Index({
                                 required
                                 value={assetForm.data.name}
                                 onChange={(e) => assetForm.setData('name', e.target.value)}
-                                placeholder="Motorcycle or gold holding"
-                                className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
+                                placeholder="Motor atau simpanan emas"
+                                className="ui-input mt-1"
                             />
                             {assetForm.errors.name && (
-                                <p role="alert" className="mt-1 text-xs font-medium text-red-300">
+                                <p role="alert" className="mt-1 text-xs font-medium text-red-800 dark:text-red-300">
                                     {assetForm.errors.name}
                                 </p>
                             )}
@@ -286,14 +274,14 @@ export default function Index({
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <div>
-                                <label htmlFor="asset-type" className="block text-xs font-medium text-white">
-                                    Type
+                                <label htmlFor="asset-type" className="ui-label text-xs">
+                                    Tipe
                                 </label>
                                 <select
                                     id="asset-type"
                                     value={assetForm.data.asset_type}
                                     onChange={(e) => assetForm.setData('asset_type', e.target.value as AssetType)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-2.5 text-sm"
+                                    className="ui-select mt-1"
                                 >
                                     {assetTypes.map((t) => (
                                         <option key={t} value={t}>
@@ -303,8 +291,8 @@ export default function Index({
                                 </select>
                             </div>
                             <div>
-                                <label htmlFor="asset-date" className="block text-xs font-medium text-white">
-                                    Acquisition date
+                                <label htmlFor="asset-date" className="ui-label text-xs">
+                                    Tanggal perolehan
                                 </label>
                                 <input
                                     id="asset-date"
@@ -312,12 +300,12 @@ export default function Index({
                                     required
                                     value={assetForm.data.acquisition_date}
                                     onChange={(e) => assetForm.setData('acquisition_date', e.target.value)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-2.5 text-sm tabular-nums"
+                                    className="ui-input mt-1 tabular-nums"
                                 />
                             </div>
                             <div>
-                                <label htmlFor="asset-cost" className="block text-xs font-medium text-white">
-                                    Cost (IDR)
+                                <label htmlFor="asset-cost" className="ui-label text-xs">
+                                    Biaya perolehan (IDR)
                                 </label>
                                 <input
                                     id="asset-cost"
@@ -327,44 +315,40 @@ export default function Index({
                                     value={assetForm.data.acquisition_cost}
                                     onChange={(e) => assetForm.setData('acquisition_cost', e.target.value)}
                                     placeholder="25000000.00"
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-2.5 text-sm tabular-nums"
+                                    className="ui-input mt-1 tabular-nums"
                                 />
                             </div>
                         </div>
 
-                        <button
-                            type="submit"
-                            disabled={assetForm.processing}
-                            className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-blue-900 bg-blue-900 px-4 text-sm font-semibold text-white hover:bg-blue-900"
-                        >
-                            {assetForm.processing ? 'Adding asset...' : 'Add asset'}
+                        <button type="submit" disabled={assetForm.processing} className="ui-btn-primary w-full">
+                            {assetForm.processing ? 'Menambahkan...' : 'Tambah aset'}
                         </button>
                     </form>
                 </section>
 
-                <section aria-labelledby="liabilities-heading" className="rounded-lg border border-blue-900 bg-[#0f172a] p-6">
-                    <h2 id="liabilities-heading" className="text-base font-semibold text-white">
-                        Liabilities ({liabilities.length})
+                <section aria-labelledby="liabilities-heading" className="ui-card p-6">
+                    <h2 id="liabilities-heading" className="text-base font-semibold">
+                        Liabilitas ({liabilities.length})
                     </h2>
 
                     {liabilities.length === 0 ? (
-                        <p className="mt-3 text-sm text-slate-400">
-                            No liabilities tracked yet. Add loans, credit card balances, or payables below.
+                        <p className="mt-3 text-sm ui-muted">
+                            Belum ada liabilitas tercatat. Tambahkan pinjaman, kartu kredit, atau kewajiban di bawah.
                         </p>
                     ) : (
-                        <ul className="mt-4 divide-y divide-blue-950">
+                        <ul className="mt-4 divide-y divide-stone-200 dark:divide-zinc-800">
                             {liabilities.map((liability) => (
                                 <li key={liability.id} className="py-3.5 first:pt-0">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div>
-                                            <p className="text-sm font-semibold text-white">{liability.name}</p>
-                                            <p className="text-xs text-slate-400">
-                                                {liability.liability_type} | {liability.status}
+                                            <p className="text-sm font-semibold">{liability.name}</p>
+                                            <p className="text-xs ui-muted">
+                                                {liability.liability_type} · {liability.status}
                                             </p>
                                         </div>
 
                                         <div className="flex items-center gap-3">
-                                            <span className="text-sm font-semibold text-white tabular-nums">
+                                            <span className="text-sm font-semibold tabular-nums">
                                                 {liability.currency_code} {liability.outstanding_amount}
                                             </span>
                                             <button
@@ -375,9 +359,9 @@ export default function Index({
                                                         snapshottingLiabilityId === liability.id ? null : liability.id,
                                                     );
                                                 }}
-                                                className="inline-flex min-h-11 items-center rounded-md border border-blue-800 bg-[#0f172a] px-3 text-xs font-semibold text-white hover:bg-blue-950"
+                                                className="ui-btn-secondary text-xs"
                                             >
-                                                Update balance
+                                                Perbarui saldo
                                             </button>
                                         </div>
                                     </div>
@@ -385,11 +369,11 @@ export default function Index({
                                     {snapshottingLiabilityId === liability.id && (
                                         <form
                                             onSubmit={(e) => submitSnapshot(e, liability.id)}
-                                            className="mt-3 grid grid-cols-1 gap-3 rounded-md border border-blue-900 bg-[#090d16] p-3 sm:grid-cols-3"
+                                            className="ui-card-subtle mt-3 grid grid-cols-1 gap-3 p-3.5 sm:grid-cols-3"
                                         >
                                             <div>
-                                                <label htmlFor={`snap-date-${liability.id}`} className="block text-xs font-medium text-white">
-                                                    Date
+                                                <label htmlFor={`snap-date-${liability.id}`} className="ui-label text-xs">
+                                                    Tanggal
                                                 </label>
                                                 <input
                                                     id={`snap-date-${liability.id}`}
@@ -397,12 +381,12 @@ export default function Index({
                                                     required
                                                     value={snapshotForm.data.snapshot_date}
                                                     onChange={(e) => snapshotForm.setData('snapshot_date', e.target.value)}
-                                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-2.5 text-sm tabular-nums"
+                                                    className="ui-input mt-1 tabular-nums"
                                                 />
                                             </div>
                                             <div>
-                                                <label htmlFor={`snap-amount-${liability.id}`} className="block text-xs font-medium text-white">
-                                                    Outstanding (IDR)
+                                                <label htmlFor={`snap-amount-${liability.id}`} className="ui-label text-xs">
+                                                    Sisa kewajiban (IDR)
                                                 </label>
                                                 <input
                                                     id={`snap-amount-${liability.id}`}
@@ -411,23 +395,15 @@ export default function Index({
                                                     required
                                                     value={snapshotForm.data.outstanding_amount}
                                                     onChange={(e) => snapshotForm.setData('outstanding_amount', e.target.value)}
-                                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-2.5 text-sm tabular-nums"
+                                                    className="ui-input mt-1 tabular-nums"
                                                 />
                                             </div>
                                             <div className="flex items-end gap-2">
-                                                <button
-                                                    type="submit"
-                                                    disabled={snapshotForm.processing}
-                                                    className="inline-flex min-h-11 items-center rounded-md border border-stone-900 bg-blue-900 px-3 text-xs font-semibold text-white"
-                                                >
-                                                    Save
+                                                <button type="submit" disabled={snapshotForm.processing} className="ui-btn-primary text-xs">
+                                                    Simpan
                                                 </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setSnapshottingLiabilityId(null)}
-                                                    className="inline-flex min-h-11 items-center rounded-md border border-blue-800 bg-[#0f172a] px-3 text-xs font-medium text-slate-100"
-                                                >
-                                                    Cancel
+                                                <button type="button" onClick={() => setSnapshottingLiabilityId(null)} className="ui-btn-secondary text-xs">
+                                                    Batal
                                                 </button>
                                             </div>
                                         </form>
@@ -437,12 +413,12 @@ export default function Index({
                         </ul>
                     )}
 
-                    <form onSubmit={submitLiability} className="mt-5 space-y-3 border-t border-blue-950 pt-4" noValidate>
-                        <h3 className="text-sm font-semibold text-white">Add liability</h3>
+                    <form onSubmit={submitLiability} className="mt-5 space-y-3 border-t border-stone-200 pt-4 dark:border-zinc-800" noValidate>
+                        <h3 className="text-sm font-semibold">Tambah liabilitas</h3>
 
                         <div>
-                            <label htmlFor="liab-name" className="block text-xs font-medium text-white">
-                                Liability name
+                            <label htmlFor="liab-name" className="ui-label text-xs">
+                                Nama liabilitas
                             </label>
                             <input
                                 id="liab-name"
@@ -450,11 +426,11 @@ export default function Index({
                                 required
                                 value={liabilityForm.data.name}
                                 onChange={(e) => liabilityForm.setData('name', e.target.value)}
-                                placeholder="Home mortgage or vehicle loan"
-                                className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-3 text-sm text-white"
+                                placeholder="KPR atau cicilan kendaraan"
+                                className="ui-input mt-1"
                             />
                             {liabilityForm.errors.name && (
-                                <p role="alert" className="mt-1 text-xs font-medium text-red-300">
+                                <p role="alert" className="mt-1 text-xs font-medium text-red-800 dark:text-red-300">
                                     {liabilityForm.errors.name}
                                 </p>
                             )}
@@ -462,14 +438,14 @@ export default function Index({
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <div>
-                                <label htmlFor="liab-type" className="block text-xs font-medium text-white">
-                                    Type
+                                <label htmlFor="liab-type" className="ui-label text-xs">
+                                    Tipe
                                 </label>
                                 <select
                                     id="liab-type"
                                     value={liabilityForm.data.liability_type}
                                     onChange={(e) => liabilityForm.setData('liability_type', e.target.value as LiabilityType)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-2.5 text-sm"
+                                    className="ui-select mt-1"
                                 >
                                     {liabilityTypes.map((t) => (
                                         <option key={t} value={t}>
@@ -479,8 +455,8 @@ export default function Index({
                                 </select>
                             </div>
                             <div>
-                                <label htmlFor="liab-start" className="block text-xs font-medium text-white">
-                                    Start date
+                                <label htmlFor="liab-start" className="ui-label text-xs">
+                                    Tanggal mulai
                                 </label>
                                 <input
                                     id="liab-start"
@@ -488,12 +464,12 @@ export default function Index({
                                     required
                                     value={liabilityForm.data.start_date}
                                     onChange={(e) => liabilityForm.setData('start_date', e.target.value)}
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-2.5 text-sm tabular-nums"
+                                    className="ui-input mt-1 tabular-nums"
                                 />
                             </div>
                             <div>
-                                <label htmlFor="liab-amount" className="block text-xs font-medium text-white">
-                                    Original amount (IDR)
+                                <label htmlFor="liab-amount" className="ui-label text-xs">
+                                    Pokok awal (IDR)
                                 </label>
                                 <input
                                     id="liab-amount"
@@ -503,53 +479,49 @@ export default function Index({
                                     value={liabilityForm.data.original_amount}
                                     onChange={(e) => liabilityForm.setData('original_amount', e.target.value)}
                                     placeholder="10000000.00"
-                                    className="mt-1 block min-h-11 w-full rounded-md border border-blue-800 bg-[#0f172a] px-2.5 text-sm tabular-nums"
+                                    className="ui-input mt-1 tabular-nums"
                                 />
                             </div>
                         </div>
 
-                        <button
-                            type="submit"
-                            disabled={liabilityForm.processing}
-                            className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-stone-800 bg-blue-900 px-4 text-sm font-semibold text-white hover:bg-blue-800"
-                        >
-                            {liabilityForm.processing ? 'Adding liability...' : 'Add liability'}
+                        <button type="submit" disabled={liabilityForm.processing} className="ui-btn-primary w-full">
+                            {liabilityForm.processing ? 'Menambahkan...' : 'Tambah liabilitas'}
                         </button>
                     </form>
                 </section>
             </div>
 
-            <section aria-labelledby="history-heading" className="mt-8 rounded-lg border border-blue-900 bg-[#0f172a]">
-                <div className="border-b border-blue-950 px-5 py-3.5">
-                    <h2 id="history-heading" className="text-base font-semibold text-white">
-                        Net worth history
+            <section aria-labelledby="history-heading" className="ui-card mt-6 overflow-hidden">
+                <div className="border-b border-stone-200 px-5 py-3.5 dark:border-zinc-800">
+                    <h2 id="history-heading" className="text-base font-semibold">
+                        Riwayat nilai bersih
                     </h2>
                 </div>
 
                 {history.length === 0 ? (
-                    <div className="px-5 py-6 text-sm text-slate-400">
-                        No historical snapshots recorded yet.
+                    <div className="px-5 py-6 text-sm ui-muted">
+                        Belum ada snapshot historis tercatat.
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm">
-                            <thead className="border-b border-blue-950 bg-[#090d16] text-xs font-semibold text-slate-300">
+                            <thead className="border-b border-stone-200 bg-stone-50 text-xs font-semibold text-stone-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">
                                 <tr>
-                                    <th scope="col" className="px-5 py-3">Date</th>
-                                    <th scope="col" className="px-5 py-3">Liquid accounts</th>
-                                    <th scope="col" className="px-5 py-3">Tracked assets</th>
-                                    <th scope="col" className="px-5 py-3">Liabilities</th>
-                                    <th scope="col" className="px-5 py-3">Net worth</th>
+                                    <th scope="col" className="px-5 py-3">Tanggal</th>
+                                    <th scope="col" className="px-5 py-3">Rekening likuid</th>
+                                    <th scope="col" className="px-5 py-3">Aset non-tunai</th>
+                                    <th scope="col" className="px-5 py-3">Liabilitas</th>
+                                    <th scope="col" className="px-5 py-3">Nilai bersih</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-blue-950">
+                            <tbody className="divide-y divide-stone-200 dark:divide-zinc-800">
                                 {history.map((point) => (
                                     <tr key={point.as_of_date}>
-                                        <td className="px-5 py-3 font-medium text-white tabular-nums">{point.as_of_date}</td>
-                                        <td className="px-5 py-3 text-slate-300 tabular-nums">{point.liquid_accounts}</td>
-                                        <td className="px-5 py-3 text-slate-300 tabular-nums">{point.tracked_assets}</td>
-                                        <td className="px-5 py-3 text-slate-300 tabular-nums">{point.total_liabilities}</td>
-                                        <td className="px-5 py-3 font-semibold text-white tabular-nums">{point.net_worth}</td>
+                                        <td className="px-5 py-3 font-medium tabular-nums">{point.as_of_date}</td>
+                                        <td className="px-5 py-3 tabular-nums ui-muted">{point.liquid_accounts}</td>
+                                        <td className="px-5 py-3 tabular-nums ui-muted">{point.tracked_assets}</td>
+                                        <td className="px-5 py-3 tabular-nums ui-muted">{point.total_liabilities}</td>
+                                        <td className="px-5 py-3 font-semibold tabular-nums">{point.net_worth}</td>
                                     </tr>
                                 ))}
                             </tbody>
