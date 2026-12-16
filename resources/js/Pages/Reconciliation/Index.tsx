@@ -373,6 +373,7 @@ export default function Index({ matches, pagination }: ReconciliationPageProps) 
                                 <table className="w-full border-collapse text-left">
                                     <thead className="st-border border-b" style={{ backgroundColor: 'var(--st-surface-low)' }}>
                                         <tr>
+                                            <th scope="col" className="px-4 py-3 text-label-md font-label ui-muted">Tanggal</th>
                                             <th scope="col" className="px-4 py-3 text-label-md font-label ui-muted">Tipe Pencocokan</th>
                                             <th scope="col" className="px-4 py-3 text-label-md font-label ui-muted">Merchant / Sumber</th>
                                             <th scope="col" className="px-4 py-3 text-label-md font-label ui-muted">Transaksi</th>
@@ -384,6 +385,9 @@ export default function Index({ matches, pagination }: ReconciliationPageProps) 
                                     <tbody className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
                                         {filteredResolved.map((match) => (
                                             <tr key={match.id} className="st-border transition-colors hover:bg-[var(--st-surface-low)]">
+                                                <td className="px-4 py-3 text-body-sm ui-muted tabular-nums whitespace-nowrap">
+                                                    {formatDateId(match.extraction_item?.transaction_date ?? null)}
+                                                </td>
                                                 <td className="px-4 py-3 text-title-md font-title whitespace-nowrap">
                                                     {MATCH_LABELS[match.match_type] ?? match.match_type}
                                                 </td>

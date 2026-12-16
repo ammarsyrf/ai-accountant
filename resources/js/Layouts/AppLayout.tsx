@@ -1,5 +1,6 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
+import BrandLogo from '@/Components/BrandLogo';
 import FloatingAiBuddy from '@/Components/FloatingAiBuddy';
 import TransactionIcon from '@/Components/TransactionIcon';
 import { useHideAmounts } from '@/lib/privacy';
@@ -40,6 +41,25 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
     const logoutForm = useForm({});
     const [theme, toggleTheme] = useTheme();
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+        if (typeof window === 'undefined') return false;
+        try {
+            return localStorage.getItem('ai_accountant_sidebar_collapsed') === '1';
+        } catch {
+            return false;
+        }
+    });
+    const toggleSidebarCollapse = () => {
+        setSidebarCollapsed((prev) => {
+            const next = !prev;
+            try {
+                localStorage.setItem('ai_accountant_sidebar_collapsed', next ? '1' : '0');
+            } catch {
+                // Storage is optional.
+            }
+            return next;
+        });
+    };
     const [addModalOpen, setAddModalOpen] = useState(() => (
         typeof window !== 'undefined' && url.includes('add=payment')
     ));
@@ -105,29 +125,31 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
     const currentMonthLabel = periodLabel ?? new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
     const emailConnected = Boolean(emailHealth && emailHealth.connected > 0 && emailHealth.needs_reauth === 0);
 
-    const renderSidebarContent = (onNavigate?: () => void) => (
+    const renderSidebarContent = (onNavigate?: () => void, collapsed = false) => (
         <div className="flex h-full flex-col justify-between gap-6">
-            <div className="flex flex-col gap-6">
-                {/* Brand Mark (Stitch exact) */}
-                <Link href="/" onClick={onNavigate} className="flex items-center gap-3 px-2 pt-1">
-                    <div
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
-                        style={{ backgroundColor: 'var(--st-primary)', color: 'var(--st-on-primary)' }}
-                    >
-                        <span className="material-symbols-outlined text-[20px]" aria-hidden="true">account_balance</span>
-                    </div>
-                    <div className="min-w-0">
-                        <p className="truncate text-[15px] font-semibold leading-tight tracking-tight" style={{ fontFamily: 'var(--font-display)' }}>
-                            AI Accountant
-                        </p>
-                        <p className="truncate text-[11px] font-medium ui-muted">
-                            Personal Ledger • IDR
-                        </p>
-                    </div>
+            <div className="flex flex-col gap-5">
+                {/* Brand Mark */}
+                <Link
+                    href="/"
+                    onClick={onNavigate}
+                    title={collapsed ? 'AI Accountant' : undefined}
+                    className={`flex items-center pt-1 ${collapsed ? 'justify-center px-0' : 'gap-3 px-2'}`}
+                >
+                    <BrandLogo size="md" />
+                    {!collapsed && (
+                        <div className="min-w-0">
+                            <p className="truncate text-[15px] font-semibold leading-tight tracking-tight" style={{ fontFamily: 'var(--font-display)' }}>
+                                AI Accountant
+                            </p>
+                            <p className="truncate text-[11px] font-medium ui-muted">
+                                Personal Ledger • IDR
+                            </p>
+                        </div>
+                    )}
                 </Link>
 
-                {/* Primary Nav (Stitch exact) */}
-                <nav aria-label="Navigasi utama" className="flex flex-col gap-0.5">
+                {/* Primary Nav */}
+                <nav aria-label="Navigasi utama" className="flex flex-col gap-1">
                     {NAV_ITEMS.map((item) => {
                         const active = isActive(item.href);
                         const showBadge = item.href === '/reconciliation' && pendingReviewCount > 0;
@@ -136,19 +158,41 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                                 key={item.href}
                                 href={item.href}
                                 onClick={onNavigate}
+                                title={collapsed ? item.label : undefined}
                                 aria-current={active ? 'page' : undefined}
-                                className={`flex min-h-10 items-center justify-between gap-2 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors ${active ? 'st-nav-active' : 'st-nav-idle'}`}
+                                className={`group relative flex min-h-10 items-center rounded-xl text-[14px] font-medium transition-all ${
+                                    collapsed ? 'justify-center px-0 py-1.5' : 'justify-between gap-2 px-2.5 py-1.5'
+                                } ${active ? 'st-nav-active shadow-sm' : 'st-nav-idle'}`}
                             >
-                                <span className="flex min-w-0 items-center gap-3">
-                                    <span className="material-symbols-outlined text-[18px] shrink-0" style={active ? { fontVariationSettings: "'FILL' 1" } : undefined} aria-hidden="true">
-                                        {item.icon}
+                                <span className={`flex min-w-0 items-center ${collapsed ? 'justify-center' : 'gap-2.5'}`}>
+                                    <span
+                                        aria-hidden="true"
+                                        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                                            active
+                                                ? 'bg-white/15 dark:bg-black/15'
+                                                : 'bg-black/[0.04] group-hover:bg-black/[0.07] dark:bg-white/[0.05] dark:group-hover:bg-white/[0.1]'
+                                        }`}
+                                    >
+                                        <span
+                                            className="material-symbols-outlined text-[18px]"
+                                            style={active ? { fontVariationSettings: "'FILL' 1" } : undefined}
+                                        >
+                                            {item.icon}
+                                        </span>
                                     </span>
-                                    <span className="truncate">{item.label}</span>
+                                    {!collapsed && <span className="truncate">{item.label}</span>}
                                 </span>
-                                {showBadge && (
+                                {showBadge && !collapsed && (
                                     <span className="st-badge-warning inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-label-sm font-label tabular-nums">
                                         {pendingReviewCount}
                                     </span>
+                                )}
+                                {showBadge && collapsed && (
+                                    <span
+                                        className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-[var(--st-surface-low)]"
+                                        style={{ backgroundColor: 'var(--st-warning)' }}
+                                        aria-label={`${pendingReviewCount} perlu tinjauan`}
+                                    />
                                 )}
                             </Link>
                         );
@@ -156,58 +200,105 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                 </nav>
             </div>
 
-            {/* Footer Status & Controls (Stitch exact) */}
-            <div className="st-border flex flex-col gap-2.5 border-t px-2 pt-4">
-                <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+            {/* Footer Status & Controls */}
+            <div className={`st-border flex flex-col gap-2.5 border-t pt-4 ${collapsed ? 'items-center px-0' : 'px-2'}`}>
+                <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between gap-2'}`}>
+                    <div className="flex items-center gap-2" title={emailConnected ? 'Gmail Otomatis 1m' : 'Cek koneksi email'}>
                         <span
                             role="status"
                             aria-label={emailConnected ? 'Sinkronisasi email aktif' : 'Sinkronisasi email perlu perhatian'}
                             className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                             style={{ backgroundColor: emailConnected ? 'var(--st-success)' : 'var(--st-warning)' }}
                         />
-                        <span className="text-xs font-medium">Gmail</span>
+                        {!collapsed && <span className="text-xs font-medium">Gmail</span>}
                     </div>
-                    <span className="text-[11px] ui-muted">
-                        {emailConnected ? 'Otomatis 1m' : 'Cek koneksi'}
-                    </span>
-                </div>
-                <p className="text-[11px] ui-muted">Basis Akrual • Double-Entry</p>
-
-                <div className="grid grid-cols-2 gap-1.5 pt-1">
-                    <button
-                        type="button"
-                        onClick={toggleTheme}
-                        aria-pressed={theme === 'dark'}
-                        className="ui-btn-secondary min-h-9 px-2 py-1.5 text-xs"
-                    >
-                        {theme === 'dark' ? 'Terang' : 'Gelap'}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={toggleHideAmounts}
-                        aria-pressed={hideAmounts}
-                        className="ui-btn-secondary min-h-9 px-2 py-1.5 text-xs"
-                    >
-                        {hideAmounts ? 'Tampilkan' : 'Samarkan'}
-                    </button>
+                    {!collapsed && (
+                        <span className="text-[11px] ui-muted">
+                            {emailConnected ? 'Otomatis 1m' : 'Cek koneksi'}
+                        </span>
+                    )}
                 </div>
 
-                {user && (
-                    <p className="truncate text-[11px] ui-muted" title={user.email}>
-                        {user.email}
-                    </p>
+                {!collapsed && (
+                    <>
+                        <p className="text-[11px] ui-muted">Basis Akrual • Double-Entry</p>
+
+                        <div className="grid grid-cols-2 gap-1.5 pt-1">
+                            <button
+                                type="button"
+                                onClick={toggleTheme}
+                                aria-pressed={theme === 'dark'}
+                                className="ui-btn-secondary min-h-9 px-2 py-1.5 text-xs"
+                            >
+                                {theme === 'dark' ? 'Terang' : 'Gelap'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={toggleHideAmounts}
+                                aria-pressed={hideAmounts}
+                                className="ui-btn-secondary min-h-9 px-2 py-1.5 text-xs"
+                            >
+                                {hideAmounts ? 'Tampilkan' : 'Samarkan'}
+                            </button>
+                        </div>
+
+                        {user && (
+                            <p className="truncate text-[11px] ui-muted" title={user.email}>
+                                {user.email}
+                            </p>
+                        )}
+
+                        <form onSubmit={handleLogout}>
+                            <button
+                                type="submit"
+                                disabled={logoutForm.processing}
+                                className="ui-btn-secondary min-h-9 w-full py-1.5 text-xs"
+                            >
+                                {logoutForm.processing ? 'Keluar...' : 'Keluar'}
+                            </button>
+                        </form>
+                    </>
                 )}
 
-                <form onSubmit={handleLogout}>
-                    <button
-                        type="submit"
-                        disabled={logoutForm.processing}
-                        className="ui-btn-secondary min-h-9 w-full py-1.5 text-xs"
-                    >
-                        {logoutForm.processing ? 'Keluar...' : 'Keluar'}
-                    </button>
-                </form>
+                {collapsed && (
+                    <div className="flex flex-col items-center gap-1.5 pt-1">
+                        <button
+                            type="button"
+                            onClick={toggleTheme}
+                            aria-pressed={theme === 'dark'}
+                            aria-label={theme === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
+                            title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+                            className="ui-btn-secondary h-9 w-9 min-h-9 px-0"
+                        >
+                            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                                {theme === 'dark' ? 'light_mode' : 'dark_mode'}
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={toggleHideAmounts}
+                            aria-pressed={hideAmounts}
+                            aria-label={hideAmounts ? 'Tampilkan nominal' : 'Samarkan nominal'}
+                            title={hideAmounts ? 'Tampilkan nominal' : 'Samarkan nominal'}
+                            className="ui-btn-secondary h-9 w-9 min-h-9 px-0"
+                        >
+                            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                                {hideAmounts ? 'visibility' : 'visibility_off'}
+                            </span>
+                        </button>
+                        <form onSubmit={handleLogout}>
+                            <button
+                                type="submit"
+                                disabled={logoutForm.processing}
+                                aria-label="Keluar"
+                                title="Keluar"
+                                className="ui-btn-secondary h-9 w-9 min-h-9 px-0"
+                            >
+                                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+                            </button>
+                        </form>
+                    </div>
+                )}
             </div>
         </div>
     );
@@ -251,35 +342,51 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                 </div>
             )}
 
-            {/* Desktop Fixed 248px Sidebar (Stitch exact) */}
-            <aside className="st-sidebar hidden w-[248px] shrink-0 border-r p-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto">
-                {renderSidebarContent()}
+            {/* Desktop Collapsible Sidebar */}
+            <aside
+                className={`st-sidebar hidden shrink-0 border-r transition-[width,padding] duration-200 ease-out lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto ${
+                    sidebarCollapsed ? 'w-[76px] px-2.5 py-4' : 'w-[248px] p-4'
+                }`}
+            >
+                {renderSidebarContent(undefined, sidebarCollapsed)}
             </aside>
 
             {/* Main Workspace */}
             <div className="flex min-w-0 flex-1 flex-col">
-                {/* Sticky Top Header (Stitch exact) */}
-                <header className="st-header sticky top-0 z-20 border-b px-4 py-3 sm:px-6 sm:py-4">
-                    <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
+                {/* Sticky Top Header */}
+                <header className="st-header sticky top-0 z-20 border-b px-3 py-3 sm:px-6 sm:py-4">
+                    <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+                        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                            {/* Mobile burger: opens drawer */}
                             <button
                                 type="button"
                                 onClick={() => setMobileMenuOpen(true)}
                                 aria-expanded={mobileMenuOpen}
                                 aria-controls="mobile-nav-drawer"
                                 aria-label="Buka menu navigasi"
-                                className="ui-btn-secondary min-h-10 min-w-10 px-2.5 lg:hidden"
+                                className="ui-btn-secondary h-10 w-10 min-h-10 min-w-10 shrink-0 px-0 lg:hidden"
                             >
-                                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-5 w-5" aria-hidden="true">
-                                    <path d="M3 5h14M3 10h14M3 15h14" strokeLinecap="round" />
-                                </svg>
+                                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
                             </button>
-                            <div>
-                                <p className="text-lg font-semibold leading-tight tracking-tight sm:text-xl" style={{ fontFamily: 'var(--font-display)' }}>
+                            {/* Desktop burger: minimizes/expands sidebar */}
+                            <button
+                                type="button"
+                                onClick={toggleSidebarCollapse}
+                                aria-expanded={!sidebarCollapsed}
+                                aria-label={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+                                title={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+                                className="ui-btn-secondary hidden h-10 w-10 min-h-10 min-w-10 shrink-0 px-0 lg:inline-flex"
+                            >
+                                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                                    {sidebarCollapsed ? 'menu' : 'menu_open'}
+                                </span>
+                            </button>
+                            <div className="min-w-0">
+                                <p className="truncate text-lg font-semibold leading-tight tracking-tight sm:text-xl" style={{ fontFamily: 'var(--font-display)' }}>
                                     {title ?? 'AI Accountant'}
                                 </p>
                                 {subtitle && (
-                                    <p className="text-xs ui-muted">{subtitle}</p>
+                                    <p className="truncate text-xs ui-muted">{subtitle}</p>
                                 )}
                             </div>
                         </div>
@@ -308,10 +415,10 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                             <button
                                 type="button"
                                 onClick={() => setAddModalOpen(true)}
-                                className="ui-btn-primary min-h-10 px-3.5 text-sm"
+                                className="ui-btn-primary min-h-10 shrink-0 px-3 text-sm sm:px-3.5"
                             >
                                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-                                <span>Catat Transaksi</span>
+                                <span className="hidden sm:inline">Catat Transaksi</span>
                             </button>
                         </div>
                     </div>
