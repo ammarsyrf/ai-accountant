@@ -12,10 +12,20 @@ import type {
     TransactionType,
 } from '@/types/transactions';
 
+export interface PaginationMeta {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+}
+
 export interface TransactionsPageProps {
     financialAccounts: FinancialAccountItem[];
     categories: CategoryItem[];
     transactions: TransactionItem[];
+    pagination?: PaginationMeta;
     accountTypes: FinancialAccountType[];
     transactionTypes: TransactionType[];
     todayUtc: string;
@@ -25,6 +35,7 @@ export default function Index({
     financialAccounts,
     categories,
     transactions,
+    pagination,
     accountTypes,
     transactionTypes,
     todayUtc,
@@ -175,18 +186,14 @@ export default function Index({
     const selectedTransaction = transactions.find((txn) => txn.id === selectedId);
 
     return (
-        <AppLayout>
+        <AppLayout title="Transaksi & Jurnal" subtitle="Kelola rekening keuangan, catat transaksi manual, dan telusuri aktivitas">
             <Head title="Transaksi" />
 
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        Rekening keuangan dan transaksi
-                    </h1>
-                    <p className="mt-2 text-sm leading-6 ui-muted">
-                        Kelola rekening bank/e-wallet, catat transaksi manual, dan telusuri detail setiap aktivitas keuangan.
-                    </p>
-                </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <h1 className="sr-only">Rekening keuangan dan transaksi</h1>
+                <p className="text-sm ui-muted">
+                    {financialAccounts.length} rekening terhubung • {transactions.length} transaksi tersimpan
+                </p>
                 <div className="flex shrink-0 flex-wrap gap-2">
                     <a href="#accounts-heading" className="ui-btn-secondary text-xs">
                         + Tambah rekening ({financialAccounts.length})
@@ -205,7 +212,7 @@ export default function Index({
 
             <div className="flex flex-col">
                 <section aria-labelledby="txn-list-heading" className="ui-card order-2 mt-6 overflow-hidden">
-                    <div className="flex flex-col gap-3 border-b border-stone-200 px-5 py-4 dark:border-zinc-800">
+                    <div className="st-border flex flex-col gap-3 border-b px-5 py-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                                 <h2 id="txn-list-heading" className="text-base font-semibold">
@@ -229,7 +236,7 @@ export default function Index({
                                         setSortBy('date');
                                         setOnlyWhatCounts(false);
                                     }}
-                                    className="inline-flex min-h-11 items-center px-2 text-xs font-semibold text-teal-800 hover:underline dark:text-teal-300"
+                                    className="st-text-primary inline-flex min-h-10 items-center px-2 text-xs font-semibold hover:underline"
                                 >
                                     Reset filter
                                 </button>
@@ -254,8 +261,8 @@ export default function Index({
                                         aria-pressed={active}
                                         className={
                                             active
-                                                ? 'min-h-10 rounded-lg bg-teal-700 px-3.5 text-xs font-semibold text-white shadow-xs dark:bg-teal-500 dark:text-white'
-                                                : 'min-h-10 rounded-lg border border-stone-300/90 bg-white px-3.5 text-xs font-medium text-stone-600 transition hover:bg-stone-50 hover:text-stone-900 dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-zinc-300 dark:hover:bg-white/[0.07]'
+                                                ? 'st-nav-active min-h-10 rounded-lg px-3.5 text-xs font-semibold'
+                                                : 'ui-btn-secondary min-h-10 px-3.5 text-xs'
                                         }
                                     >
                                         {tab.label} <span className="ml-1 tabular-nums opacity-80">{tab.count}</span>
@@ -332,8 +339,8 @@ export default function Index({
                                 aria-pressed={onlyWhatCounts}
                                 className={
                                     onlyWhatCounts
-                                        ? 'min-h-11 rounded-lg border border-teal-800 bg-teal-50 px-3.5 text-xs font-semibold text-teal-900 dark:border-teal-400 dark:bg-teal-950/70 dark:text-teal-200'
-                                        : 'ui-btn-secondary text-xs'
+                                        ? 'st-nav-active min-h-10 rounded-lg px-3.5 text-xs font-semibold'
+                                        : 'ui-btn-secondary min-h-10 text-xs'
                                 }
                             >
                                 Hanya yang dihitung (tanpa transfer)
@@ -369,7 +376,7 @@ export default function Index({
                                         <button
                                             type="button"
                                             onClick={() => setSelectedId(txn.id)}
-                                            className="grid min-h-16 w-full grid-cols-[1fr_auto] items-center gap-3 border-b border-stone-200 px-2 py-3 text-left transition last:border-0 hover:bg-stone-50 dark:border-zinc-800 dark:hover:bg-zinc-800/60 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                                            className="st-border grid min-h-16 w-full grid-cols-[1fr_auto] items-center gap-3 border-b px-2 py-3 text-left transition-colors last:border-0 hover:bg-[var(--st-surface-low)] sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
                                         >
                                             <span className="flex min-w-0 items-center gap-3">
                                                 <TransactionIcon label={name} category={txn.category_name} type={txn.transaction_type} />
@@ -395,9 +402,42 @@ export default function Index({
                             })}
                         </div>
                     )}
+
+                    {pagination && pagination.last_page > 1 && (
+                        <nav
+                            aria-label="Navigasi halaman transaksi"
+                            className="st-border flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-body-sm"
+                            style={{ backgroundColor: 'var(--st-surface-low)' }}
+                        >
+                            <span className="ui-muted tabular-nums">
+                                Menampilkan {pagination.from ?? 0}–{pagination.to ?? 0} dari {pagination.total} transaksi
+                            </span>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    disabled={pagination.current_page <= 1}
+                                    onClick={() => router.get('/transactions', { page: pagination.current_page - 1 }, { preserveScroll: true })}
+                                    className="ui-btn-secondary min-h-9 px-3 text-label-md"
+                                >
+                                    Sebelumnya
+                                </button>
+                                <span className="px-2 font-mono text-mono-sm ui-muted tabular-nums">
+                                    Halaman {pagination.current_page} / {pagination.last_page}
+                                </span>
+                                <button
+                                    type="button"
+                                    disabled={pagination.current_page >= pagination.last_page}
+                                    onClick={() => router.get('/transactions', { page: pagination.current_page + 1 }, { preserveScroll: true })}
+                                    className="ui-btn-secondary min-h-9 px-3 text-label-md"
+                                >
+                                    Berikutnya
+                                </button>
+                            </div>
+                        </nav>
+                    )}
                 </section>
 
-                <div className="order-1 mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+                <div className="order-1 mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
                     <section id="accounts-section" aria-labelledby="accounts-heading" className="ui-card scroll-mt-6 p-5 lg:col-span-1">
                         <h2 id="accounts-heading" className="scroll-mt-6 text-base font-semibold">
                             Rekening keuangan ({financialAccounts.length})

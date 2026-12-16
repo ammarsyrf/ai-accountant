@@ -29,25 +29,20 @@ export default function Index({ accounts, messages, events }: IngestionPageProps
     }, [messages, selectedAccountId, searchTerm]);
 
     return (
-        <AppLayout>
+        <AppLayout title="Kotak Masuk Email" subtitle="Metadata email finansial terfilter yang tersinkronisasi">
             <Head title="Kotak Masuk Email" />
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        Metadata kotak masuk email
-                    </h1>
-                    <p className="mt-1 text-sm leading-6 ui-muted">
-                        Metadata email finansial terfilter dan log aktivitas ingestion idempoten dari akun Gmail serta Outlook yang terhubung.
-                    </p>
-                </div>
-
-                <Link href="/integrations" className="ui-btn-secondary shrink-0">
+            <div className="flex items-center justify-between gap-3">
+                <h1 className="sr-only">Metadata kotak masuk email</h1>
+                <p className="text-xs ui-muted">
+                    Menampilkan metadata email finansial terfilter yang telah diproses.
+                </p>
+                <Link href="/integrations" className="ui-btn-secondary shrink-0 text-xs">
                     Kelola koneksi
                 </Link>
             </div>
 
-            <section aria-labelledby="filter-heading" className="ui-card mt-6 p-4">
+            <section aria-labelledby="filter-heading" className="ui-card mt-4 p-4">
                 <h2 id="filter-heading" className="sr-only">Filter email masuk</h2>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>

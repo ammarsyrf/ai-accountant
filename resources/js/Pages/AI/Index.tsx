@@ -25,17 +25,12 @@ export default function Index({
     };
 
     return (
-        <AppLayout>
+        <AppLayout title="Ekstraksi AI" subtitle="Ekstraksi kandidat transaksi terstruktur dan kuota Gemini">
             <Head title="Mesin Ekstraksi AI" />
 
-            <h1 className="text-2xl font-semibold tracking-tight">
-                Mesin ekstraksi AI
-            </h1>
-            <p className="mt-2 text-sm leading-6 ui-muted">
-                Ekstraksi kandidat transaksi terstruktur dengan fallback deterministik, validasi skema, dan pembatasan kuota harian.
-            </p>
+            <h1 className="sr-only">Mesin ekstraksi AI</h1>
 
-            <section aria-labelledby="ai-status-heading" className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <section aria-labelledby="ai-status-heading" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="ui-card p-4">
                     <h2 id="ai-status-heading" className="text-xs font-medium ui-muted">
                         Mode AI

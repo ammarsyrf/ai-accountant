@@ -41,17 +41,12 @@ export default function Index({ batches, accounts }: ImportsPageProps) {
     };
 
     return (
-        <AppLayout>
+        <AppLayout title="Impor Mutasi" subtitle="Unggah mutasi CSV/e-statement dan cocokkan tanpa duplikasi">
             <Head title="Impor Mutasi CSV" />
 
-            <h1 className="text-2xl font-semibold tracking-tight">
-                Impor mutasi CSV dan saldo awal
-            </h1>
-            <p className="mt-2 text-sm leading-6 ui-muted">
-                Unggah file CSV mutasi bank atau e-wallet, periksa baris yang bermasalah beserta alasannya, lalu simpan secara idempoten tanpa menghitung ganda saldo awal.
-            </p>
+            <h1 className="sr-only">Impor mutasi CSV dan saldo awal</h1>
 
-            <section aria-labelledby="upload-csv-heading" className="ui-card mt-6 p-6">
+            <section aria-labelledby="upload-csv-heading" className="ui-card p-6">
                 <h2 id="upload-csv-heading" className="text-base font-semibold">
                     Mulai batch impor CSV baru
                 </h2>

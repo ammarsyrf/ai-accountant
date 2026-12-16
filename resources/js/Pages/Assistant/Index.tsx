@@ -57,17 +57,12 @@ export default function Index({ conversations }: AssistantPageProps) {
     };
 
     return (
-        <AppLayout>
+        <AppLayout title="Asisten AI" subtitle="Tanya ringkasan pengeluaran, arus kas, dan kekayaan bersih">
             <Head title="Asisten Keuangan AI" />
 
-            <h1 className="text-2xl font-semibold tracking-tight">
-                Asisten keuangan AI (baca-saja)
-            </h1>
-            <p className="mt-2 text-sm leading-6 ui-muted">
-                Ajukan pertanyaan seputar pemasukan, pengeluaran, arus kas, kekayaan bersih, anggaran, dan target. Jawaban didasarkan pada data buku besar beserta sumber rujukan.
-            </p>
+            <h1 className="sr-only">Asisten keuangan AI (baca-saja)</h1>
 
-            <section aria-labelledby="ask-heading" className="ui-card mt-6 p-6">
+            <section aria-labelledby="ask-heading" className="ui-card p-6">
                 <h2 id="ask-heading" className="text-base font-semibold">
                     Ajukan pertanyaan keuangan
                 </h2>

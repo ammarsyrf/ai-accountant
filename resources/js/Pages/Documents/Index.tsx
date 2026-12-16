@@ -43,17 +43,12 @@ export default function Index({ documents, documentTypes }: DocumentsPageProps) 
     };
 
     return (
-        <AppLayout>
+        <AppLayout title="Dokumen Keuangan" subtitle="Unggah PDF, CSV, atau foto struk pada penyimpanan privat">
             <Head title="Dokumen" />
 
-            <h1 className="text-2xl font-semibold tracking-tight">
-                Dokumen keuangan privat
-            </h1>
-            <p className="mt-2 text-sm leading-6 ui-muted">
-                Unggah PDF, CSV, atau foto struk. File divalidasi MIME dan signature-nya, disimpan di disk privat dengan checksum SHA-256, lalu diproses untuk ekstraksi teks.
-            </p>
+            <h1 className="sr-only">Dokumen keuangan privat</h1>
 
-            <section aria-labelledby="upload-heading" className="ui-card mt-6 p-6">
+            <section aria-labelledby="upload-heading" className="ui-card p-6">
                 <h2 id="upload-heading" className="text-base font-semibold">
                     Unggah dokumen keuangan
                 </h2>

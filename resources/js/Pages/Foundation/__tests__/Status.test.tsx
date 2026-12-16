@@ -56,7 +56,7 @@ describe('Workspace Status page', () => {
         expect(screen.getByText('Pengeluaran per kategori')).toBeInTheDocument();
         expect(screen.getByTestId('net-worth-line-chart')).toBeInTheDocument();
         expect(screen.getByTestId('spend-doughnut-chart')).toBeInTheDocument();
-        expect(screen.getByText('IDR')).toBeInTheDocument();
+        expect(screen.getAllByText('IDR').length).toBeGreaterThan(0);
         expect(screen.getByText('Belum ada catatan audit.')).toBeInTheDocument();
     });
 });

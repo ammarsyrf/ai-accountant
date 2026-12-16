@@ -192,15 +192,10 @@ export default function Index({
     const ledgerError = (journalForm.errors as Record<string, string | undefined>).ledger;
 
     return (
-        <AppLayout>
+        <AppLayout title="Akun & COA" subtitle="Kelola bagan akun, jurnal double-entry, dan periode akuntansi">
             <Head title="Buku Besar & COA" />
 
-            <h1 className="text-2xl font-semibold tracking-tight">
-                Inti akuntansi dan buku besar
-            </h1>
-            <p className="mt-2 text-sm leading-6 ui-muted">
-                Kelola bagan akun (COA), posting jurnal double-entry yang seimbang, lakukan reversal jurnal, dan atur periode akuntansi.
-            </p>
+            <h1 className="sr-only">Inti akuntansi dan buku besar</h1>
 
             {ledgerError && (
                 <div role="alert" className="ui-alert-error mt-6">
@@ -450,7 +445,7 @@ export default function Index({
                 )}
             </section>
 
-            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
                 <section aria-labelledby="periods-heading" className="ui-card p-5 lg:col-span-1">
                     <h2 id="periods-heading" className="text-base font-semibold">
                         Periode akuntansi

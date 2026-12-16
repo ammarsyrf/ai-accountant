@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Web\Reconciliation;
 
+use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
 use App\Domains\Reconciliation\Models\ReconciliationMatch;
 use App\Domains\Reconciliation\Services\ReconciliationService;
 use App\Http\Controllers\Controller;
@@ -22,15 +23,33 @@ final class ReconciliationWorkspaceController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $matches = ReconciliationMatch::query()
+        $reviewQueue = ReconciliationMatch::query()
             ->with('extractionItem')
             ->forOwner($user)
+            ->where('status', ReconciliationMatchStatus::NeedsReview)
             ->orderByDesc('id')
-            ->limit(50)
             ->get();
+
+        $resolvedPaginator = ReconciliationMatch::query()
+            ->with('extractionItem')
+            ->forOwner($user)
+            ->where('status', '!=', ReconciliationMatchStatus::NeedsReview)
+            ->orderByDesc('id')
+            ->paginate(50)
+            ->withQueryString();
+
+        $matches = $reviewQueue->concat($resolvedPaginator->items())->values();
 
         return Inertia::render('Reconciliation/Index', [
             'matches' => ReconciliationMatchResource::collection($matches)->resolve($request),
+            'pagination' => [
+                'current_page' => $resolvedPaginator->currentPage(),
+                'last_page' => $resolvedPaginator->lastPage(),
+                'per_page' => $resolvedPaginator->perPage(),
+                'total' => $resolvedPaginator->total(),
+                'from' => $resolvedPaginator->firstItem(),
+                'to' => $resolvedPaginator->lastItem(),
+            ],
         ]);
     }
 

@@ -1,4 +1,4 @@
-import { Link, useForm, usePage } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import FloatingAiBuddy from '@/Components/FloatingAiBuddy';
 import TransactionIcon from '@/Components/TransactionIcon';
@@ -8,28 +8,44 @@ import type { SharedInertiaProps } from '@/types/identity';
 
 interface AppLayoutProps {
     title?: string;
-    darkCanvas?: boolean;
+    subtitle?: string;
+    periodLabel?: string;
     children: ReactNode;
 }
 
-export default function AppLayout({ children }: AppLayoutProps) {
+const NAV_ITEMS = [
+    { href: '/', label: 'Dashboard', icon: 'dashboard' },
+    { href: '/transactions', label: 'Transaksi & Jurnal', icon: 'receipt_long' },
+    { href: '/accounting', label: 'Akun & COA', icon: 'account_balance_wallet' },
+    { href: '/reconciliation', label: 'Inbox & Review', icon: 'inbox' },
+    { href: '/imports', label: 'Impor Mutasi', icon: 'upload_file' },
+    { href: '/planning', label: 'Anggaran', icon: 'pie_chart' },
+    { href: '/wealth', label: 'Kekayaan', icon: 'monitoring' },
+    { href: '/reports', label: 'Laporan', icon: 'summarize' },
+    { href: '/integrations', label: 'Koneksi Email', icon: 'sync' },
+    { href: '/ingestion', label: 'Kotak Masuk Email', icon: 'mail' },
+    { href: '/documents', label: 'Dokumen', icon: 'description' },
+    { href: '/ai', label: 'Ekstraksi AI', icon: 'auto_awesome' },
+    { href: '/assistant', label: 'Asisten AI', icon: 'chat' },
+    { href: '/settings/profile', label: 'Pengaturan', icon: 'settings' },
+];
+
+export default function AppLayout({ title, subtitle, periodLabel, children }: AppLayoutProps) {
     const { url, props } = usePage<SharedInertiaProps>();
     const user = props.auth?.user;
     const flashStatus = props.flash?.status;
     const quickAccounts = props.quickAddAccounts ?? [];
     const emailHealth = props.emailHealth;
+    const pendingReviewCount = props.pendingReviewCount ?? 0;
     const logoutForm = useForm({});
     const [theme, toggleTheme] = useTheme();
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-    const [toolsOpen, setToolsOpen] = useState(
-        ['/accounting', '/wealth', '/planning', '/imports', '/reconciliation', '/documents', '/ai', '/integrations', '/ingestion']
-            .some((prefix) => url.startsWith(prefix)),
-    );
     const [addModalOpen, setAddModalOpen] = useState(() => (
         typeof window !== 'undefined' && url.includes('add=payment')
     ));
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [hideAmounts, toggleHideAmounts] = useHideAmounts();
+    const [syncing, setSyncing] = useState(false);
 
     const todayIso = new Date().toISOString().slice(0, 10);
     const yesterdayIso = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -56,28 +72,6 @@ export default function AppLayout({ children }: AppLayoutProps) {
         return () => window.removeEventListener('keydown', onKeyDown);
     }, []);
 
-    const primaryNav = [
-        { href: '/', label: 'Ringkasan', icon: 'M3 10.5 10 4l7 6.5M5 9v7a1 1 0 0 0 1 1h3v-4h2v4h3a1 1 0 0 0 1-1V9' },
-        { href: '/transactions', label: 'Transaksi', icon: 'M4 6h12M4 10h12M4 14h8' },
-        { href: '/reports', label: 'Laporan', icon: 'M4 16V9m4 7V5m4 11v-4m4 4V7' },
-        { href: '/assistant', label: 'Asisten AI', icon: 'M4 6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-3 3v-3H6a2 2 0 0 1-2-2V6Z' },
-    ];
-
-    const ledgerAndAutomationNav = [
-        { href: '/accounting', label: 'Buku Besar & COA' },
-        { href: '/reconciliation', label: 'Antrean Tinjauan' },
-        { href: '/imports', label: 'Impor Mutasi CSV' },
-        { href: '/integrations', label: 'Koneksi Email' },
-        { href: '/ingestion', label: 'Kotak Masuk Email' },
-        { href: '/documents', label: 'Dokumen' },
-        { href: '/ai', label: 'Ekstraksi AI' },
-    ];
-
-    const wealthNav = [
-        { href: '/planning', label: 'Anggaran & Target', icon: 'M10 3a7 7 0 1 0 7 7M10 6v4l2.5 2.5M14 3h3v3' },
-        { href: '/wealth', label: 'Kekayaan Bersih', icon: 'M3 14l4-4 3 3 6-7m0 0h-4m4 0v4' },
-    ];
-
     const isActive = (href: string): boolean => {
         if (href === '/') {
             return url === '/' || url === '' || url.startsWith('/?');
@@ -88,6 +82,13 @@ export default function AppLayout({ children }: AppLayoutProps) {
     const handleLogout = (e: React.FormEvent) => {
         e.preventDefault();
         logoutForm.post('/logout');
+    };
+
+    const handleSyncNow = () => {
+        setSyncing(true);
+        router.visit('/integrations', {
+            onFinish: () => setSyncing(false),
+        });
     };
 
     const submitQuickAdd = (e: React.FormEvent) => {
@@ -101,167 +102,108 @@ export default function AppLayout({ children }: AppLayoutProps) {
         });
     };
 
-    const navLinkClass = (active: boolean) =>
-        active
-            ? 'flex min-h-11 items-center gap-3 rounded-xl bg-teal-50 px-3.5 text-sm font-semibold text-teal-900 border border-teal-200/80 shadow-xs dark:bg-teal-500/12 dark:text-teal-300 dark:border-teal-400/25'
-            : 'flex min-h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-950 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-zinc-100';
+    const currentMonthLabel = periodLabel ?? new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    const emailConnected = Boolean(emailHealth && emailHealth.connected > 0 && emailHealth.needs_reauth === 0);
 
-    const renderNavContent = (onNavigate?: () => void) => (
-        <div className="flex h-full flex-col justify-between">
-            <div>
-                <div className="px-1">
-                    <Link href="/" onClick={onNavigate} className="flex min-h-11 items-center gap-2.5">
-                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-800 text-xs font-bold text-white dark:bg-teal-400 dark:text-teal-950">
-                            AI
-                        </span>
-                        <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold tracking-tight text-stone-900 dark:text-zinc-50">
-                                {user?.name ?? 'Pemilik'}
-                            </p>
-                            <p className="truncate text-xs ui-muted">AI Accountant</p>
-                        </div>
-                    </Link>
-                </div>
-
-                <div className="mt-4">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            onNavigate?.();
-                            setAddModalOpen(true);
-                        }}
-                        className="ui-btn-primary w-full"
+    const renderSidebarContent = (onNavigate?: () => void) => (
+        <div className="flex h-full flex-col justify-between gap-6">
+            <div className="flex flex-col gap-6">
+                {/* Brand Mark (Stitch exact) */}
+                <Link href="/" onClick={onNavigate} className="flex items-center gap-3 px-2 pt-1">
+                    <div
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                        style={{ backgroundColor: 'var(--st-primary)', color: 'var(--st-on-primary)' }}
                     >
-                        + Catat Transaksi
-                    </button>
-                </div>
+                        <span className="material-symbols-outlined text-[20px]" aria-hidden="true">account_balance</span>
+                    </div>
+                    <div className="min-w-0">
+                        <p className="truncate text-[15px] font-semibold leading-tight tracking-tight" style={{ fontFamily: 'var(--font-display)' }}>
+                            AI Accountant
+                        </p>
+                        <p className="truncate text-[11px] font-medium ui-muted">
+                            Personal Ledger • IDR
+                        </p>
+                    </div>
+                </Link>
 
-                <nav aria-label="Navigasi utama" className="mt-4 space-y-1">
-                    {primaryNav.map((item) => {
+                {/* Primary Nav (Stitch exact) */}
+                <nav aria-label="Navigasi utama" className="flex flex-col gap-0.5">
+                    {NAV_ITEMS.map((item) => {
                         const active = isActive(item.href);
+                        const showBadge = item.href === '/reconciliation' && pendingReviewCount > 0;
                         return (
                             <Link
                                 key={item.href}
                                 href={item.href}
                                 onClick={onNavigate}
                                 aria-current={active ? 'page' : undefined}
-                                className={navLinkClass(active)}
+                                className={`flex min-h-10 items-center justify-between gap-2 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors ${active ? 'st-nav-active' : 'st-nav-idle'}`}
                             >
-                                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0 opacity-85" aria-hidden="true">
-                                    <path d={item.icon} />
-                                </svg>
-                                {item.label}
+                                <span className="flex min-w-0 items-center gap-3">
+                                    <span className="material-symbols-outlined text-[18px] shrink-0" style={active ? { fontVariationSettings: "'FILL' 1" } : undefined} aria-hidden="true">
+                                        {item.icon}
+                                    </span>
+                                    <span className="truncate">{item.label}</span>
+                                </span>
+                                {showBadge && (
+                                    <span className="st-badge-warning inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-label-sm font-label tabular-nums">
+                                        {pendingReviewCount}
+                                    </span>
+                                )}
                             </Link>
                         );
                     })}
-
-                    <div className="pt-3">
-                        <p className="px-3.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
-                            Kekayaan
-                        </p>
-                        {wealthNav.map((item) => {
-                            const active = isActive(item.href);
-                            return (
-                                <Link
-                                    key={item.href}
-                                    href={item.href}
-                                    onClick={onNavigate}
-                                    aria-current={active ? 'page' : undefined}
-                                    className={navLinkClass(active)}
-                                >
-                                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0 opacity-85" aria-hidden="true">
-                                        <path d={item.icon} />
-                                    </svg>
-                                    {item.label}
-                                </Link>
-                            );
-                        })}
-                    </div>
-
-                    <div className="pt-2">
-                        <button
-                            type="button"
-                            onClick={() => setToolsOpen((prev) => !prev)}
-                            aria-expanded={toolsOpen}
-                            className="flex min-h-11 w-full items-center justify-between rounded-lg px-3.5 text-sm font-medium text-stone-700 hover:bg-stone-100 hover:text-stone-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
-                        >
-                            <span>Pembukuan &amp; Otomasi</span>
-                            <span className="text-sm font-semibold text-stone-500 dark:text-zinc-400" aria-hidden="true">
-                                {toolsOpen ? '−' : '+'}
-                            </span>
-                        </button>
-
-                        {toolsOpen && (
-                            <div className="mt-1 space-y-1 border-l border-stone-200 pl-2.5 ml-3 dark:border-zinc-800">
-                                {ledgerAndAutomationNav.map((item) => {
-                                    const active = isActive(item.href);
-                                    return (
-                                        <Link
-                                            key={item.href}
-                                            href={item.href}
-                                            onClick={onNavigate}
-                                            aria-current={active ? 'page' : undefined}
-                                            className={
-                                                active
-                                                    ? 'flex min-h-11 items-center rounded-lg bg-teal-50 px-3 text-xs font-semibold text-teal-900 dark:bg-teal-950/70 dark:text-teal-300'
-                                                    : 'flex min-h-11 items-center rounded-lg px-3 text-xs font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50'
-                                            }
-                                        >
-                                            {item.label}
-                                        </Link>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </div>
                 </nav>
             </div>
 
-            <div className="mt-6 space-y-2 border-t border-stone-200 pt-4 dark:border-zinc-800">
-                <Link
-                    href="/settings/profile"
-                    onClick={onNavigate}
-                    aria-current={isActive('/settings/profile') ? 'page' : undefined}
-                    className={navLinkClass(isActive('/settings/profile'))}
-                >
-                    Profil &amp; Keamanan
-                </Link>
-
-                <button
-                    type="button"
-                    onClick={toggleTheme}
-                    aria-pressed={theme === 'dark'}
-                    className="flex min-h-11 w-full items-center justify-between rounded-lg border border-stone-300 bg-stone-50 px-3 text-xs font-medium text-stone-800 hover:bg-stone-100 dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                >
-                    <span>Tampilan</span>
-                    <span className="font-semibold text-teal-800 dark:text-teal-300">
-                        {theme === 'dark' ? 'Mode Gelap' : 'Mode Terang'}
+            {/* Footer Status & Controls (Stitch exact) */}
+            <div className="st-border flex flex-col gap-2.5 border-t px-2 pt-4">
+                <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                        <span
+                            role="status"
+                            aria-label={emailConnected ? 'Sinkronisasi email aktif' : 'Sinkronisasi email perlu perhatian'}
+                            className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: emailConnected ? 'var(--st-success)' : 'var(--st-warning)' }}
+                        />
+                        <span className="text-xs font-medium">Gmail</span>
+                    </div>
+                    <span className="text-[11px] ui-muted">
+                        {emailConnected ? 'Otomatis 1m' : 'Cek koneksi'}
                     </span>
-                </button>
+                </div>
+                <p className="text-[11px] ui-muted">Basis Akrual • Double-Entry</p>
 
-                <button
-                    type="button"
-                    onClick={toggleHideAmounts}
-                    aria-pressed={hideAmounts}
-                    className="flex min-h-11 w-full items-center justify-between rounded-lg border border-stone-300 bg-stone-50 px-3 text-xs font-medium text-stone-800 hover:bg-stone-100 dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                >
-                    <span>Sembunyikan nominal</span>
-                    <span className={hideAmounts ? 'font-semibold text-teal-800 dark:text-teal-300' : 'text-stone-500 dark:text-zinc-400'}>
-                        {hideAmounts ? 'AKTIF' : 'NONAKTIF'}
-                    </span>
-                </button>
+                <div className="grid grid-cols-2 gap-1.5 pt-1">
+                    <button
+                        type="button"
+                        onClick={toggleTheme}
+                        aria-pressed={theme === 'dark'}
+                        className="ui-btn-secondary min-h-9 px-2 py-1.5 text-xs"
+                    >
+                        {theme === 'dark' ? 'Terang' : 'Gelap'}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={toggleHideAmounts}
+                        aria-pressed={hideAmounts}
+                        className="ui-btn-secondary min-h-9 px-2 py-1.5 text-xs"
+                    >
+                        {hideAmounts ? 'Tampilkan' : 'Samarkan'}
+                    </button>
+                </div>
 
                 {user && (
-                    <p className="truncate px-1 text-xs ui-muted" title={user.email}>
+                    <p className="truncate text-[11px] ui-muted" title={user.email}>
                         {user.email}
                     </p>
                 )}
 
-                <form onSubmit={handleLogout} className="pt-1">
+                <form onSubmit={handleLogout}>
                     <button
                         type="submit"
                         disabled={logoutForm.processing}
-                        className="ui-btn-secondary w-full text-xs"
+                        className="ui-btn-secondary min-h-9 w-full py-1.5 text-xs"
                     >
                         {logoutForm.processing ? 'Keluar...' : 'Keluar'}
                     </button>
@@ -271,55 +213,16 @@ export default function AppLayout({ children }: AppLayoutProps) {
     );
 
     return (
-        <div className="app-canvas min-h-screen text-stone-900 dark:text-zinc-50 flex flex-col lg:flex-row">
+        <div className="app-canvas flex min-h-screen flex-col lg:flex-row">
             <a
                 href="#main-content"
-                className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-teal-800 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+                className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:px-4 focus:py-2 focus:text-sm focus:font-semibold"
+                style={{ backgroundColor: 'var(--st-primary)', color: 'var(--st-on-primary)' }}
             >
                 Lewati ke konten utama
             </a>
 
-            {/* Mobile Header */}
-            <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-stone-200 bg-white px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-900 lg:hidden">
-                <Link href="/" className="flex min-h-11 items-center gap-2">
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-800 text-xs font-bold text-white dark:bg-teal-400 dark:text-teal-950">
-                        AI
-                    </span>
-                    <span className="text-sm font-semibold tracking-tight text-stone-900 dark:text-zinc-50">
-                        AI Accountant
-                    </span>
-                </Link>
-
-                <div className="flex items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={() => setAddModalOpen(true)}
-                        className="ui-btn-primary px-3 text-xs"
-                    >
-                        + Catat
-                    </button>
-                    <button
-                        type="button"
-                        onClick={toggleTheme}
-                        aria-label={theme === 'dark' ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
-                        className="ui-btn-secondary min-w-11 px-2.5 text-xs"
-                    >
-                        {theme === 'dark' ? 'Terang' : 'Gelap'}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setMobileMenuOpen((prev) => !prev)}
-                        aria-expanded={mobileMenuOpen}
-                        aria-controls="mobile-nav-drawer"
-                        aria-label="Buka menu navigasi"
-                        className="ui-btn-secondary px-3 text-xs"
-                    >
-                        Menu
-                    </button>
-                </div>
-            </header>
-
-            {/* Mobile Drawer */}
+            {/* Mobile Drawer Backdrop */}
             {mobileMenuOpen && (
                 <div
                     id="mobile-nav-drawer"
@@ -327,56 +230,110 @@ export default function AppLayout({ children }: AppLayoutProps) {
                     aria-modal="true"
                     aria-label="Menu navigasi"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="fixed inset-0 z-50 flex bg-stone-950/60 lg:hidden"
+                    className="fixed inset-0 z-50 flex bg-black/40 lg:hidden"
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
-                        className="h-full w-72 max-w-[85vw] overflow-y-auto border-r border-stone-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
+                        className="st-sidebar h-full w-[248px] max-w-[85vw] overflow-y-auto border-r p-4"
                     >
-                        <div className="mb-3 flex justify-end">
+                        <div className="mb-2 flex justify-end">
                             <button
                                 type="button"
                                 onClick={() => setMobileMenuOpen(false)}
                                 aria-label="Tutup menu navigasi"
-                                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xl text-stone-600 hover:bg-stone-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                                className="ui-btn-secondary min-h-9 min-w-9 px-2 text-lg leading-none"
                             >
                                 ×
                             </button>
                         </div>
-                        {renderNavContent(() => setMobileMenuOpen(false))}
+                        {renderSidebarContent(() => setMobileMenuOpen(false))}
                     </div>
                 </div>
             )}
 
-            {/* Desktop Sidebar */}
-            <aside className="hidden w-64 shrink-0 border-r border-stone-200/90 bg-white px-4 py-6 dark:border-white/[0.07] dark:bg-[#0f141c] lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto">
-                {renderNavContent()}
+            {/* Desktop Fixed 248px Sidebar (Stitch exact) */}
+            <aside className="st-sidebar hidden w-[248px] shrink-0 border-r p-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto">
+                {renderSidebarContent()}
             </aside>
 
-            <div className="flex-1 min-w-0">
+            {/* Main Workspace */}
+            <div className="flex min-w-0 flex-1 flex-col">
+                {/* Sticky Top Header (Stitch exact) */}
+                <header className="st-header sticky top-0 z-20 border-b px-4 py-3 sm:px-6 sm:py-4">
+                    <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setMobileMenuOpen(true)}
+                                aria-expanded={mobileMenuOpen}
+                                aria-controls="mobile-nav-drawer"
+                                aria-label="Buka menu navigasi"
+                                className="ui-btn-secondary min-h-10 min-w-10 px-2.5 lg:hidden"
+                            >
+                                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-5 w-5" aria-hidden="true">
+                                    <path d="M3 5h14M3 10h14M3 15h14" strokeLinecap="round" />
+                                </svg>
+                            </button>
+                            <div>
+                                <p className="text-lg font-semibold leading-tight tracking-tight sm:text-xl" style={{ fontFamily: 'var(--font-display)' }}>
+                                    {title ?? 'AI Accountant'}
+                                </p>
+                                {subtitle && (
+                                    <p className="text-xs ui-muted">{subtitle}</p>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            <div className="ui-card-subtle hidden items-center gap-2 px-3 py-1.5 text-xs font-medium sm:inline-flex">
+                                <span className="material-symbols-outlined text-[18px] ui-muted" aria-hidden="true">calendar_today</span>
+                                <span className="capitalize">{currentMonthLabel}</span>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={handleSyncNow}
+                                disabled={syncing}
+                                aria-label="Sinkronkan akun email"
+                                title="Kelola & sinkronkan email"
+                                className="ui-btn-secondary min-h-10 min-w-10 px-2.5"
+                            >
+                                <span className={`material-symbols-outlined text-[20px] ${syncing ? 'animate-spin' : ''}`} aria-hidden="true">sync</span>
+                            </button>
+
+                            <Link href="/imports" className="ui-btn-secondary hidden min-h-10 px-3.5 text-sm sm:inline-flex">
+                                Impor Mutasi
+                            </Link>
+
+                            <button
+                                type="button"
+                                onClick={() => setAddModalOpen(true)}
+                                className="ui-btn-primary min-h-10 px-3.5 text-sm"
+                            >
+                                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                                <span>Catat Transaksi</span>
+                            </button>
+                        </div>
+                    </div>
+                </header>
+
                 {flashStatus && (
-                    <div role="status" className="mx-auto max-w-7xl px-4 sm:px-8 pt-5">
-                        <div className="rounded-xl border border-teal-700/40 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-950 dark:border-teal-400/30 dark:bg-teal-500/10 dark:text-teal-100">
+                    <div role="status" className="mx-auto w-full max-w-[1360px] px-4 pt-4 sm:px-6">
+                        <div className="st-badge-success rounded-lg px-4 py-3 text-sm font-medium">
                             {flashStatus}
                         </div>
                     </div>
                 )}
 
                 {emailHealth && emailHealth.needs_reauth > 0 && (
-                    <div className="mx-auto max-w-7xl px-4 sm:px-8 pt-5">
-                        <div
-                            role="alert"
-                            className="flex flex-col gap-3 rounded-lg border border-amber-700/60 bg-amber-50 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between dark:border-amber-400/60 dark:bg-amber-950/50"
-                        >
-                            <p className="font-medium text-amber-950 dark:text-amber-100">
+                    <div className="mx-auto w-full max-w-[1360px] px-4 pt-4 sm:px-6">
+                        <div role="alert" className="st-badge-warning flex flex-col gap-3 rounded-lg px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                            <p className="font-medium">
                                 {emailHealth.needs_reauth === 1
-                                    ? 'Satu koneksi email perlu masuk ulang agar sinkronisasi transaksi tetap berjalan.'
-                                    : `${emailHealth.needs_reauth} koneksi email perlu masuk ulang agar sinkronisasi transaksi tetap berjalan.`}
+                                    ? 'Satu koneksi email perlu masuk ulang agar sinkronisasi tetap berjalan.'
+                                    : `${emailHealth.needs_reauth} koneksi email perlu masuk ulang agar sinkronisasi tetap berjalan.`}
                             </p>
-                            <Link
-                                href="/integrations"
-                                className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-amber-700 px-4 text-xs font-semibold text-white hover:bg-amber-800 dark:bg-amber-400 dark:text-amber-950 dark:hover:bg-amber-300"
-                            >
+                            <Link href="/integrations" className="ui-btn-primary min-h-9 shrink-0 px-3 text-xs">
                                 Hubungkan ulang
                             </Link>
                         </div>
@@ -384,25 +341,19 @@ export default function AppLayout({ children }: AppLayoutProps) {
                 )}
 
                 {emailHealth && emailHealth.connected === 0 && (
-                    <div className="mx-auto max-w-7xl px-4 sm:px-8 pt-5">
-                        <div
-                            role="alert"
-                            className="flex flex-col gap-3 rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700 dark:bg-zinc-900"
-                        >
-                            <p className="font-medium text-stone-800 dark:text-zinc-200">
+                    <div className="mx-auto w-full max-w-[1360px] px-4 pt-4 sm:px-6">
+                        <div role="alert" className="ui-card flex flex-col gap-3 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                            <p className="font-medium">
                                 Belum ada akun email terhubung. Hubungkan Gmail atau Outlook agar transaksi masuk otomatis.
                             </p>
-                            <Link
-                                href="/integrations"
-                                className="ui-btn-primary shrink-0 px-4 text-xs"
-                            >
+                            <Link href="/integrations" className="ui-btn-primary min-h-9 shrink-0 px-3 text-xs">
                                 Hubungkan Email
                             </Link>
                         </div>
                     </div>
                 )}
 
-                <main id="main-content" className="mx-auto w-full max-w-7xl px-4 sm:px-8 py-6 sm:py-8 pb-28">
+                <main id="main-content" className="mx-auto w-full max-w-[1360px] flex-1 p-4 pb-24 sm:p-6">
                     {children}
                 </main>
             </div>
@@ -413,13 +364,13 @@ export default function AppLayout({ children }: AppLayoutProps) {
                     aria-modal="true"
                     aria-labelledby="quick-add-title"
                     onClick={() => setAddModalOpen(false)}
-                    className="fixed inset-0 z-50 flex justify-end bg-stone-950/60"
+                    className="fixed inset-0 z-50 flex justify-end bg-black/45"
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
-                        className="flex h-full w-full max-w-md flex-col border-l border-stone-200 bg-white text-stone-900 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50"
+                        className="ui-card flex h-full w-full max-w-md flex-col rounded-none border-y-0 border-r-0"
                     >
-                        <div className="flex items-center justify-between gap-2 border-b border-stone-200 px-5 py-4 dark:border-zinc-800">
+                        <div className="st-border flex items-center justify-between gap-2 border-b px-5 py-4">
                             <h2 id="quick-add-title" className="text-base font-semibold">
                                 Catat Transaksi Cepat
                             </h2>
@@ -427,14 +378,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                                 type="button"
                                 aria-label="Tutup"
                                 onClick={() => setAddModalOpen(false)}
-                                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xl text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+                                className="ui-btn-secondary min-h-10 min-w-10 px-2 text-lg leading-none"
                             >
                                 ×
                             </button>
                         </div>
 
                         <div className="px-5 pt-4">
-                            <div className="grid grid-cols-3 gap-1 rounded-lg border border-stone-200 bg-stone-100 p-1 dark:border-zinc-800 dark:bg-zinc-950">
+                            <div className="ui-card-subtle grid grid-cols-3 gap-1 p-1">
                                 {(
                                     [
                                         { value: 'expense', label: 'Pengeluaran' },
@@ -448,8 +399,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
                                         onClick={() => quickForm.setData('transaction_type', tab.value)}
                                         className={
                                             quickForm.data.transaction_type === tab.value
-                                                ? 'min-h-11 rounded-md bg-white text-xs font-semibold text-stone-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-50'
-                                                : 'min-h-11 rounded-md text-xs font-medium text-stone-600 hover:text-stone-900 dark:text-zinc-400 dark:hover:text-zinc-50'
+                                                ? 'st-nav-active min-h-10 rounded-md text-xs font-semibold'
+                                                : 'st-nav-idle min-h-10 rounded-md text-xs font-medium'
                                         }
                                     >
                                         {tab.label}
@@ -459,9 +410,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
                         </div>
 
                         {quickAccounts.length === 0 ? (
-                            <div className="m-5 ui-card-subtle p-5 text-sm">
+                            <div className="ui-card-subtle m-5 p-5 text-sm">
                                 <p className="ui-muted">
-                                    Buat rekening keuangan (bank, tunai, atau e-wallet) terlebih dahulu sebelum mencatat transaksi.
+                                    Buat rekening keuangan terlebih dahulu sebelum mencatat transaksi.
                                 </p>
                                 <Link
                                     href="/transactions"
@@ -474,9 +425,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
                         ) : (
                             <form onSubmit={submitQuickAdd} className="flex flex-1 flex-col overflow-y-auto px-5 pb-5 pt-5">
                                 <div className="flex items-center justify-center gap-2 py-3">
-                                    <span className="rounded-md border border-stone-300 bg-stone-100 px-2.5 py-1 text-xs font-semibold text-stone-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                                        Rp
-                                    </span>
+                                    <span className="ui-card-subtle px-2.5 py-1 text-xs font-semibold">Rp</span>
                                     <input
                                         id="qa-amount"
                                         type="text"
@@ -486,12 +435,12 @@ export default function AppLayout({ children }: AppLayoutProps) {
                                         placeholder="0"
                                         value={quickForm.data.amount}
                                         onChange={(e) => quickForm.setData('amount', e.target.value)}
-                                        className="w-52 bg-transparent text-center text-4xl font-bold tabular-nums text-stone-900 placeholder:text-stone-400 focus:outline-none dark:text-zinc-50 dark:placeholder:text-zinc-600"
+                                        className="w-52 bg-transparent text-center font-mono text-4xl font-semibold tabular-nums focus:outline-none"
                                     />
                                 </div>
 
-                                <div className="mt-2 overflow-hidden rounded-xl border border-stone-200 bg-stone-50 dark:border-zinc-800 dark:bg-zinc-950">
-                                    <div className="flex items-center gap-3 px-4 py-3">
+                                <div className="ui-card-subtle mt-2 overflow-hidden">
+                                    <div className="flex items-center gap-3 px-4 py-2.5">
                                         <TransactionIcon
                                             label={quickForm.data.description}
                                             type={quickForm.data.transaction_type}
@@ -509,17 +458,17 @@ export default function AppLayout({ children }: AppLayoutProps) {
                                             }
                                             value={quickForm.data.description}
                                             onChange={(e) => quickForm.setData('description', e.target.value)}
-                                            className="min-h-11 w-full bg-transparent text-sm text-stone-900 placeholder:text-stone-500 focus:outline-none dark:text-zinc-50 dark:placeholder:text-zinc-400"
+                                            className="min-h-10 w-full bg-transparent text-sm focus:outline-none"
                                         />
                                     </div>
-                                    <div className="flex items-center justify-between border-t border-stone-200 px-4 py-2.5 text-xs dark:border-zinc-800">
-                                        <span className="ui-muted">Perlu kategori atau detail lengkap?</span>
+                                    <div className="st-border flex items-center justify-between border-t px-4 py-2 text-xs">
+                                        <span className="ui-muted">Perlu kategori lengkap?</span>
                                         <Link
                                             href="/transactions"
                                             onClick={() => setAddModalOpen(false)}
-                                            className="inline-flex min-h-11 items-center font-semibold text-teal-800 hover:underline dark:text-teal-300"
+                                            className="st-text-primary inline-flex min-h-9 items-center font-semibold hover:underline"
                                         >
-                                            Form lengkap →
+                                            Form lengkap
                                         </Link>
                                     </div>
                                 </div>
@@ -538,8 +487,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
                                                     onClick={() => quickForm.setData('financial_account_id', String(acc.id))}
                                                     className={
                                                         active
-                                                            ? 'min-h-11 rounded-lg border border-teal-800 bg-teal-50 px-3.5 text-xs font-semibold text-teal-900 dark:border-teal-400 dark:bg-teal-950/70 dark:text-teal-200'
-                                                            : 'min-h-11 rounded-lg border border-stone-300 bg-white px-3.5 text-xs font-medium text-stone-700 hover:bg-stone-100 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                                                            ? 'st-nav-active min-h-10 rounded-lg px-3.5 text-xs font-semibold'
+                                                            : 'ui-btn-secondary min-h-10 px-3.5 text-xs'
                                                     }
                                                 >
                                                     {acc.name}
@@ -562,8 +511,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
                                                         onClick={() => quickForm.setData('destination_financial_account_id', String(acc.id))}
                                                         className={
                                                             active
-                                                                ? 'min-h-11 rounded-lg border border-teal-800 bg-teal-50 px-3.5 text-xs font-semibold text-teal-900 dark:border-teal-400 dark:bg-teal-950/70 dark:text-teal-200'
-                                                                : 'min-h-11 rounded-lg border border-stone-300 bg-white px-3.5 text-xs font-medium text-stone-700 hover:bg-stone-100 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                                                                ? 'st-nav-active min-h-10 rounded-lg px-3.5 text-xs font-semibold'
+                                                                : 'ui-btn-secondary min-h-10 px-3.5 text-xs'
                                                         }
                                                     >
                                                         {acc.name}
@@ -583,11 +532,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
                                                 quickForm.setData('transaction_date', todayIso);
                                                 setShowDatePicker(false);
                                             }}
-                                            className={
-                                                !showDatePicker && quickForm.data.transaction_date === todayIso
-                                                    ? 'min-h-11 rounded-lg border border-teal-800 bg-teal-50 px-3.5 text-xs font-semibold text-teal-900 dark:border-teal-400 dark:bg-teal-950/70 dark:text-teal-200'
-                                                    : 'min-h-11 rounded-lg border border-stone-300 bg-white px-3.5 text-xs font-medium text-stone-700 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-300'
-                                            }
+                                            className={!showDatePicker && quickForm.data.transaction_date === todayIso ? 'st-nav-active min-h-10 rounded-lg px-3.5 text-xs font-semibold' : 'ui-btn-secondary min-h-10 px-3.5 text-xs'}
                                         >
                                             Hari ini
                                         </button>
@@ -597,22 +542,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                                                 quickForm.setData('transaction_date', yesterdayIso);
                                                 setShowDatePicker(false);
                                             }}
-                                            className={
-                                                !showDatePicker && quickForm.data.transaction_date === yesterdayIso
-                                                    ? 'min-h-11 rounded-lg border border-teal-800 bg-teal-50 px-3.5 text-xs font-semibold text-teal-900 dark:border-teal-400 dark:bg-teal-950/70 dark:text-teal-200'
-                                                    : 'min-h-11 rounded-lg border border-stone-300 bg-white px-3.5 text-xs font-medium text-stone-700 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-300'
-                                            }
+                                            className={!showDatePicker && quickForm.data.transaction_date === yesterdayIso ? 'st-nav-active min-h-10 rounded-lg px-3.5 text-xs font-semibold' : 'ui-btn-secondary min-h-10 px-3.5 text-xs'}
                                         >
                                             Kemarin
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => setShowDatePicker((prev) => !prev)}
-                                            className={
-                                                showDatePicker || (quickForm.data.transaction_date !== todayIso && quickForm.data.transaction_date !== yesterdayIso)
-                                                    ? 'min-h-11 rounded-lg border border-teal-800 bg-teal-50 px-3.5 text-xs font-semibold text-teal-900 dark:border-teal-400 dark:bg-teal-950/70 dark:text-teal-200'
-                                                    : 'min-h-11 rounded-lg border border-stone-300 bg-white px-3.5 text-xs font-medium text-stone-700 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-300'
-                                            }
+                                            className={showDatePicker ? 'st-nav-active min-h-10 rounded-lg px-3.5 text-xs font-semibold' : 'ui-btn-secondary min-h-10 px-3.5 text-xs'}
                                         >
                                             Pilih tanggal
                                         </button>
@@ -624,13 +561,13 @@ export default function AppLayout({ children }: AppLayoutProps) {
                                             required
                                             value={quickForm.data.transaction_date}
                                             onChange={(e) => quickForm.setData('transaction_date', e.target.value)}
-                                            className="ui-input mt-2 tabular-nums"
+                                            className="ui-input mt-2 font-mono tabular-nums"
                                         />
                                     )}
                                 </div>
 
                                 <div className="mt-5">
-                                    <label htmlFor="qa-notes" className="ui-label text-xs mb-1.5">
+                                    <label htmlFor="qa-notes" className="ui-label mb-1.5 text-xs">
                                         Catatan (opsional)
                                     </label>
                                     <textarea
@@ -643,22 +580,18 @@ export default function AppLayout({ children }: AppLayoutProps) {
                                     />
                                 </div>
 
-                                <label className="mt-4 inline-flex min-h-11 items-center gap-2.5 text-xs text-stone-700 dark:text-zinc-300">
+                                <label className="mt-4 inline-flex min-h-10 items-center gap-2.5 text-xs ui-muted">
                                     <input
                                         type="checkbox"
                                         checked={quickForm.data.auto_post}
                                         onChange={(e) => quickForm.setData('auto_post', e.target.checked)}
-                                        className="h-4 w-4 rounded border-stone-500 accent-teal-800 dark:accent-teal-400"
+                                        className="h-4 w-4 rounded accent-[#003441] dark:accent-[#9ACEE1]"
                                     />
                                     Posting langsung ke jurnal buku besar
                                 </label>
 
                                 <div className="mt-auto pt-6">
-                                    <button
-                                        type="submit"
-                                        disabled={quickForm.processing}
-                                        className="ui-btn-primary w-full"
-                                    >
+                                    <button type="submit" disabled={quickForm.processing} className="ui-btn-primary w-full">
                                         {quickForm.processing
                                             ? 'Menyimpan...'
                                             : quickForm.data.transaction_type === 'income'

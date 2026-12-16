@@ -76,7 +76,7 @@ describe('Reconciliation Index page', () => {
             />,
         );
 
-        expect(screen.getByText(/Kopi Kenangan/)).toBeInTheDocument();
+        expect(screen.getAllByText(/Kopi Kenangan/).length).toBeGreaterThan(0);
         expect(screen.getByRole('button', { name: 'Hubungkan sebagai duplikat' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Buat transaksi terpisah' })).toBeInTheDocument();
         expect(screen.getByText(/Duplikat otomatis/)).toBeInTheDocument();

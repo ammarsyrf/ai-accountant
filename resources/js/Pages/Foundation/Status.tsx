@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Doughnut, Line } from 'react-chartjs-2';
 import TransactionIcon from '@/Components/TransactionIcon';
 import AppLayout from '@/Layouts/AppLayout';
-import { amountPrefix, amountToneClass, formatCompactIdr, labelStatus, labelType } from '@/lib/format';
+import { amountPrefix, amountToneClass, formatCompactIdr, labelAccountType, labelStatus, labelType } from '@/lib/format';
 import { maskAmount, useHideAmounts } from '@/lib/privacy';
 import { useTheme } from '@/lib/theme';
 import type { AuditLogItem, SharedInertiaProps } from '@/types/identity';
@@ -76,6 +76,27 @@ export interface StatusPageProps {
     postedTransactionCount?: number;
     pendingReviewCount?: number;
     activePeriod?: string;
+    periodFromDate?: string;
+    periodToDate?: string;
+    monthlySummary?: {
+        income: string;
+        expense: string;
+        net: string;
+    };
+    sixMonthCashflow?: Array<{
+        label: string;
+        income: string;
+        expense: string;
+        is_current: boolean;
+    }>;
+    accountSummaries?: Array<{
+        id: number;
+        name: string;
+        account_type: string;
+        account_number_masked: string | null;
+        currency_code: string;
+        balance: string;
+    }>;
 }
 
 const PERIOD_OPTIONS = [
@@ -88,8 +109,8 @@ const PERIOD_OPTIONS = [
     { id: 'all', label: 'Semua' },
 ];
 
-const LIGHT_DOUGHNUT_COLORS = ['#0d9488', '#3b82f6', '#d97706', '#6366f1', '#10b981', '#64748b', '#ec4899'];
-const DARK_DOUGHNUT_COLORS = ['#14b8a6', '#60a5fa', '#f59e0b', '#818cf8', '#34d399', '#94a3b8', '#f472b6'];
+const LIGHT_DOUGHNUT_COLORS = ['#003441', '#0F4C5C', '#4E6168', '#9A5B00', '#70787C', '#C0C8CB'];
+const DARK_DOUGHNUT_COLORS = ['#9ACEE1', '#4E8EA3', '#6E858E', '#F3BC87', '#8A9295', '#40484B'];
 
 export default function Status({
     appName,
@@ -110,6 +131,11 @@ export default function Status({
     postedTransactionCount = 0,
     pendingReviewCount = 0,
     activePeriod = 'month',
+    periodFromDate,
+    periodToDate,
+    monthlySummary,
+    sixMonthCashflow = [],
+    accountSummaries = [],
 }: StatusPageProps) {
     const [activeMode, setActiveMode] = useState<'net_worth' | 'expenses'>('expenses');
     const [showAllShops, setShowAllShops] = useState(false);
@@ -125,7 +151,7 @@ export default function Status({
         try {
             if (localStorage.getItem(welcomeKey)) return;
         } catch {
-            // Still show the introduction when browser storage is unavailable.
+            // Storage is optional.
         }
         welcomeDialog.current?.showModal();
     }, [welcomeKey, props.auth.user]);
@@ -135,33 +161,41 @@ export default function Status({
         welcomeDialog.current?.close();
     };
 
-    const formatIdr = (val: string) => {
+    const formatRp = (val: string) => {
         const num = Number(val);
         if (Number.isNaN(num)) {
             return `${baseCurrency} ${val}`;
         }
-        return `${baseCurrency} ${num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+        const prefix = baseCurrency === 'IDR' ? 'Rp ' : `${baseCurrency} `;
+        const abs = Math.abs(num);
+        return `${num < 0 ? '-' : ''}${prefix}${abs.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
     };
 
-    const showIdr = (val: string) => maskAmount(formatIdr(val), hideAmounts);
+    const showRp = (val: string) => maskAmount(formatRp(val), hideAmounts);
     const visibleMerchants = showAllShops ? topMerchants : topMerchants.slice(0, 5);
 
     const netWorthValue = dashboard?.net_worth.net_worth ?? '0.00';
+    const totalAssets = dashboard?.net_worth.total_assets ?? '0.00';
+    const totalLiabilities = dashboard?.net_worth.total_liabilities ?? '0.00';
     const expensesTotal = expenses?.total_expenses ?? '0.00';
-    const heroValue = activeMode === 'net_worth' ? netWorthValue : expensesTotal;
+
+    const incomeVal = monthlySummary?.income ?? dashboard?.income_statement.total_income ?? '0.00';
+    const expenseVal = monthlySummary?.expense ?? expensesTotal;
+    const netVal = monthlySummary?.net ?? (Number(incomeVal) - Number(expenseVal)).toFixed(2);
+    const netIsPositive = Number(netVal) >= 0;
 
     const trendSource = activeMode === 'expenses' ? dailySpending : netWorthHistory;
     const lineLabels = trendSource.length > 0
-        ? trendSource.map((p) => ('date' in p ? p.date : p.as_of_date))
-        : [new Date().toISOString().slice(0, 10)];
+        ? trendSource.map((p) => ('date' in p ? p.date.slice(5) : p.as_of_date.slice(5)))
+        : [new Date().toISOString().slice(5, 10)];
     const lineValues = trendSource.length > 0
         ? trendSource.map((p) => Number('total' in p ? p.total : p.net_worth))
         : [0];
 
-    const lineColor = isDark ? '#14b8a6' : '#0f766e';
-    const lineFill = isDark ? 'rgba(20, 184, 166, 0.16)' : 'rgba(13, 148, 136, 0.10)';
-    const gridColor = isDark ? 'rgba(148, 163, 184, 0.10)' : 'rgba(87, 83, 78, 0.10)';
-    const tickColor = isDark ? '#94a3b8' : '#78716c';
+    const lineColor = isDark ? '#9ACEE1' : '#003441';
+    const lineFill = isDark ? 'rgba(154, 206, 225, 0.14)' : 'rgba(207, 227, 235, 0.45)';
+    const gridColor = isDark ? 'rgba(64, 72, 75, 0.5)' : '#DCE4E7';
+    const tickColor = isDark ? '#C0C8CB' : '#40484B';
     const doughnutPalette = isDark ? DARK_DOUGHNUT_COLORS : LIGHT_DOUGHNUT_COLORS;
 
     const lineData = {
@@ -173,12 +207,12 @@ export default function Status({
                 borderColor: lineColor,
                 backgroundColor: lineFill,
                 borderWidth: 2.25,
-                tension: 0.35,
+                tension: 0.3,
                 fill: true,
                 pointRadius: 0,
                 pointHoverRadius: 5,
                 pointHoverBackgroundColor: lineColor,
-                pointHoverBorderColor: isDark ? '#131922' : '#ffffff',
+                pointHoverBorderColor: isDark ? '#1D2021' : '#FFFFFF',
                 pointHoverBorderWidth: 2,
             },
         ],
@@ -193,20 +227,20 @@ export default function Status({
             tooltip: {
                 callbacks: {
                     label: (ctx: { parsed: { y: number | null } }) =>
-                        maskAmount(`${baseCurrency} ${Number(ctx.parsed.y ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 0 })}`, hideAmounts),
+                        maskAmount(formatRp(String(ctx.parsed.y ?? 0)), hideAmounts),
                 },
             },
         },
         scales: {
             x: {
                 grid: { display: false },
-                ticks: { color: tickColor, font: { size: 11 }, maxTicksLimit: 8 },
+                ticks: { color: tickColor, font: { size: 11, family: 'Source Code Pro, monospace' }, maxTicksLimit: 8 },
             },
             y: {
                 grid: { color: gridColor },
                 ticks: {
                     color: tickColor,
-                    font: { size: 11 },
+                    font: { size: 11, family: 'Source Code Pro, monospace' },
                     callback: (value: string | number) => (hideAmounts ? '•••' : formatCompactIdr(Number(value))),
                 },
             },
@@ -222,7 +256,7 @@ export default function Status({
                 data: hasCategories ? categories.map((c) => Number(c.total)) : [1],
                 backgroundColor: hasCategories
                     ? categories.map((_, idx) => doughnutPalette[idx % doughnutPalette.length])
-                    : [isDark ? '#27272a' : '#e7e5e4'],
+                    : [isDark ? '#282A2B' : '#E1E2E4'],
                 borderWidth: 0,
             },
         ],
@@ -231,20 +265,37 @@ export default function Status({
     const doughnutOptions = {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '72%',
+        cutout: '70%',
         plugins: {
             legend: { display: false },
             tooltip: {
                 callbacks: {
                     label: (ctx: { label?: string; parsed: number }) =>
-                        `${ctx.label ?? ''}: ${maskAmount(`${baseCurrency} ${Number(ctx.parsed ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 0 })}`, hideAmounts)}`,
+                        `${ctx.label ?? ''}: ${maskAmount(formatRp(String(ctx.parsed ?? 0)), hideAmounts)}`,
                 },
             },
         },
     };
 
+    // Scale 6-month grouped bar SVG dynamically to real data
+    const barMax = Math.max(
+        1,
+        ...sixMonthCashflow.flatMap((m) => [Number(m.income), Number(m.expense)]),
+    );
+    const barChartHeight = 150;
+    const barBaseY = 170;
+    const barIncomeColor = isDark ? '#9ACEE1' : '#003441';
+    const barIncomeCurrent = isDark ? '#87BBCE' : '#0F4C5C';
+    const barExpenseColor = isDark ? '#40484B' : '#C0C8CB';
+
+    const subtitleText = periodFromDate && periodToDate
+        ? `Periode ${periodFromDate} s.d. ${periodToDate} • Zona waktu ${displayTimezone}`
+        : `Zona waktu ${displayTimezone}`;
+
+    const emailConnected = Boolean(props.emailHealth && props.emailHealth.connected > 0 && props.emailHealth.needs_reauth === 0);
+
     return (
-        <AppLayout>
+        <AppLayout title="Ringkasan Keuangan" subtitle={subtitleText}>
             <Head title="Ringkasan" />
 
             <dialog
@@ -252,18 +303,18 @@ export default function Status({
                 onCancel={closeWelcome}
                 aria-labelledby="welcome-title"
                 aria-describedby="welcome-description"
-                className="ui-card m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto p-0 shadow-2xl backdrop:bg-stone-950/60"
+                className="ui-card m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto p-0 shadow-2xl backdrop:bg-black/50"
             >
                 <div className="relative px-6 pb-6 pt-7 sm:px-8 sm:pb-8">
                     <button
                         type="button"
                         onClick={closeWelcome}
                         aria-label="Tutup pengantar"
-                        className="absolute right-4 top-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-2xl text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+                        className="ui-btn-secondary absolute right-4 top-4 min-h-10 min-w-10 px-2 text-xl leading-none"
                     >
                         ×
                     </button>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-teal-800 dark:text-teal-300">
+                    <p className="st-text-primary text-xs font-semibold uppercase tracking-wider">
                         Selamat datang di AI Accountant
                     </p>
                     <h2 id="welcome-title" className="mt-2 max-w-sm text-2xl font-semibold leading-tight tracking-tight">
@@ -272,48 +323,26 @@ export default function Status({
                     <p id="welcome-description" className="mt-2 text-sm leading-6 ui-muted">
                         Hubungkan email finansial untuk menangkap transaksi secara otomatis, lalu tinjau hasilnya sebelum masuk ke laporan.
                     </p>
-
-                    <div className="mt-6 space-y-4 border-t border-stone-200 pt-5 dark:border-zinc-800">
-                        <div className="flex gap-3.5">
-                            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-xs font-semibold text-teal-900 dark:bg-teal-950 dark:text-teal-300">01</span>
-                            <div>
-                                <h3 className="text-sm font-semibold">Kendali penuh di tangan Anda</h3>
-                                <p className="mt-0.5 text-sm leading-5 ui-muted">Akses email bersifat baca-saja dan dapat diputus kapan saja melalui halaman Koneksi Email.</p>
+                    <div className="st-border mt-6 space-y-4 border-t pt-5">
+                        {[
+                            ['01', 'Kendali penuh di tangan Anda', 'Akses email bersifat baca-saja dan dapat diputus kapan saja.'],
+                            ['02', 'Hanya pengirim finansial terdaftar', 'Pencarian dibatasi pada bank dan e-wallet resmi.'],
+                            ['03', 'Tinjau sebelum dibukukan', 'Data yang ambigu masuk ke Antrean Review agar buku besar tetap bersih.'],
+                        ].map(([num, heading, body]) => (
+                            <div key={num} className="flex gap-3.5">
+                                <span aria-hidden="true" className="ui-card-subtle flex h-8 w-8 shrink-0 items-center justify-center font-mono text-xs font-semibold">
+                                    {num}
+                                </span>
+                                <div>
+                                    <h3 className="text-sm font-semibold">{heading}</h3>
+                                    <p className="mt-0.5 text-sm leading-5 ui-muted">{body}</p>
+                                </div>
                             </div>
-                        </div>
-                        <div className="flex gap-3.5">
-                            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-xs font-semibold text-teal-900 dark:bg-teal-950 dark:text-teal-300">02</span>
-                            <div>
-                                <h3 className="text-sm font-semibold">Hanya pengirim finansial terdaftar</h3>
-                                <p className="mt-0.5 text-sm leading-5 ui-muted">Pencarian dibatasi pada pengirim bank dan e-wallet resmi, dimulai dari 30 hari terakhir.</p>
-                            </div>
-                        </div>
-                        <div className="flex gap-3.5">
-                            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-xs font-semibold text-teal-900 dark:bg-teal-950 dark:text-teal-300">03</span>
-                            <div>
-                                <h3 className="text-sm font-semibold">Tinjau sebelum dibukukan</h3>
-                                <p className="mt-0.5 text-sm leading-5 ui-muted">Data yang ambigu selalu masuk ke Antrean Tinjauan agar tidak mencemari buku besar.</p>
-                            </div>
-                        </div>
+                        ))}
                     </div>
-
-                    <div className="mt-6 flex items-start gap-3 ui-card-subtle px-4 py-3">
-                        <span
-                            aria-hidden="true"
-                            className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${props.emailHealth?.connected && !props.emailHealth?.needs_reauth ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-600 dark:bg-amber-400'}`}
-                        />
-                        <p className="text-xs leading-5 ui-muted">
-                            {props.emailHealth?.needs_reauth
-                                ? 'Ada koneksi email yang perlu masuk ulang. Periksa halaman Koneksi Email.'
-                                : props.emailHealth?.connected
-                                    ? 'Koneksi email terdeteksi. Periksa status atau jalankan sinkronisasi.'
-                                    : 'Belum ada akun email terhubung. Hubungkan akun untuk mulai otomatis.'}
-                        </p>
-                    </div>
-
                     <div className="mt-6 flex flex-col gap-2 sm:flex-row">
                         <Link href="/integrations" onClick={closeWelcome} className="ui-btn-primary">
-                            Lihat Koneksi Email →
+                            Lihat Koneksi Email
                         </Link>
                         <button type="button" onClick={closeWelcome} className="ui-btn-secondary">
                             Buka Ringkasan
@@ -322,322 +351,543 @@ export default function Status({
                 </div>
             </dialog>
 
-            {/* Hero Summary Header */}
-            <header className="relative overflow-hidden ui-card p-6 sm:p-8">
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-teal-500/12 blur-3xl dark:bg-teal-400/10"
-                />
-                <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-                    <div>
-                        <div className="inline-flex rounded-xl border border-stone-200/80 bg-stone-100/90 p-1 dark:border-white/[0.08] dark:bg-[#0e131b]">
-                            <button
-                                type="button"
-                                onClick={() => setActiveMode('expenses')}
-                                className={
-                                    activeMode === 'expenses'
-                                        ? 'min-h-10 rounded-lg bg-white px-4 text-xs font-semibold text-stone-900 shadow-xs dark:bg-[#1e2734] dark:text-zinc-50'
-                                        : 'min-h-10 rounded-lg px-4 text-xs font-medium text-stone-600 hover:text-stone-900 dark:text-zinc-400 dark:hover:text-zinc-100'
-                                }
-                            >
-                                Pengeluaran
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveMode('net_worth')}
-                                className={
-                                    activeMode === 'net_worth'
-                                        ? 'min-h-10 rounded-lg bg-white px-4 text-xs font-semibold text-stone-900 shadow-xs dark:bg-[#1e2734] dark:text-zinc-50'
-                                        : 'min-h-10 rounded-lg px-4 text-xs font-medium text-stone-600 hover:text-stone-900 dark:text-zinc-400 dark:hover:text-zinc-100'
-                                }
-                            >
-                                Kekayaan Bersih
-                            </button>
-                        </div>
-
-                        <p className="mt-6 text-xs font-medium uppercase tracking-wider ui-muted">
-                            {activeMode === 'expenses' ? 'Total pengeluaran periode ini' : 'Estimasi kekayaan bersih'}
-                        </p>
-                        <h1 className="mt-1.5 text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">
-                            {showIdr(heroValue)}
-                        </h1>
-                        <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                            <span className="inline-flex items-center rounded-lg border border-stone-200/80 bg-stone-100/80 px-3 py-1.5 text-xs font-medium tabular-nums text-stone-700 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-zinc-200">
-                                {postedTransactionCount} transaksi tercatat
-                            </span>
-                            <Link
-                                href={pendingReviewCount > 0 ? '/reconciliation' : '/transactions'}
-                                className="inline-flex min-h-10 items-center rounded-lg border border-teal-700/30 bg-teal-50 px-3.5 text-xs font-semibold text-teal-900 transition hover:bg-teal-100 dark:border-teal-400/30 dark:bg-teal-500/12 dark:text-teal-300 dark:hover:bg-teal-500/20"
-                            >
-                                {pendingReviewCount > 0 ? `${pendingReviewCount} menunggu tinjauan` : 'Semua rapi'}
-                            </Link>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1 rounded-xl border border-stone-200/80 bg-stone-100/80 p-1 dark:border-white/[0.08] dark:bg-[#0e131b]" role="group" aria-label="Pilih periode">
+            <div className="flex flex-col gap-6">
+                {/* Period Switcher */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pilih periode">
                         {PERIOD_OPTIONS.map((p) => (
                             <Link
                                 key={p.id}
                                 href={`/?period=${p.id}`}
-                                className={
-                                    activePeriod === p.id
-                                        ? 'inline-flex min-h-10 items-center rounded-lg bg-teal-700 px-3.5 text-xs font-semibold text-white shadow-xs dark:bg-teal-500 dark:text-white'
-                                        : 'inline-flex min-h-10 items-center rounded-lg px-3.5 text-xs font-medium text-stone-600 hover:bg-white/70 hover:text-stone-900 dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-zinc-100'
-                                }
+                                className={`inline-flex min-h-9 items-center rounded-lg px-3 text-xs font-medium transition-colors ${activePeriod === p.id ? 'st-nav-active' : 'ui-btn-secondary min-h-9 py-1.5'}`}
                             >
                                 {p.label}
                             </Link>
                         ))}
                     </div>
+                    <span className="text-xs ui-muted tabular-nums">
+                        {postedTransactionCount} transaksi tercatat pada periode ini
+                    </span>
                 </div>
-            </header>
 
-            {/* Charts Row */}
-            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <section aria-labelledby="trend-heading" className="ui-card p-5 sm:p-6 lg:col-span-7">
-                    <div className="flex items-center justify-between gap-2">
-                        <h2 id="trend-heading" className="text-sm font-semibold">
-                            {activeMode === 'expenses' ? 'Pengeluaran harian' : 'Tren kekayaan bersih'}
-                        </h2>
-                        <Link
-                            href="/reports"
-                            className="inline-flex min-h-11 items-center text-xs font-semibold text-teal-800 hover:underline dark:text-teal-300"
-                        >
-                            Laporan lengkap
-                        </Link>
-                    </div>
-                    <div className="mt-4 h-64 w-full">
-                        <Line data={lineData} options={lineOptions} />
-                    </div>
-                </section>
-
-                <section aria-labelledby="categories-heading" className="ui-card p-5 sm:p-6 lg:col-span-5">
-                    <div className="flex items-center justify-between gap-2">
-                        <h2 id="categories-heading" className="text-sm font-semibold">
-                            Pengeluaran per kategori
-                        </h2>
-                        <span className="text-xs font-medium tabular-nums ui-muted">
-                            {showIdr(expensesTotal)}
-                        </span>
-                    </div>
-
-                    <div className="mt-4 flex flex-col items-center gap-5">
-                        <div className="relative h-44 w-44">
-                            <Doughnut data={doughnutData} options={doughnutOptions} />
-                            {hasCategories && (
-                                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                                    <span className="text-[11px] ui-muted">Total</span>
-                                    <span className="mt-0.5 text-sm font-bold tabular-nums">
-                                        {hideAmounts ? '••••' : formatCompactIdr(Number(expensesTotal))}
-                                    </span>
-                                </div>
-                            )}
-                        </div>
-                        <div className="w-full space-y-3">
-                            {categories.length === 0 ? (
-                                <p className="text-center text-sm ui-muted">
-                                    Belum ada pengeluaran pada periode ini. Hubungkan email agar transaksi masuk otomatis.
+                {/* Row 1: Net Worth (5) + Income/Expense (4) + Actionable Cards (3) — Stitch exact */}
+                <section aria-label="Ringkasan Kekayaan dan Periode" className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-12">
+                    <article className="ui-card flex h-full flex-col justify-between gap-5 p-6 xl:col-span-5">
+                        <header className="flex items-start justify-between gap-3">
+                            <div>
+                                <h1 className="text-[15px] font-semibold leading-snug" style={{ fontFamily: 'var(--font-body)' }}>
+                                    Kekayaan Bersih
+                                </h1>
+                                <p className="text-xs ui-muted">
+                                    Snapshot buku besar • {periodToDate ?? 'Hari ini'}
                                 </p>
-                            ) : (
-                                categories.map((cat, idx) => {
-                                    const totalNum = Number(expensesTotal) || 1;
-                                    const pct = Math.min(100, Math.round((Number(cat.total) / totalNum) * 100));
+                            </div>
+                            <span className="st-badge-success inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium">
+                                {baseCurrency}
+                            </span>
+                        </header>
 
-                                    return (
-                                        <div key={cat.category_name}>
-                                            <div className="flex items-center justify-between gap-2 text-xs">
-                                                <span className="flex min-w-0 items-center gap-2 font-medium">
-                                                    <TransactionIcon category={cat.category_name} size="sm" />
-                                                    <span className="truncate">
-                                                        {pct}% {cat.category_name === 'Uncategorized' ? 'Belum dikategorikan' : cat.category_name}
-                                                    </span>
-                                                </span>
-                                                <span className="shrink-0 tabular-nums ui-muted">{showIdr(cat.total)}</span>
-                                            </div>
-                                            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-zinc-800">
-                                                <div
-                                                    className="h-full rounded-full"
-                                                    style={{
-                                                        width: `${pct}%`,
-                                                        backgroundColor: doughnutPalette[idx % doughnutPalette.length],
-                                                    }}
-                                                />
-                                            </div>
-                                        </div>
-                                    );
-                                })
-                            )}
+                        <div>
+                            <p className="text-[32px] font-semibold leading-tight tracking-tight tabular-nums sm:text-[36px]" style={{ fontFamily: 'var(--font-display)' }}>
+                                {showRp(netWorthValue)}
+                            </p>
+                            <p className="mt-1 text-xs ui-muted">
+                                Saldo awal rekening ditambah aset non-tunai dikurangi liabilitas.
+                            </p>
                         </div>
+
+                        <div className="st-border grid grid-cols-2 gap-4 border-t pt-4">
+                            <div>
+                                <span className="block text-[11px] font-medium ui-muted">Aset Ledger</span>
+                                <span className="font-mono text-[13px] font-medium tabular-nums">{showRp(totalAssets)}</span>
+                            </div>
+                            <div>
+                                <span className="block text-[11px] font-medium ui-muted">Total Liabilitas</span>
+                                <span className="st-text-error font-mono text-[13px] font-medium tabular-nums">{showRp(totalLiabilities)}</span>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article className="ui-card flex h-full flex-col justify-between gap-5 p-6 xl:col-span-4">
+                        <header className="flex items-start justify-between gap-3">
+                            <div>
+                                <h2 className="text-[15px] font-semibold leading-snug" style={{ fontFamily: 'var(--font-body)' }}>
+                                    Pemasukan &amp; Pengeluaran
+                                </h2>
+                                <p className="text-xs ui-muted">
+                                    Transaksi tercatat • {PERIOD_OPTIONS.find((p) => p.id === activePeriod)?.label ?? activePeriod}
+                                </p>
+                            </div>
+                            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} className="st-text-primary h-5 w-5 shrink-0" aria-hidden="true">
+                                <path d="M7 4v12m0 0-3-3m3 3 3-3m3 3V4m0 0-3 3m3-3 3 3" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                        </header>
+
+                        <div className="flex flex-col gap-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm ui-muted">Pemasukan</span>
+                                <span className="st-text-success font-mono text-[13px] font-medium tabular-nums">
+                                    {hideAmounts ? '••••' : `+${formatRp(incomeVal)}`}
+                                </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm ui-muted">Pengeluaran</span>
+                                <span className="st-text-error font-mono text-[13px] font-medium tabular-nums">
+                                    {hideAmounts ? '••••' : `-${formatRp(expenseVal)}`}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="st-border flex items-center justify-between gap-2 border-t pt-4">
+                            <span className="text-xs font-medium">Arus Kas Bersih</span>
+                            <span className={`text-xl font-semibold tabular-nums ${netIsPositive ? 'st-text-primary' : 'st-text-error'}`} style={{ fontFamily: 'var(--font-display)' }}>
+                                {hideAmounts ? '••••' : `${netIsPositive ? '+' : ''}${formatRp(netVal)}`}
+                            </span>
+                        </div>
+                    </article>
+
+                    <div className="flex flex-col gap-4 md:col-span-2 xl:col-span-3">
+                        <article className="ui-card flex flex-1 flex-col justify-between gap-3 p-4">
+                            <div className="flex items-start justify-between gap-2">
+                                <div>
+                                    <h2 className="text-[15px] font-semibold" style={{ fontFamily: 'var(--font-body)' }}>Antrean Review</h2>
+                                    <p className="text-xs ui-muted tabular-nums">
+                                        {pendingReviewCount} kandidat butuh konfirmasi
+                                    </p>
+                                </div>
+                                <span className={`${pendingReviewCount > 0 ? 'st-badge-warning' : 'st-badge-success'} inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium`}>
+                                    <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+                                    {pendingReviewCount > 0 ? 'Perlu Review' : 'Bersih'}
+                                </span>
+                            </div>
+                            <div className="st-border flex items-center justify-between border-t pt-2.5 text-xs">
+                                <span className="ui-muted">Gmail &amp; Dokumen</span>
+                                <Link href="/reconciliation" className="st-text-primary font-medium hover:underline">
+                                    Tinjau Antrean
+                                </Link>
+                            </div>
+                        </article>
+
+                        <article className="ui-card flex flex-1 flex-col justify-between gap-3 p-4">
+                            <div className="flex items-start justify-between gap-2">
+                                <div>
+                                    <h2 className="text-[15px] font-semibold" style={{ fontFamily: 'var(--font-body)' }}>Koneksi Email</h2>
+                                    <p className="text-xs ui-muted">
+                                        {emailConnected ? 'Auto-sync aktif tiap 1 menit' : 'Perlu koneksi ulang'}
+                                    </p>
+                                </div>
+                                <span className={`${emailConnected ? 'st-badge-success' : 'st-badge-warning'} inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium`}>
+                                    <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+                                    {emailConnected ? 'Aktif' : 'Cek'}
+                                </span>
+                            </div>
+                            <div className="st-border flex items-center justify-between border-t pt-2.5 text-xs">
+                                <span className="ui-muted">OAuth Read-Only</span>
+                                <Link href="/integrations" className="st-text-primary font-medium hover:underline">
+                                    Kelola
+                                </Link>
+                            </div>
+                        </article>
                     </div>
                 </section>
-            </div>
 
-            {/* Activity Row */}
-            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <section aria-labelledby="merchants-heading" className="ui-card p-5 sm:p-6">
-                    <div className="flex items-center justify-between gap-2">
-                        <h2 id="merchants-heading" className="text-sm font-semibold">
-                            Merchant teratas
-                        </h2>
-                        {topMerchants.length > 5 && (
-                            <button
-                                type="button"
-                                onClick={() => setShowAllShops((prev) => !prev)}
-                                className="inline-flex min-h-11 items-center text-xs font-semibold text-teal-800 hover:underline dark:text-teal-300"
-                            >
-                                {showAllShops ? 'Tampilkan 5' : `Lihat semua (${topMerchants.length})`}
-                            </button>
-                        )}
-                    </div>
-                    {topMerchants.length === 0 ? (
-                        <p className="mt-4 text-sm ui-muted">Belum ada pengeluaran merchant tercatat.</p>
-                    ) : (
-                        <ul className="mt-3 divide-y divide-stone-200 dark:divide-zinc-800">
-                            {visibleMerchants.map((m) => (
-                                <li key={m.name} className="flex items-center justify-between gap-3 py-3 text-sm">
-                                    <div className="flex min-w-0 items-center gap-3">
-                                        <TransactionIcon label={m.name} size="md" />
-                                        <div className="min-w-0">
-                                            <span className="block truncate font-medium">{m.name}</span>
-                                            {typeof m.count === 'number' && (
-                                                <span className="text-xs ui-muted tabular-nums">{m.count} transaksi</span>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <span className="shrink-0 font-semibold tabular-nums">{showIdr(m.total)}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </section>
+                {/* Row 2: 6-Month Cashflow Bar Chart (7) + Account Balances (5) — Stitch exact */}
+                <section aria-label="Tren Arus Kas dan Saldo Akun" className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+                    <article className="ui-card flex h-full flex-col justify-between gap-5 p-6 xl:col-span-7">
+                        <header className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 className="text-lg font-semibold" style={{ fontFamily: 'var(--font-body)' }}>
+                                    Tren Arus Kas (6 Bulan)
+                                </h2>
+                                <p className="text-xs ui-muted">Perbandingan pemasukan dan pengeluaran tercatat</p>
+                            </div>
+                            <div className="flex items-center gap-4 text-xs ui-muted">
+                                <span className="inline-flex items-center gap-1.5">
+                                    <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: barIncomeColor }} aria-hidden="true" />
+                                    Pemasukan
+                                </span>
+                                <span className="inline-flex items-center gap-1.5">
+                                    <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: barExpenseColor }} aria-hidden="true" />
+                                    Pengeluaran
+                                </span>
+                            </div>
+                        </header>
 
-                <section aria-labelledby="recent-tx-heading" className="ui-card p-5 sm:p-6">
-                    <div className="flex items-center justify-between gap-2">
-                        <h2 id="recent-tx-heading" className="text-sm font-semibold">
-                            Transaksi terbaru
-                        </h2>
-                        <Link
-                            href="/transactions"
-                            className="inline-flex min-h-11 items-center text-xs font-semibold text-teal-800 hover:underline dark:text-teal-300"
-                        >
-                            Lihat semua
-                        </Link>
-                    </div>
-                    {recentTransactions.length === 0 ? (
-                        <p className="mt-4 text-sm ui-muted">Belum ada transaksi tercatat.</p>
-                    ) : (
-                        <ul className="mt-3 divide-y divide-stone-200 dark:divide-zinc-800">
-                            {recentTransactions.map((tx) => (
-                                <li key={tx.id} className="text-sm">
+                        <div className="w-full overflow-x-auto">
+                            <svg viewBox="0 0 640 210" className="h-auto w-full min-w-[420px]" role="img" aria-label="Grafik batang arus kas 6 bulan terakhir">
+                                {[0, 0.33, 0.66, 1].map((step) => {
+                                    const y = barBaseY - step * barChartHeight;
+                                    const labelVal = step === 0 ? '0' : formatCompactIdr(barMax * step).replace('Rp', '');
+                                    return (
+                                        <g key={step}>
+                                            <line x1="56" y1={y} x2="624" y2={y} stroke={step === 0 ? tickColor : gridColor} strokeOpacity={step === 0 ? 0.5 : 1} strokeWidth="1" />
+                                            <text x="48" y={y + 4} textAnchor="end" fill={tickColor} fontFamily="Source Code Pro, monospace" fontSize="10">
+                                                {hideAmounts && step > 0 ? '••' : labelVal}
+                                            </text>
+                                        </g>
+                                    );
+                                })}
+
+                                {(sixMonthCashflow.length > 0 ? sixMonthCashflow : [{ label: 'Des', income: '0', expense: '0', is_current: true }]).map((m, i) => {
+                                    const slotWidth = (624 - 64) / Math.max(1, sixMonthCashflow.length || 1);
+                                    const cx = 64 + slotWidth * i + slotWidth / 2;
+                                    const inH = Math.max(2, (Number(m.income) / barMax) * barChartHeight);
+                                    const exH = Math.max(2, (Number(m.expense) / barMax) * barChartHeight);
+                                    return (
+                                        <g key={`${m.label}-${i}`}>
+                                            <rect
+                                                x={cx - 24}
+                                                y={barBaseY - inH}
+                                                width="21"
+                                                height={inH}
+                                                rx="4"
+                                                fill={m.is_current ? barIncomeCurrent : barIncomeColor}
+                                            >
+                                                <title>{`${m.label} Pemasukan: ${showRp(m.income)}`}</title>
+                                            </rect>
+                                            <rect
+                                                x={cx + 3}
+                                                y={barBaseY - exH}
+                                                width="21"
+                                                height={exH}
+                                                rx="4"
+                                                fill={barExpenseColor}
+                                            >
+                                                <title>{`${m.label} Pengeluaran: ${showRp(m.expense)}`}</title>
+                                            </rect>
+                                            <text
+                                                x={cx}
+                                                y="194"
+                                                textAnchor="middle"
+                                                fill={tickColor}
+                                                fontWeight={m.is_current ? 600 : 400}
+                                                fontFamily="Instrument Sans, sans-serif"
+                                                fontSize="12"
+                                            >
+                                                {m.label}{m.is_current ? '*' : ''}
+                                            </text>
+                                        </g>
+                                    );
+                                })}
+                            </svg>
+                        </div>
+                    </article>
+
+                    <article className="ui-card flex h-full flex-col justify-between gap-4 p-6 xl:col-span-5">
+                        <header className="flex items-center justify-between gap-2">
+                            <div>
+                                <h2 className="text-lg font-semibold" style={{ fontFamily: 'var(--font-body)' }}>
+                                    Saldo Akun Keuangan
+                                </h2>
+                                <p className="text-xs ui-muted">Terdeteksi dari email &amp; input manual</p>
+                            </div>
+                            <Link href="/transactions" className="st-text-primary text-xs font-medium hover:underline">
+                                Lihat Semua
+                            </Link>
+                        </header>
+
+                        {accountSummaries.length === 0 ? (
+                            <p className="py-6 text-sm ui-muted">
+                                Belum ada akun keuangan terdaftar. Tambahkan di halaman Transaksi.
+                            </p>
+                        ) : (
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                {accountSummaries.map((acc) => (
                                     <Link
-                                        href={`/transactions?transaction=${tx.id}`}
-                                        className="flex min-h-14 items-center justify-between gap-3 rounded-lg px-1 py-2.5 hover:bg-stone-100 dark:hover:bg-zinc-800/70"
+                                        key={acc.id}
+                                        href="/transactions"
+                                        className="ui-card-subtle flex flex-col gap-1 p-3 transition-colors hover:border-[#003441] dark:hover:border-[#9ACEE1]"
                                     >
-                                        <div className="flex min-w-0 items-center gap-3">
-                                            <TransactionIcon
-                                                label={tx.description}
-                                                category={tx.category_name}
-                                                type={tx.transaction_type}
-                                                size="md"
-                                            />
-                                            <div className="min-w-0">
-                                                <p className="truncate font-medium">{tx.description}</p>
-                                                <p className="truncate text-xs ui-muted">
-                                                    {tx.category_name ?? (tx.transaction_type === 'transfer' ? 'Pemindahan dana' : 'Belum dikategorikan')} · {tx.account_name ?? labelType(tx.transaction_type)} · {labelStatus(tx.status)}
-                                                </p>
-                                            </div>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="truncate text-sm font-semibold">{acc.name}</span>
+                                            <span className="shrink-0 font-mono text-[11px] ui-muted">
+                                                {acc.account_number_masked ?? labelAccountType(acc.account_type)}
+                                            </span>
                                         </div>
-                                        <span className={`shrink-0 font-semibold tabular-nums ${amountToneClass(tx.transaction_type)}`}>
-                                            {hideAmounts ? '' : amountPrefix(tx.transaction_type)}
-                                            {showIdr(tx.amount)}
+                                        <span className="font-mono text-[13px] font-medium tabular-nums">
+                                            {showRp(acc.balance)}
                                         </span>
                                     </Link>
+                                ))}
+                            </div>
+                        )}
+                    </article>
+                </section>
+
+                {/* Row 3: Daily Trend Line Chart (6) + Expense Composition Doughnut (6) — Stitch exact */}
+                <section aria-label="Grafik Garis dan Komposisi Pengeluaran" className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+                    <article className="ui-card flex h-full flex-col justify-between gap-4 p-6 lg:col-span-6">
+                        <header className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h2 className="text-lg font-semibold" style={{ fontFamily: 'var(--font-body)' }}>
+                                    {activeMode === 'expenses' ? 'Pengeluaran harian' : 'Tren kekayaan bersih'}
+                                </h2>
+                                <p className="text-xs ui-muted">Pergerakan nominal pada periode terpilih</p>
+                            </div>
+                            <div className="ui-card-subtle inline-flex p-0.5">
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveMode('expenses')}
+                                    className={`min-h-8 rounded-md px-2.5 text-xs font-medium ${activeMode === 'expenses' ? 'st-nav-active' : 'st-nav-idle'}`}
+                                >
+                                    Pengeluaran
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveMode('net_worth')}
+                                    className={`min-h-8 rounded-md px-2.5 text-xs font-medium ${activeMode === 'net_worth' ? 'st-nav-active' : 'st-nav-idle'}`}
+                                >
+                                    Kekayaan
+                                </button>
+                            </div>
+                        </header>
+                        <div className="h-56 w-full">
+                            <Line key={`line-${theme}-${activeMode}`} data={lineData} options={lineOptions} />
+                        </div>
+                    </article>
+
+                    <article className="ui-card flex h-full flex-col justify-between gap-4 p-6 lg:col-span-6">
+                        <header className="flex items-center justify-between gap-2">
+                            <div>
+                                <h2 className="text-lg font-semibold" style={{ fontFamily: 'var(--font-body)' }}>
+                                    Pengeluaran per kategori
+                                </h2>
+                                <p className="text-xs ui-muted">Distribusi periode aktif</p>
+                            </div>
+                            <span className="font-mono text-[13px] font-medium tabular-nums">
+                                {showRp(expensesTotal)}
+                            </span>
+                        </header>
+
+                        <div className="flex flex-col items-center gap-6 sm:flex-row">
+                            <div className="relative h-44 w-44 shrink-0">
+                                <Doughnut key={`doughnut-${theme}`} data={doughnutData} options={doughnutOptions} />
+                                {hasCategories && (
+                                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                                        <span className="text-base font-semibold" style={{ fontFamily: 'var(--font-display)' }}>
+                                            {categories.length} Kategori
+                                        </span>
+                                        <span className="text-[11px] ui-muted tabular-nums">
+                                            {hideAmounts ? '••••' : formatCompactIdr(Number(expensesTotal))}
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="flex w-full flex-1 flex-col gap-2.5">
+                                {categories.length === 0 ? (
+                                    <p className="text-sm ui-muted">
+                                        Belum ada pengeluaran pada periode ini.
+                                    </p>
+                                ) : (
+                                    categories.map((cat, idx) => {
+                                        const totalNum = Number(expensesTotal) || 1;
+                                        const pct = Math.min(100, Math.round((Number(cat.total) / totalNum) * 100));
+                                        return (
+                                            <div key={cat.category_name} className="flex items-center justify-between gap-3 text-xs">
+                                                <span className="flex min-w-0 items-center gap-2">
+                                                    <span
+                                                        className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                                                        style={{ backgroundColor: doughnutPalette[idx % doughnutPalette.length] }}
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span className="truncate font-medium">
+                                                        {cat.category_name === 'Uncategorized' ? 'Belum dikategorikan' : cat.category_name}
+                                                    </span>
+                                                </span>
+                                                <span className="shrink-0 font-mono ui-muted tabular-nums">
+                                                    {pct}% • {showRp(cat.total)}
+                                                </span>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                {/* Row 4: Recent Transactions Table (Stitch 01._dashboard parity) */}
+                <section aria-labelledby="recent-tx-heading" className="flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 id="recent-tx-heading" className="text-title-lg font-title">
+                                Transaksi Terbaru
+                            </h2>
+                            <p className="text-body-sm ui-muted">Catatan terbaru beserta keterlacakan akun &amp; status</p>
+                        </div>
+                        <Link href="/transactions" className="st-text-primary text-label-md font-label hover:underline">
+                            Lihat Semua Transaksi
+                        </Link>
+                    </div>
+
+                    {recentTransactions.length === 0 ? (
+                        <div className="ui-card p-6 text-body-md ui-muted">Belum ada transaksi tercatat.</div>
+                    ) : (
+                        <div className="ui-card w-full overflow-x-auto">
+                            <table className="w-full border-collapse text-left">
+                                <thead className="st-border border-b" style={{ backgroundColor: 'var(--st-surface-low)' }}>
+                                    <tr>
+                                        <th scope="col" className="px-4 py-3 text-label-md font-label ui-muted whitespace-nowrap">Tanggal</th>
+                                        <th scope="col" className="px-4 py-3 text-label-md font-label ui-muted">Deskripsi / Merchant</th>
+                                        <th scope="col" className="px-4 py-3 text-label-md font-label ui-muted whitespace-nowrap">Akun Keuangan</th>
+                                        <th scope="col" className="px-4 py-3 text-label-md font-label ui-muted whitespace-nowrap">Kategori</th>
+                                        <th scope="col" className="px-4 py-3 text-label-md font-label ui-muted whitespace-nowrap">Status</th>
+                                        <th scope="col" className="px-4 py-3 text-right text-label-md font-label ui-muted whitespace-nowrap">Nominal</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
+                                    {recentTransactions.map((tx) => {
+                                        const isSuccess = tx.status === 'posted' || tx.status === 'confirmed';
+                                        return (
+                                            <tr key={tx.id} className="st-border transition-colors hover:bg-[var(--st-surface-low)]">
+                                                <td className="px-4 py-3 text-body-sm ui-muted tabular-nums whitespace-nowrap">
+                                                    {tx.transaction_date ?? '—'}
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <Link href={`/transactions?transaction=${tx.id}`} className="flex items-center gap-2.5 text-body-md font-medium hover:underline">
+                                                        <TransactionIcon
+                                                            label={tx.description}
+                                                            category={tx.category_name}
+                                                            type={tx.transaction_type}
+                                                            size="sm"
+                                                        />
+                                                        <span className="truncate">{tx.description}</span>
+                                                    </Link>
+                                                </td>
+                                                <td className="px-4 py-3 text-body-sm ui-muted whitespace-nowrap">
+                                                    {tx.account_name ?? '—'}
+                                                </td>
+                                                <td className="px-4 py-3 text-body-sm ui-muted whitespace-nowrap">
+                                                    {tx.category_name ?? (tx.transaction_type === 'transfer' ? 'Pemindahan dana' : 'Belum dikategorikan')}
+                                                </td>
+                                                <td className="px-4 py-3 whitespace-nowrap">
+                                                    <span className={`${isSuccess ? 'st-badge-success' : 'st-badge-warning'} inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-label-sm font-label`}>
+                                                        <span
+                                                            className="h-1.5 w-1.5 rounded-full shrink-0"
+                                                            style={{ backgroundColor: isSuccess ? 'var(--st-success)' : 'var(--st-warning)' }}
+                                                            aria-hidden="true"
+                                                        />
+                                                        {labelStatus(tx.status)}
+                                                    </span>
+                                                </td>
+                                                <td className={`px-4 py-3 text-right font-mono text-mono-md tabular-nums whitespace-nowrap ${amountToneClass(tx.transaction_type)}`}>
+                                                    {hideAmounts ? '' : amountPrefix(tx.transaction_type)}
+                                                    {showRp(tx.amount)}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
+
+                {/* Top Merchants (Compact grid) */}
+                {topMerchants.length > 0 && (
+                    <section aria-labelledby="merchants-heading" className="ui-card p-6">
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 id="merchants-heading" className="text-title-md font-title">
+                                Merchant teratas
+                            </h2>
+                            {topMerchants.length > 5 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAllShops((prev) => !prev)}
+                                    className="st-text-primary text-label-md font-label hover:underline"
+                                >
+                                    {showAllShops ? 'Tampilkan 5' : `Lihat semua (${topMerchants.length})`}
+                                </button>
+                            )}
+                        </div>
+                        <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                            {visibleMerchants.map((m) => (
+                                <li key={m.name} className="ui-card-subtle flex flex-col justify-between gap-2 p-3.5 text-sm">
+                                    <div className="flex min-w-0 items-center gap-2.5">
+                                        <TransactionIcon label={m.name} size="sm" />
+                                        <span className="truncate font-medium">{m.name}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-body-sm ui-muted tabular-nums">
+                                            {typeof m.count === 'number' ? `${m.count}x` : ''}
+                                        </span>
+                                        <span className="font-mono text-mono-sm font-medium tabular-nums">{showRp(m.total)}</span>
+                                    </div>
                                 </li>
                             ))}
                         </ul>
-                    )}
-                </section>
-            </div>
-
-            {/* Recurring */}
-            <section aria-labelledby="recurring-heading" className="mt-6 ui-card p-5 sm:p-6">
-                <div className="flex items-center justify-between gap-2">
-                    <h2 id="recurring-heading" className="text-sm font-semibold">
-                        Tagihan &amp; pemasukan rutin
-                    </h2>
-                    <Link
-                        href="/planning"
-                        className="inline-flex min-h-11 items-center text-xs font-semibold text-teal-800 hover:underline dark:text-teal-300"
-                    >
-                        Anggaran &amp; target
-                    </Link>
-                </div>
-                {recurringItems.length === 0 ? (
-                    <p className="mt-3 text-sm ui-muted">
-                        Belum ada pola tagihan atau gaji rutin terdeteksi. Transaksi berulang yang sudah tercatat akan muncul di sini otomatis.
-                    </p>
-                ) : (
-                    <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        {recurringItems.map((item) => (
-                            <li
-                                key={`${item.name}-${item.kind}`}
-                                className="ui-card-subtle flex items-center justify-between gap-3 px-4 py-3 text-sm"
-                            >
-                                <div className="flex min-w-0 items-center gap-3">
-                                    <TransactionIcon label={item.name} type={item.kind === 'salary' ? 'income' : 'expense'} size="md" />
-                                    <div className="min-w-0">
-                                        <p className="truncate font-medium">{item.name}</p>
-                                        <p className="text-xs ui-muted tabular-nums">
-                                            {item.kind === 'salary' ? 'Pemasukan rutin' : 'Tagihan rutin'} · {item.count}x
-                                            {item.last_date ? ` · Terakhir ${item.last_date}` : ''}
-                                        </p>
-                                    </div>
-                                </div>
-                                <span className="shrink-0 font-semibold tabular-nums">{showIdr(item.amount)}</span>
-                            </li>
-                        ))}
-                    </ul>
+                    </section>
                 )}
-            </section>
 
-            {/* System Status */}
-            <details className="mt-6 ui-card px-5 py-4 sm:px-6">
-                <summary className="flex min-h-11 items-center justify-between text-xs font-semibold ui-muted">
-                    <span>Informasi sistem ({appName})</span>
-                    <span className="tabular-nums">{baseCurrency} · {aiEnabled ? 'AI aktif' : 'AI nonaktif'}</span>
-                </summary>
+                {/* Recurring */}
+                {recurringItems.length > 0 && (
+                    <section aria-labelledby="recurring-heading" className="ui-card p-6">
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 id="recurring-heading" className="text-base font-semibold" style={{ fontFamily: 'var(--font-body)' }}>
+                                Tagihan &amp; pemasukan rutin
+                            </h2>
+                            <Link href="/planning" className="st-text-primary text-xs font-medium hover:underline">
+                                Anggaran &amp; target
+                            </Link>
+                        </div>
+                        <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {recurringItems.map((item) => (
+                                <li
+                                    key={`${item.name}-${item.kind}`}
+                                    className="ui-card-subtle flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                                >
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <TransactionIcon label={item.name} type={item.kind === 'salary' ? 'income' : 'expense'} size="md" />
+                                        <div className="min-w-0">
+                                            <p className="truncate font-medium">{item.name}</p>
+                                            <p className="text-xs ui-muted tabular-nums">
+                                                {item.kind === 'salary' ? 'Pemasukan rutin' : 'Tagihan rutin'} • {item.count}x
+                                                {item.last_date ? ` • ${item.last_date}` : ''}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <span className="shrink-0 font-mono text-[13px] font-medium tabular-nums">{showRp(item.amount)}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
 
-                <dl className="mt-3 grid grid-cols-2 gap-4 border-t border-stone-200 pt-4 text-xs dark:border-zinc-800 sm:grid-cols-3">
-                    <div>
-                        <dt className="ui-muted">Tahap aktif</dt>
-                        <dd className="mt-0.5 font-semibold">{milestone}</dd>
-                    </div>
-                    <div>
-                        <dt className="ui-muted">Mata uang dasar</dt>
-                        <dd className="mt-0.5 font-semibold">{baseCurrency}</dd>
-                    </div>
-                    <div>
-                        <dt className="ui-muted">Zona waktu (DB / UI)</dt>
-                        <dd className="mt-0.5 font-semibold tabular-nums">
-                            {storageTimezone} / {displayTimezone}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt className="ui-muted">Queue / AI</dt>
-                        <dd className="mt-0.5 font-semibold">
-                            {queueDriver} / {aiEnabled ? 'Aktif' : 'Nonaktif'}
-                        </dd>
-                    </div>
-                    <div className="col-span-2">
-                        <dt className="ui-muted">Catatan audit keamanan terbaru</dt>
-                        <dd className="mt-0.5 font-semibold">
-                            {recentAuditLogs.length === 0
-                                ? 'Belum ada catatan audit.'
-                                : `${recentAuditLogs.length} catatan terbaru (${recentAuditLogs[0]?.action})`}
-                        </dd>
-                    </div>
-                </dl>
-            </details>
+                {/* Collapsible System Info */}
+                <details className="ui-card px-5 py-3.5">
+                    <summary className="flex min-h-9 items-center justify-between text-xs font-medium ui-muted">
+                        <span>Informasi sistem ({appName})</span>
+                        <span className="font-mono tabular-nums">{baseCurrency} • {aiEnabled ? 'AI aktif' : 'AI nonaktif'}</span>
+                    </summary>
+                    <dl className="st-border mt-3 grid grid-cols-2 gap-4 border-t pt-4 text-xs sm:grid-cols-4">
+                        <div>
+                            <dt className="ui-muted">Tahap aktif</dt>
+                            <dd className="mt-0.5 font-medium">{milestone}</dd>
+                        </div>
+                        <div>
+                            <dt className="ui-muted">Mata uang dasar</dt>
+                            <dd className="mt-0.5 font-medium">{baseCurrency}</dd>
+                        </div>
+                        <div>
+                            <dt className="ui-muted">Zona waktu</dt>
+                            <dd className="mt-0.5 font-mono font-medium tabular-nums">{storageTimezone} / {displayTimezone}</dd>
+                        </div>
+                        <div>
+                            <dt className="ui-muted">Queue / AI</dt>
+                            <dd className="mt-0.5 font-medium">{queueDriver} / {aiEnabled ? 'Aktif' : 'Nonaktif'}</dd>
+                        </div>
+                        <div className="col-span-2 sm:col-span-4">
+                            <dt className="ui-muted">Catatan audit keamanan terbaru</dt>
+                            <dd className="mt-0.5 font-medium">
+                                {recentAuditLogs.length === 0
+                                    ? 'Belum ada catatan audit.'
+                                    : `${recentAuditLogs.length} catatan terbaru (${recentAuditLogs[0]?.action})`}
+                            </dd>
+                        </div>
+                    </dl>
+                </details>
+            </div>
         </AppLayout>
     );
 }

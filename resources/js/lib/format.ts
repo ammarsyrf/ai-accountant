@@ -49,9 +49,9 @@ export const isOutflow = (type: string): boolean => type === 'expense' || type =
 export const isInflow = (type: string): boolean => type === 'income' || type === 'refund';
 
 export const amountToneClass = (type: string): string => {
-    if (isOutflow(type)) return 'text-rose-700 dark:text-rose-300';
-    if (isInflow(type)) return 'text-teal-800 dark:text-teal-300';
-    return 'text-stone-700 dark:text-zinc-300';
+    if (isOutflow(type)) return 'st-text-error';
+    if (isInflow(type)) return 'st-text-success';
+    return 'ui-muted';
 };
 
 export const amountPrefix = (type: string): string => {

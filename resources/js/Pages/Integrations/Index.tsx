@@ -29,23 +29,18 @@ export default function Index({
     };
 
     return (
-        <AppLayout>
+        <AppLayout title="Koneksi Email" subtitle="Kelola OAuth baca-saja Gmail/Outlook dan riwayat sinkronisasi">
             <Head title="Integrasi Email" />
 
-            <h1 className="text-2xl font-semibold tracking-tight">
-                Integrasi email dan OAuth
-            </h1>
-            <p className="mt-2 text-sm leading-6 ui-muted">
-                Hubungkan beberapa akun Gmail dan Outlook menggunakan scope baca-saja OAuth 2.0. Token akses dan refresh dienkripsi saat disimpan dan tidak pernah dikirim ke browser.
-            </p>
+            <h1 className="sr-only">Integrasi email dan OAuth</h1>
 
             {errors.integration && (
-                <div role="alert" className="ui-alert-error mt-6">
+                <div role="alert" className="ui-alert-error mb-4">
                     {errors.integration}
                 </div>
             )}
 
-            <section aria-labelledby="connect-heading" className="ui-card mt-6 p-6">
+            <section aria-labelledby="connect-heading" className="ui-card p-6">
                 <h2 id="connect-heading" className="text-base font-semibold">
                     Hubungkan penyedia email
                 </h2>

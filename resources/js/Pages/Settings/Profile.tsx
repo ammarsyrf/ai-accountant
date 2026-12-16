@@ -42,11 +42,11 @@ export default function Profile({ user, auditLogs, timezones, emailAccounts = []
     };
 
     return (
-        <AppLayout>
+        <AppLayout title="Pengaturan" subtitle="Kelola profil pemilik, keamanan akun, dan preferensi">
             <Head title="Profil & Keamanan" />
 
             <header className="ui-card p-6 sm:p-7">
-                <p className="text-xs font-semibold uppercase tracking-wider text-teal-800 dark:text-teal-300">
+                <p className="st-text-primary text-xs font-semibold uppercase tracking-wider">
                     Akun Anda
                 </p>
                 <h1 className="mt-2 text-2xl font-semibold tracking-tight">
@@ -62,7 +62,7 @@ export default function Profile({ user, auditLogs, timezones, emailAccounts = []
                     </h2>
                     <Link
                         href="/integrations"
-                        className="inline-flex min-h-11 items-center text-xs font-semibold text-teal-800 hover:underline dark:text-teal-300"
+                        className="st-text-primary inline-flex min-h-10 items-center text-xs font-semibold hover:underline"
                     >
                         Kelola koneksi
                     </Link>

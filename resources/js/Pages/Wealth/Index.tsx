@@ -117,15 +117,10 @@ export default function Index({
     const ledgerError = (assetForm.errors as Record<string, string | undefined>).ledger;
 
     return (
-        <AppLayout>
+        <AppLayout title="Kekayaan & Nilai Bersih" subtitle="Saldo rekening likuid ditambah aset non-tunai dikurangi liabilitas">
             <Head title="Kekayaan & Nilai Bersih" />
 
-            <h1 className="text-2xl font-semibold tracking-tight">
-                Kekayaan dan nilai bersih
-            </h1>
-            <p className="mt-2 text-sm leading-6 ui-muted">
-                Kekayaan bersih menggabungkan saldo rekening likuid dari buku besar dengan valuasi aset non-tunai dikurangi liabilitas. Rekening bank dan e-wallet tidak dihitung ganda.
-            </p>
+            <h1 className="sr-only">Kekayaan dan nilai bersih</h1>
 
             {ledgerError && (
                 <div role="alert" className="ui-alert-error mt-6">
@@ -134,31 +129,31 @@ export default function Index({
             )}
 
             <section aria-labelledby="net-worth-heading" className="ui-card mt-6 overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-5 py-4 dark:border-zinc-800">
+                <div className="st-border flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
                     <h2 id="net-worth-heading" className="text-base font-semibold">
                         Laporan nilai bersih (per {summary.as_of_date})
                     </h2>
-                    <span className="text-lg font-semibold tabular-nums text-teal-800 dark:text-teal-300">
+                    <span className="st-text-primary font-mono text-xl font-semibold tabular-nums">
                         {summary.currency_code} {summary.net_worth}
                     </span>
                 </div>
 
-                <dl className="divide-y divide-stone-200 dark:divide-zinc-800">
-                    <div className="flex justify-between px-5 py-3 text-sm">
+                <dl className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
+                    <div className="st-border flex justify-between px-5 py-3 text-sm">
                         <dt className="ui-muted">Rekening likuid (buku besar)</dt>
-                        <dd className="font-medium tabular-nums">{summary.currency_code} {summary.liquid_accounts}</dd>
+                        <dd className="font-mono font-medium tabular-nums">{summary.currency_code} {summary.liquid_accounts}</dd>
                     </div>
-                    <div className="flex justify-between px-5 py-3 text-sm">
+                    <div className="st-border flex justify-between px-5 py-3 text-sm">
                         <dt className="ui-muted">Aset non-tunai (valuasi terbaru)</dt>
-                        <dd className="font-medium tabular-nums">{summary.currency_code} {summary.tracked_assets}</dd>
+                        <dd className="font-mono font-medium tabular-nums">{summary.currency_code} {summary.tracked_assets}</dd>
                     </div>
-                    <div className="flex justify-between bg-stone-50 px-5 py-3 text-sm dark:bg-zinc-950">
+                    <div className="st-border flex justify-between px-5 py-3 text-sm" style={{ backgroundColor: 'var(--st-surface-low)' }}>
                         <dt className="font-semibold">Total aset</dt>
-                        <dd className="font-semibold tabular-nums">{summary.currency_code} {summary.total_assets}</dd>
+                        <dd className="font-mono font-semibold tabular-nums">{summary.currency_code} {summary.total_assets}</dd>
                     </div>
-                    <div className="flex justify-between px-5 py-3 text-sm">
+                    <div className="st-border flex justify-between px-5 py-3 text-sm">
                         <dt className="ui-muted">Total liabilitas (saldo terbaru)</dt>
-                        <dd className="font-medium tabular-nums">{summary.currency_code} {summary.total_liabilities}</dd>
+                        <dd className="st-text-error font-mono font-medium tabular-nums">{summary.currency_code} {summary.total_liabilities}</dd>
                     </div>
                 </dl>
             </section>
@@ -249,7 +244,7 @@ export default function Index({
                         </ul>
                     )}
 
-                    <form onSubmit={submitAsset} className="mt-5 space-y-3 border-t border-stone-200 pt-4 dark:border-zinc-800" noValidate>
+                    <form onSubmit={submitAsset} className="st-border mt-5 space-y-3 border-t pt-4" noValidate>
                         <h3 className="text-sm font-semibold">Tambah aset non-tunai</h3>
 
                         <div>
@@ -413,7 +408,7 @@ export default function Index({
                         </ul>
                     )}
 
-                    <form onSubmit={submitLiability} className="mt-5 space-y-3 border-t border-stone-200 pt-4 dark:border-zinc-800" noValidate>
+                    <form onSubmit={submitLiability} className="st-border mt-5 space-y-3 border-t pt-4" noValidate>
                         <h3 className="text-sm font-semibold">Tambah liabilitas</h3>
 
                         <div>
@@ -492,7 +487,7 @@ export default function Index({
             </div>
 
             <section aria-labelledby="history-heading" className="ui-card mt-6 overflow-hidden">
-                <div className="border-b border-stone-200 px-5 py-3.5 dark:border-zinc-800">
+                <div className="st-border border-b px-5 py-3.5">
                     <h2 id="history-heading" className="text-base font-semibold">
                         Riwayat nilai bersih
                     </h2>
@@ -505,7 +500,7 @@ export default function Index({
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm">
-                            <thead className="border-b border-stone-200 bg-stone-50 text-xs font-semibold text-stone-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">
+                            <thead className="st-border border-b text-xs font-semibold ui-muted" style={{ backgroundColor: 'var(--st-surface-low)' }}>
                                 <tr>
                                     <th scope="col" className="px-5 py-3">Tanggal</th>
                                     <th scope="col" className="px-5 py-3">Rekening likuid</th>
@@ -514,7 +509,7 @@ export default function Index({
                                     <th scope="col" className="px-5 py-3">Nilai bersih</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-stone-200 dark:divide-zinc-800">
+                            <tbody className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
                                 {history.map((point) => (
                                     <tr key={point.as_of_date}>
                                         <td className="px-5 py-3 font-medium tabular-nums">{point.as_of_date}</td>

@@ -10,6 +10,7 @@ use App\Domains\Reconciliation\Models\ReconciliationMatch;
 use App\Domains\Reports\Services\FinancialReportService;
 use App\Domains\Transactions\Enums\TransactionStatus;
 use App\Domains\Transactions\Enums\TransactionType;
+use App\Domains\Transactions\Models\FinancialAccount;
 use App\Domains\Transactions\Models\Transaction;
 use App\Domains\Wealth\Services\NetWorthService;
 use App\Http\Controllers\Controller;
@@ -117,6 +118,61 @@ final class FoundationStatusController extends Controller
             ->values()
             ->all();
 
+        $periodIncome = Transaction::query()
+            ->forOwner($user)
+            ->counted()
+            ->whereIn('transaction_type', [TransactionType::Income, TransactionType::Refund])
+            ->whereBetween('transaction_date', [$fromDate, $toDate])
+            ->sum('amount');
+
+        $periodExpenses = Transaction::query()
+            ->forOwner($user)
+            ->counted()
+            ->whereIn('transaction_type', [TransactionType::Expense, TransactionType::Fee])
+            ->whereBetween('transaction_date', [$fromDate, $toDate])
+            ->sum('amount');
+
+        $sixMonthCashflow = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $mStart = $today->copy()->startOfMonth()->subMonths($i);
+            $mEnd = $mStart->copy()->endOfMonth();
+            $mIncome = (string) Transaction::query()
+                ->forOwner($user)
+                ->counted()
+                ->whereIn('transaction_type', [TransactionType::Income, TransactionType::Refund])
+                ->whereBetween('transaction_date', [$mStart->toDateString(), $mEnd->toDateString()])
+                ->sum('amount');
+            $mExpense = (string) Transaction::query()
+                ->forOwner($user)
+                ->counted()
+                ->whereIn('transaction_type', [TransactionType::Expense, TransactionType::Fee])
+                ->whereBetween('transaction_date', [$mStart->toDateString(), $mEnd->toDateString()])
+                ->sum('amount');
+            $sixMonthCashflow[] = [
+                'label' => $mStart->locale('id')->translatedFormat('M'),
+                'income' => $mIncome,
+                'expense' => $mExpense,
+                'is_current' => $i === 0,
+            ];
+        }
+
+        $accountSummaries = FinancialAccount::query()
+            ->forOwner($user)
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->limit(6)
+            ->get()
+            ->map(fn (FinancialAccount $a): array => [
+                'id' => $a->id,
+                'name' => $a->name,
+                'account_type' => $a->account_type->value,
+                'account_number_masked' => $a->account_number_masked,
+                'currency_code' => $a->currency_code,
+                'balance' => (string) $a->opening_balance,
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('Foundation/Status', [
             'appName' => (string) config('app.name', 'AI Accountant'),
             'milestone' => 'M14 V1 Release Candidate',
@@ -153,6 +209,15 @@ final class FoundationStatusController extends Controller
                     ->where('status', TransactionStatus::Candidate)
                     ->count(),
             'activePeriod' => $period,
+            'periodFromDate' => $fromDate,
+            'periodToDate' => $toDate,
+            'monthlySummary' => [
+                'income' => (string) $periodIncome,
+                'expense' => (string) $periodExpenses,
+                'net' => bcsub((string) $periodIncome, (string) $periodExpenses, 2),
+            ],
+            'sixMonthCashflow' => $sixMonthCashflow,
+            'accountSummaries' => $accountSummaries,
         ]);
     }
 }

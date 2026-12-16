@@ -49,16 +49,26 @@ final class TransactionWorkspaceController extends Controller
             ->orderBy('name')
             ->get();
 
-        $transactions = Transaction::query()
+        $transactionsPaginator = Transaction::query()
             ->forOwner($user)
             ->with(['financialAccount', 'destinationFinancialAccount', 'category', 'merchant', 'sources', 'journalEntries'])
-            ->latest('id')
-            ->get();
+            ->orderByDesc('transaction_date')
+            ->orderByDesc('id')
+            ->paginate(50)
+            ->withQueryString();
 
         return Inertia::render('Transactions/Index', [
             'financialAccounts' => FinancialAccountResource::collection($accounts)->resolve($request),
             'categories' => CategoryResource::collection($categories)->resolve($request),
-            'transactions' => TransactionResource::collection($transactions)->resolve($request),
+            'transactions' => TransactionResource::collection($transactionsPaginator->items())->resolve($request),
+            'pagination' => [
+                'current_page' => $transactionsPaginator->currentPage(),
+                'last_page' => $transactionsPaginator->lastPage(),
+                'per_page' => $transactionsPaginator->perPage(),
+                'total' => $transactionsPaginator->total(),
+                'from' => $transactionsPaginator->firstItem(),
+                'to' => $transactionsPaginator->lastItem(),
+            ],
             'accountTypes' => array_map(
                 static fn (FinancialAccountType $t): string => $t->value,
                 FinancialAccountType::cases(),

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
+use App\Domains\Reconciliation\Models\ReconciliationMatch;
 use App\Domains\Transactions\Models\FinancialAccount;
 use App\Http\Resources\Identity\UserResource;
 use App\Support\Inertia\EmailHealth;
@@ -49,6 +51,12 @@ class HandleInertiaRequests extends Middleware
                     ->all()
                 : [],
             'emailHealth' => fn (): array => EmailHealth::for($request->user()),
+            'pendingReviewCount' => fn (): int => $request->user()
+                ? ReconciliationMatch::query()
+                    ->forOwner($request->user())
+                    ->where('status', ReconciliationMatchStatus::NeedsReview)
+                    ->count()
+                : 0,
             'googleAuthAvailable' => fn (): bool => (string) config('services.gmail.client_id') !== ''
                 && (string) config('services.gmail.client_secret') !== '',
             'googleRedirectUri' => fn (): string => route('auth.google.callback'),

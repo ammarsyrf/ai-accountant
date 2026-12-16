@@ -12,6 +12,7 @@ export interface ReportsPageProps {
 export default function Index({ report, expenses, transactionSummary }: ReportsPageProps) {
     const [fromDate, setFromDate] = useState(report.period.from_date);
     const [toDate, setToDate] = useState(report.period.to_date);
+    const [activeTab, setActiveTab] = useState<'all' | 'pnl' | 'balance-sheet' | 'cashflow'>('all');
 
     const applyFilter = (e: React.FormEvent) => {
         e.preventDefault();
@@ -19,205 +20,285 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
     };
 
     const currency = report.income_statement.currency;
+    const txNetNum = Number(transactionSummary.net);
 
     return (
-        <AppLayout>
+        <AppLayout title="Laporan Keuangan" subtitle="Ringkasan aktivitas transaksi dan laporan akuntansi periode terpilih">
             <Head title="Laporan Keuangan" />
 
-            <h1 className="text-2xl font-semibold tracking-tight">
-                Laporan keuangan
-            </h1>
-            <p className="mt-2 text-sm leading-6 ui-muted">
-                Tinjau ringkasan aktivitas transaksi dan laporan akuntansi untuk periode yang dipilih.
-            </p>
+            <h1 className="sr-only">Laporan keuangan</h1>
 
-            <form onSubmit={applyFilter} className="ui-card mt-6 flex flex-wrap items-end gap-4 p-4">
-                <div>
-                    <label htmlFor="report-from" className="ui-label text-xs">
-                        Dari tanggal
-                    </label>
-                    <input
-                        id="report-from"
-                        type="date"
-                        value={fromDate}
-                        onChange={(e) => setFromDate(e.target.value)}
-                        className="ui-input mt-1 tabular-nums"
-                    />
-                </div>
-                <div>
-                    <label htmlFor="report-to" className="ui-label text-xs">
-                        Sampai tanggal (per)
-                    </label>
-                    <input
-                        id="report-to"
-                        type="date"
-                        value={toDate}
-                        onChange={(e) => setToDate(e.target.value)}
-                        className="ui-input mt-1 tabular-nums"
-                    />
-                </div>
-                <button type="submit" className="ui-btn-primary">
-                    Perbarui periode
-                </button>
-            </form>
-
-            <section aria-labelledby="activity-heading" className="mt-6 rounded-xl border border-teal-700/40 bg-teal-50/70 p-5 dark:border-teal-400/40 dark:bg-teal-950/40">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h2 id="activity-heading" className="text-base font-semibold">
-                            Aktivitas transaksi
-                        </h2>
-                        <p className="mt-1 text-xs leading-5 ui-muted">
-                            Pemasukan dan pengeluaran terkonfirmasi/terposting · {transactionSummary.count} transaksi dihitung. Transfer internal tidak masuk laba/rugi.
+            <div className="flex flex-col gap-6">
+                {/* Report Integrity Notice (Stitch 09._laporan_keuangan parity) */}
+                <div
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3 text-body-sm"
+                    style={{ backgroundColor: 'var(--st-secondary-container)', color: 'var(--st-on-surface)' }}
+                >
+                    <div className="flex items-center gap-3">
+                        <span className="material-symbols-outlined shrink-0 text-[20px] st-text-primary" aria-hidden="true">fact_check</span>
+                        <p>
+                            Ringkasan aktivitas menghitung seluruh transaksi terkonfirmasi/terposting. Laporan akuntansi di bawah hanya menghitung jurnal berstatus posted.
                         </p>
                     </div>
-                    <Link
-                        href="/transactions"
-                        className="inline-flex min-h-11 items-center text-xs font-semibold text-teal-800 hover:underline dark:text-teal-300"
-                    >
+                    <span className={`${report.balance_sheet.is_balanced ? 'st-badge-success' : 'st-badge-error'} inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-label-sm font-label shrink-0`}>
+                        <span
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: report.balance_sheet.is_balanced ? 'var(--st-success)' : 'var(--st-error)' }}
+                            aria-hidden="true"
+                        />
+                        {report.balance_sheet.is_balanced ? 'Seimbang' : 'Tidak seimbang'}
+                    </span>
+                </div>
+
+                {/* Period Filter Toolbar */}
+                <form onSubmit={applyFilter} className="ui-card flex flex-wrap items-end justify-between gap-4 p-4">
+                    <div className="flex flex-wrap items-end gap-3">
+                        <div>
+                            <label htmlFor="report-from" className="ui-label text-label-md">Dari tanggal</label>
+                            <input
+                                id="report-from"
+                                type="date"
+                                value={fromDate}
+                                onChange={(e) => setFromDate(e.target.value)}
+                                className="ui-input mt-1 min-h-9 tabular-nums"
+                            />
+                        </div>
+                        <div>
+                            <label htmlFor="report-to" className="ui-label text-label-md">Sampai tanggal (per)</label>
+                            <input
+                                id="report-to"
+                                type="date"
+                                value={toDate}
+                                onChange={(e) => setToDate(e.target.value)}
+                                className="ui-input mt-1 min-h-9 tabular-nums"
+                            />
+                        </div>
+                        <button type="submit" className="ui-btn-primary min-h-9 text-label-md">
+                            Perbarui periode
+                        </button>
+                    </div>
+
+                    <Link href="/transactions" className="st-text-primary inline-flex min-h-9 items-center text-label-md font-label hover:underline">
                         Lihat transaksi →
                     </Link>
-                </div>
+                </form>
 
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    {[
-                        ['Pemasukan', transactionSummary.income],
-                        ['Pengeluaran', transactionSummary.expenses],
-                        ['Selisih bersih', transactionSummary.net],
-                    ].map(([label, value]) => (
-                        <div key={label} className="ui-card px-4 py-3">
-                            <p className="text-xs ui-muted">{label}</p>
-                            <p className="mt-1 text-lg font-semibold tabular-nums">
-                                {currency} {Number(value).toLocaleString('id-ID', { maximumFractionDigits: 2 })}
-                            </p>
-                        </div>
-                    ))}
-                </div>
-
-                {transactionSummary.unposted_count > 0 && (
-                    <p className="mt-4 text-xs leading-5 text-teal-950 dark:text-teal-100">
-                        {transactionSummary.unposted_count} transaksi terkonfirmasi belum diposting ke jurnal buku besar. Laporan akuntansi di bawah hanya menghitung jurnal yang sudah diposting.
-                    </p>
-                )}
-            </section>
-
-            <h2 className="mt-8 text-base font-semibold">
-                Laporan akuntansi <span className="text-xs font-normal ui-muted">· khusus jurnal posted</span>
-            </h2>
-
-            <section aria-labelledby="kpi-heading" className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <h2 id="kpi-heading" className="sr-only">Ringkasan keuangan</h2>
-                <div className="ui-card p-4">
-                    <p className="text-xs font-medium ui-muted">Laba Bersih</p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums">
-                        {currency} {report.income_statement.net_income}
-                    </p>
-                </div>
-                <div className="ui-card p-4">
-                    <p className="text-xs font-medium ui-muted">Total Aset (Buku Besar)</p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums">
-                        {currency} {report.balance_sheet.total_assets}
-                    </p>
-                </div>
-                <div className="ui-card p-4">
-                    <p className="text-xs font-medium ui-muted">Kas Akhir</p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums">
-                        {currency} {report.cash_flow.closing_cash}
-                    </p>
-                </div>
-                <div className="ui-card p-4">
-                    <p className="text-xs font-medium ui-muted">Total Kekayaan Bersih</p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums">
-                        {report.net_worth.currency_code} {report.net_worth.net_worth}
-                    </p>
-                </div>
-            </section>
-
-            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <section aria-labelledby="is-heading" className="ui-card p-6">
-                    <h2 id="is-heading" className="text-base font-semibold">
-                        Laporan Laba Rugi ({report.income_statement.from_date} s/d {report.income_statement.to_date})
-                    </h2>
-                    <div className="mt-4 space-y-2 text-sm">
-                        <div className="flex justify-between">
-                            <span className="ui-muted">Total Pendapatan</span>
-                            <span className="font-semibold tabular-nums">{currency} {report.income_statement.total_income}</span>
-                        </div>
-                        <div className="flex justify-between">
-                            <span className="ui-muted">Total Beban</span>
-                            <span className="font-semibold tabular-nums">{currency} {report.income_statement.total_expenses}</span>
-                        </div>
-                        <div className="flex justify-between border-t border-stone-200 pt-2 font-semibold dark:border-zinc-800">
-                            <span>Laba Bersih</span>
-                            <span className="tabular-nums">{currency} {report.income_statement.net_income}</span>
-                        </div>
-                    </div>
-                </section>
-
-                <section aria-labelledby="bs-heading" className="ui-card p-6">
-                    <div className="flex items-center justify-between gap-2">
-                        <h2 id="bs-heading" className="text-base font-semibold">
-                            Neraca (per {report.balance_sheet.as_of_date})
-                        </h2>
-                        <span className="rounded-md border border-teal-700/40 bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-900 dark:border-teal-400/40 dark:bg-teal-950/70 dark:text-teal-200">
-                            {report.balance_sheet.is_balanced ? 'Seimbang' : 'Tidak seimbang'}
+                {/* Top 3 Transaction Activity Summary Cards (Stitch 09 parity) */}
+                <section aria-labelledby="activity-heading" className="flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 id="activity-heading" className="text-title-lg font-title">Aktivitas transaksi</h2>
+                        <span className="text-body-sm ui-muted">
+                            {transactionSummary.count} transaksi dihitung • Transfer internal dikecualikan
                         </span>
                     </div>
-                    <div className="mt-4 space-y-2 text-sm">
-                        <div className="flex justify-between">
-                            <span className="ui-muted">Aset</span>
-                            <span className="font-semibold tabular-nums">{currency} {report.balance_sheet.total_assets}</span>
-                        </div>
-                        <div className="flex justify-between">
-                            <span className="ui-muted">Liabilitas</span>
-                            <span className="font-semibold tabular-nums">{currency} {report.balance_sheet.total_liabilities}</span>
-                        </div>
-                        <div className="flex justify-between">
-                            <span className="ui-muted">Ekuitas (termasuk Laba Ditahan)</span>
-                            <span className="font-semibold tabular-nums">{currency} {report.balance_sheet.total_equity}</span>
-                        </div>
+
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                        <article className="ui-card flex flex-col justify-between gap-2 p-5">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-label-md font-label ui-muted">Total Pemasukan</span>
+                                <span className="material-symbols-outlined text-[20px] st-text-success" aria-hidden="true">arrow_downward</span>
+                            </div>
+                            <p className="font-headline text-headline-lg st-text-success tabular-nums">
+                                {currency} {Number(transactionSummary.income).toLocaleString('id-ID', { maximumFractionDigits: 2 })}
+                            </p>
+                            <span className="text-body-sm ui-muted">{report.period.from_date} s/d {report.period.to_date}</span>
+                        </article>
+
+                        <article className="ui-card flex flex-col justify-between gap-2 p-5">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-label-md font-label ui-muted">Total Pengeluaran</span>
+                                <span className="material-symbols-outlined text-[20px] st-text-error" aria-hidden="true">arrow_upward</span>
+                            </div>
+                            <p className="font-headline text-headline-lg st-text-error tabular-nums">
+                                {currency} {Number(transactionSummary.expenses).toLocaleString('id-ID', { maximumFractionDigits: 2 })}
+                            </p>
+                            <span className="text-body-sm ui-muted">{expenses.categories.length} kategori terpakai</span>
+                        </article>
+
+                        <article className="ui-card flex flex-col justify-between gap-2 p-5">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-label-md font-label ui-muted">Selisih Bersih</span>
+                                <span className={`${txNetNum >= 0 ? 'st-badge-success' : 'st-badge-error'} rounded-full px-2.5 py-0.5 text-label-sm font-label`}>
+                                    {txNetNum >= 0 ? 'Surplus' : 'Defisit'}
+                                </span>
+                            </div>
+                            <p className={`font-headline text-headline-lg tabular-nums ${txNetNum >= 0 ? 'st-text-primary' : 'st-text-error'}`}>
+                                {currency} {Number(transactionSummary.net).toLocaleString('id-ID', { maximumFractionDigits: 2 })}
+                            </p>
+                            <span className="text-body-sm ui-muted">
+                                {transactionSummary.unposted_count > 0
+                                    ? `${transactionSummary.unposted_count} belum diposting ke jurnal`
+                                    : 'Semua transaksi tersinkron'}
+                            </span>
+                        </article>
                     </div>
                 </section>
 
-                <section aria-labelledby="cf-heading" className="ui-card p-6">
-                    <h2 id="cf-heading" className="text-base font-semibold">
-                        Arus Kas
-                    </h2>
-                    <div className="mt-4 space-y-2 text-sm">
-                        <div className="flex justify-between">
-                            <span className="ui-muted">Kas Awal</span>
-                            <span className="tabular-nums">{currency} {report.cash_flow.opening_cash}</span>
+                {/* Accounting Statements Container (Stitch 09 Tabbed Viewer) */}
+                <section aria-labelledby="kpi-heading" className="ui-card overflow-hidden">
+                    <h2 id="kpi-heading" className="sr-only">Ringkasan keuangan</h2>
+
+                    <div className="st-border flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+                        <div className="ui-card-subtle inline-flex flex-wrap items-center gap-1 p-1" role="tablist" aria-label="Jenis Laporan">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === 'all'}
+                                onClick={() => setActiveTab('all')}
+                                className={`rounded-sm px-3 py-1.5 text-label-md font-label transition-colors ${activeTab === 'all' ? 'st-nav-active' : 'st-nav-idle'}`}
+                            >
+                                Semua
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === 'pnl'}
+                                onClick={() => setActiveTab('pnl')}
+                                className={`rounded-sm px-3 py-1.5 text-label-md font-label transition-colors ${activeTab === 'pnl' ? 'st-nav-active' : 'st-nav-idle'}`}
+                            >
+                                Laba Rugi (P&amp;L)
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === 'balance-sheet'}
+                                onClick={() => setActiveTab('balance-sheet')}
+                                className={`rounded-sm px-3 py-1.5 text-label-md font-label transition-colors ${activeTab === 'balance-sheet' ? 'st-nav-active' : 'st-nav-idle'}`}
+                            >
+                                Neraca (Balance Sheet)
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === 'cashflow'}
+                                onClick={() => setActiveTab('cashflow')}
+                                className={`rounded-sm px-3 py-1.5 text-label-md font-label transition-colors ${activeTab === 'cashflow' ? 'st-nav-active' : 'st-nav-idle'}`}
+                            >
+                                Arus Kas (Cashflow)
+                            </button>
                         </div>
-                        <div className="flex justify-between">
-                            <span className="ui-muted">Arus Masuk</span>
-                            <span className="tabular-nums">{currency} {report.cash_flow.inflows}</span>
+
+                        <div className="flex flex-wrap items-center gap-4 text-label-sm ui-muted">
+                            <span>Laba Bersih: <strong className="font-mono text-mono-sm tabular-nums">{currency} {report.income_statement.net_income}</strong></span>
+                            <span>Kekayaan Bersih: <strong className="font-mono text-mono-sm tabular-nums">{report.net_worth.currency_code} {report.net_worth.net_worth}</strong></span>
                         </div>
-                        <div className="flex justify-between">
-                            <span className="ui-muted">Arus Keluar</span>
-                            <span className="tabular-nums">{currency} {report.cash_flow.outflows}</span>
-                        </div>
-                        <div className="flex justify-between border-t border-stone-200 pt-2 font-semibold dark:border-zinc-800">
-                            <span>Kas Akhir</span>
-                            <span className="tabular-nums">{currency} {report.cash_flow.closing_cash}</span>
-                        </div>
+                    </div>
+
+                    <div className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
+                        {/* Laba Rugi */}
+                        {(activeTab === 'all' || activeTab === 'pnl') && (
+                            <section aria-labelledby="is-heading" className="overflow-x-auto">
+                                <div className="flex items-center justify-between px-5 py-3" style={{ backgroundColor: 'var(--st-surface-low)' }}>
+                                    <h3 id="is-heading" className="text-label-md font-label st-text-primary">
+                                        Laporan Laba Rugi ({report.income_statement.from_date} s/d {report.income_statement.to_date})
+                                    </h3>
+                                </div>
+                                <table className="w-full border-collapse text-left">
+                                    <tbody className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
+                                        <tr className="st-border hover:bg-[var(--st-surface-low)]">
+                                            <td className="px-5 py-3 text-body-md">Total Pendapatan</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-success tabular-nums">{currency} {report.income_statement.total_income}</td>
+                                        </tr>
+                                        <tr className="st-border hover:bg-[var(--st-surface-low)]">
+                                            <td className="px-5 py-3 text-body-md">Total Beban</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-error tabular-nums">{currency} {report.income_statement.total_expenses}</td>
+                                        </tr>
+                                        <tr className="st-border font-semibold" style={{ backgroundColor: 'var(--st-surface-low)' }}>
+                                            <td className="px-5 py-3 text-title-md font-title">Laba Bersih</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-primary tabular-nums">{currency} {report.income_statement.net_income}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </section>
+                        )}
+
+                        {/* Neraca */}
+                        {(activeTab === 'all' || activeTab === 'balance-sheet') && (
+                            <section aria-labelledby="bs-heading" className="overflow-x-auto">
+                                <div className="flex items-center justify-between px-5 py-3" style={{ backgroundColor: 'var(--st-surface-low)' }}>
+                                    <h3 id="bs-heading" className="text-label-md font-label st-text-primary">
+                                        Neraca (per {report.balance_sheet.as_of_date})
+                                    </h3>
+                                    <span className="text-label-sm ui-muted">Total Aset = Liabilitas + Ekuitas</span>
+                                </div>
+                                <table className="w-full border-collapse text-left">
+                                    <tbody className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
+                                        <tr className="st-border hover:bg-[var(--st-surface-low)]">
+                                            <td className="px-5 py-3 text-body-md">Aset</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md tabular-nums">{currency} {report.balance_sheet.total_assets}</td>
+                                        </tr>
+                                        <tr className="st-border hover:bg-[var(--st-surface-low)]">
+                                            <td className="px-5 py-3 text-body-md">Liabilitas</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-error tabular-nums">{currency} {report.balance_sheet.total_liabilities}</td>
+                                        </tr>
+                                        <tr className="st-border font-semibold" style={{ backgroundColor: 'var(--st-surface-low)' }}>
+                                            <td className="px-5 py-3 text-title-md font-title">Ekuitas (termasuk Laba Ditahan)</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-primary tabular-nums">{currency} {report.balance_sheet.total_equity}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </section>
+                        )}
+
+                        {/* Arus Kas */}
+                        {(activeTab === 'all' || activeTab === 'cashflow') && (
+                            <section aria-labelledby="cf-heading" className="overflow-x-auto">
+                                <div className="flex items-center justify-between px-5 py-3" style={{ backgroundColor: 'var(--st-surface-low)' }}>
+                                    <h3 id="cf-heading" className="text-label-md font-label st-text-primary">Arus Kas</h3>
+                                </div>
+                                <table className="w-full border-collapse text-left">
+                                    <tbody className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
+                                        <tr className="st-border hover:bg-[var(--st-surface-low)]">
+                                            <td className="px-5 py-3 text-body-md">Kas Awal</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md tabular-nums">{currency} {report.cash_flow.opening_cash}</td>
+                                        </tr>
+                                        <tr className="st-border hover:bg-[var(--st-surface-low)]">
+                                            <td className="px-5 py-3 text-body-md">Arus Masuk</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-success tabular-nums">{currency} {report.cash_flow.inflows}</td>
+                                        </tr>
+                                        <tr className="st-border hover:bg-[var(--st-surface-low)]">
+                                            <td className="px-5 py-3 text-body-md">Arus Keluar</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-error tabular-nums">{currency} {report.cash_flow.outflows}</td>
+                                        </tr>
+                                        <tr className="st-border font-semibold" style={{ backgroundColor: 'var(--st-surface-low)' }}>
+                                            <td className="px-5 py-3 text-title-md font-title">Kas Akhir</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-primary tabular-nums">{currency} {report.cash_flow.closing_cash}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </section>
+                        )}
                     </div>
                 </section>
 
-                <section aria-labelledby="exp-heading" className="ui-card p-6">
-                    <h2 id="exp-heading" className="text-base font-semibold">
-                        Pengeluaran per kategori ({currency} {expenses.total_expenses})
-                    </h2>
+                {/* Expense Breakdown Table */}
+                <section aria-labelledby="exp-heading" className="ui-card overflow-hidden">
+                    <div className="st-border flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5">
+                        <h2 id="exp-heading" className="text-title-lg font-title">
+                            Pengeluaran per kategori ({currency} {Number(expenses.total_expenses).toLocaleString('id-ID', { maximumFractionDigits: 2 })})
+                        </h2>
+                    </div>
                     {expenses.categories.length === 0 ? (
-                        <p className="mt-4 text-sm ui-muted">Belum ada pengeluaran terkonfirmasi atau terposting pada periode ini.</p>
+                        <p className="p-5 text-body-md ui-muted">Belum ada pengeluaran terkonfirmasi atau terposting pada periode ini.</p>
                     ) : (
-                        <ul className="mt-4 space-y-2 text-sm">
-                            {expenses.categories.map((cat) => (
-                                <li key={cat.category_name} className="flex justify-between">
-                                    <span>{cat.category_name} ({cat.count})</span>
-                                    <span className="font-semibold tabular-nums">{currency} {cat.total}</span>
-                                </li>
-                            ))}
-                        </ul>
+                        <table className="w-full border-collapse text-left">
+                            <thead className="st-border border-b" style={{ backgroundColor: 'var(--st-surface-low)' }}>
+                                <tr>
+                                    <th scope="col" className="px-5 py-3 text-label-md font-label ui-muted">Kategori</th>
+                                    <th scope="col" className="px-5 py-3 text-right text-label-md font-label ui-muted">Nominal</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
+                                {expenses.categories.map((cat) => (
+                                    <tr key={cat.category_name} className="st-border hover:bg-[var(--st-surface-low)]">
+                                        <td className="px-5 py-3 text-body-md">{cat.category_name} ({cat.count})</td>
+                                        <td className="px-5 py-3 text-right font-mono text-mono-md tabular-nums">
+                                            {currency} {Number(cat.total).toLocaleString('id-ID', { maximumFractionDigits: 2 })}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
                     )}
                 </section>
             </div>
