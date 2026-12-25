@@ -248,6 +248,16 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                             </p>
                         )}
 
+                        <a
+                            href="https://saweria.co/zenerie"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex min-h-9 w-full items-center justify-between gap-2 rounded-lg border border-[var(--st-outline-variant)] bg-[var(--st-surface-lowest)] px-2.5 py-1.5 text-xs font-medium text-[var(--st-on-surface-variant)] transition-colors hover:bg-[var(--st-surface-low)] hover:text-[var(--st-on-surface)]"
+                        >
+                            <span>Dukung via Saweria</span>
+                            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">open_in_new</span>
+                        </a>
+
                         <form onSubmit={handleLogout}>
                             <button
                                 type="submit"
@@ -286,6 +296,16 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                                 {hideAmounts ? 'visibility' : 'visibility_off'}
                             </span>
                         </button>
+                        <a
+                            href="https://saweria.co/zenerie"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="Dukung pengembangan via Saweria"
+                            title="Dukung via Saweria"
+                            className="ui-btn-secondary h-9 w-9 min-h-9 px-0"
+                        >
+                            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">volunteer_activism</span>
+                        </a>
                         <form onSubmit={handleLogout}>
                             <button
                                 type="submit"
