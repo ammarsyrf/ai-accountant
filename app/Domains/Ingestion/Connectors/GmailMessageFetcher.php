@@ -297,7 +297,8 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
 
     private function htmlToText(string $html): string
     {
-        $withBreaks = (string) preg_replace('/<(br|\/p|\/div|\/tr|\/li|\/h[1-6])[^>]*>/i', "\n", $html);
+        $withoutNoise = (string) preg_replace('/<(style|script)\b[^>]*>.*?<\/\1>/is', ' ', $html);
+        $withBreaks = (string) preg_replace('/<(br|\/p|\/div|\/tr|\/li|\/h[1-6])[^>]*>/i', "\n", $withoutNoise);
         $text = (string) strip_tags($withBreaks);
         $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = (string) preg_replace('/[ \t\r]+/', ' ', $text);
