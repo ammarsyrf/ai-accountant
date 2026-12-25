@@ -1,0 +1,33 @@
+# CHANGELOGS — AI Accountant
+
+Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
+
+## Status Produksi Saat Ini
+- **URL**: `https://ai-accountant.zenerie.my.id`
+- **Folder Server**: `/home/zeneriem/ai-accountant` (bukan git repo; deploy via tarball SCP + `composer install --no-dev` + `php artisan optimize:clear`)
+- **Database Produksi**: `zeneriem_accountant` (`localhost`, PHP `8.5.14`, 28 migrasi sukses, `SenderRegistrySeeder` ter-seed)
+- **Google OAuth Client**: `AI-Accountant` (`ai-accountant-517317`) sudah terdaftar `https://ai-accountant.zenerie.my.id` (JS origin), `/auth/google/callback`, dan `/api/v1/integrations/oauth/gmail/callback`
+- **Belum Selesai di Produksi**: Cron job cPanel untuk `schedule:run` & `queue:work` belum dipasang.
+- **Perubahan Lokal Belum Di-commit**: `FinancialAssistantService.php`, `ExpenseCommand.php`, `AssistantWorkspaceController.php`, `FloatingAiBuddy.tsx`, `Assistant/Index.tsx`, `ReconciliationService.php` (auto-link `payment_method`), `format.ts` (`email_message` label), `routes/console.php` (`withoutOverlapping(2)`), `routes/web.php`, `AssistantExpenseChatTest.php` (sudah ikut ter-upload saat deploy awal, belum di-commit ke git).
+
+---
+
+## 2026-12-25
+- **`c50c548`** — Redesign halaman `/login` & `/register` jadi **Google-only** (`AuthLayout.tsx`, `Login.tsx`, `Register.tsx`, `GoogleAuthButton.tsx`), hapus panel gelap & blok metadata `DECIMAL(20,2) Ledger` / `Pemilik Tunggal Localhost`, tambah toggle **Terang/Gelap**, hapus eyebrow uppercase, selaraskan test (`Login.test.tsx`, `Assistant/__tests__/Index.test.tsx`).
+  - Verifikasi: Vitest **14/14 file (15/15 test)**, `npm run build` exit `0`, `GoogleAuthTest` **3 passed (41 assertions)**, kontras WCAG AA `>= 9.35:1`.
+- Deploy awal ke DomaiNesia (`/home/zeneriem/ai-accountant`), pasang `.htaccess` (`DirectoryIndex public/index.php`, `Options -Indexes`, blokir dotfile/folder sensitif, rewrite ke `public/index.php`), symlink `build -> public/build` dan `favicon.svg -> public/favicon.svg`, `migrate --force` (28 migrasi), `SenderRegistrySeeder`, dan verifikasi `/login`, `/register`, `/build/manifest.json`, `/favicon.svg` HTTP `200`, `/.env` HTTP `403`.
+- Tambah redirect URI produksi & JavaScript origin di Google Cloud Console untuk memperbaiki `Error 400: redirect_uri_mismatch`.
+- Tambah rule wajib `.agents/rules/deploy-workflow.md` (`edit lokal → testing → git commit & push → deploy`).
+
+## 2026-12-16
+- **`c8fe456`** — Tambah `public/favicon.svg` & `BrandLogo.tsx`, tile icon sidebar rounded `h-8 w-8`, sidebar collapsible (`248px` ↔ `76px`) dengan burger icon, header mobile responsive, dan urutkan `/reconciliation` berdasarkan `COALESCE(extraction_items.transaction_date, transactions.transaction_date) DESC`.
+- **`678fa64`** — Terapkan token desain Stitch (`Jost`, `Instrument Sans`, `Source Code Pro`, `Material Symbols Outlined`, `--text-*`), badge angka `pendingReviewCount` di sidebar, rombak `Status.tsx` (tabel Transaksi Terbaru), `Reconciliation/Index.tsx` (master-detail), `Planning/Index.tsx`, `Reports/Index.tsx`, perbaiki redraw Chart.js & ikon kotak `TransactionIcon.tsx`, perbaiki layout `items-start` di `Accounting` & `Transactions`, tambah pagination server-side **50 data/halaman** di `/transactions` & `/reconciliation`.
+- **`ee368fa`** — Perbaiki parser Gmail (`BcaJournalParser`, `JagoPaymentParser`, `OcbcCardAlertParser`, dll.), aktifkan Gemini `gemini-3.5-flash-lite`, auto-sync 1 menit (`routes/console.php`), backfill 90 hari, dan UI/UX overhaul.
+
+## 2026-12-15 s/d 2026-12-07
+- **`6fbf29e`** — Enkripsi kolom sensitif, cascade FK hard delete, `sender_registry`, dan model domain MVP.
+- **`3b8bed3`** — Reconnect alur Gmail → transaksi end-to-end.
+- **`1e2b1e6`** — Role, dashboard Chart.js, modal catat transaksi cepat, ekstraksi email transaksi Gmail.
+- **`d3c368b`** — M9–M14 (rekonsiliasi, impor CSV, laporan, anggaran, asisten AI, QA V1).
+- **`0382a67`** — M1–M8 (identity, accounting double-entry, transaksi, wealth, integrasi, ingestion, dokumen, AI engine).
+- **`ffd19a8`** — README awal AI Accountant.
