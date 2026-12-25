@@ -8,6 +8,7 @@ use App\Domains\Integrations\Enums\IntegrationProvider;
 use App\Domains\Integrations\Exceptions\IntegrationException;
 use App\Domains\Integrations\Models\ConnectedAccount;
 use App\Domains\Integrations\Services\ConnectorRegistry;
+use App\Domains\Integrations\Services\GmailWatchService;
 use App\Domains\Integrations\Services\IntegrationService;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Integrations\ConnectedAccountResource;
@@ -83,6 +84,7 @@ final class IntegrationController extends Controller
         string $provider,
         ConnectorRegistry $registry,
         IntegrationService $service,
+        GmailWatchService $watchService,
     ): JsonResponse|RedirectResponse {
         if (! IntegrationProvider::isOAuthEmailProvider($provider)) {
             throw new IntegrationException("Unsupported OAuth provider: {$provider}.");
@@ -133,6 +135,10 @@ final class IntegrationController extends Controller
             payload: $payload,
             request: $request,
         );
+
+        if ($account->provider === IntegrationProvider::Gmail) {
+            $watchService->register($account);
+        }
 
         if ($request->expectsJson()) {
             return ApiResponse::success([
