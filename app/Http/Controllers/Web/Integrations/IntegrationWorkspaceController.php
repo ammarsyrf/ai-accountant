@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Web\Integrations;
 
+use App\Domains\Integrations\Enums\ConnectionStatus;
+use App\Domains\Integrations\Enums\SyncRunStatus;
+use App\Domains\Integrations\Jobs\SyncConnectedAccountJob;
 use App\Domains\Integrations\Models\ConnectedAccount;
 use App\Domains\Integrations\Models\SyncRun;
 use App\Domains\Integrations\Services\IntegrationService;
@@ -54,9 +57,27 @@ final class IntegrationWorkspaceController extends Controller
         $user = $request->user();
         Gate::forUser($user)->authorize('update', $connectedAccount);
 
-        $service->queueSync($user, $connectedAccount, $request);
+        if ($connectedAccount->status !== ConnectionStatus::Active) {
+            return back()->with('status', "Akun {$connectedAccount->display_name} belum aktif.");
+        }
 
-        return back()->with('status', "Sync queued for {$connectedAccount->display_name}.");
+        $correlationId = $request->attributes->get('correlation_id');
+        $syncRun = SyncRun::query()->create([
+            'connected_account_id' => $connectedAccount->id,
+            'status' => SyncRunStatus::Queued,
+            'correlation_id' => is_string($correlationId) ? $correlationId : null,
+        ]);
+
+        // Run inline so manual sync finishes immediately on shared hosting without waiting for cron queue:work.
+        SyncConnectedAccountJob::dispatchSync($syncRun->id);
+        $syncRun->refresh();
+
+        return back()->with(
+            'status',
+            $syncRun->status === SyncRunStatus::Completed
+                ? "Sinkronisasi {$connectedAccount->display_name} selesai ({$syncRun->items_scanned} dipindai, {$syncRun->items_processed} baru)."
+                : "Sinkronisasi {$connectedAccount->display_name} gagal: ".($syncRun->error_message ?? 'periksa log.'),
+        );
     }
 
     public function disconnect(

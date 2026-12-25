@@ -238,18 +238,21 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
     private function extractBody(array $payload): ?string
     {
         $plain = $this->findPartBody($payload, 'text/plain');
-        if ($plain !== null && trim($plain) !== '') {
-            return mb_substr(trim($plain), 0, self::MAX_BODY_CHARS);
+        $plainText = $plain !== null ? trim($plain) : '';
+        // Some banks (e.g. PasporBCA) send placeholder "-" in text/plain while the real receipt is in text/html.
+        if (mb_strlen($plainText) >= 20) {
+            return mb_substr($plainText, 0, self::MAX_BODY_CHARS);
         }
 
         $html = $this->findPartBody($payload, 'text/html');
         if ($html !== null && trim($html) !== '') {
             $text = $this->htmlToText($html);
-
-            return $text === '' ? null : mb_substr($text, 0, self::MAX_BODY_CHARS);
+            if ($text !== '') {
+                return mb_substr($text, 0, self::MAX_BODY_CHARS);
+            }
         }
 
-        return null;
+        return $plainText === '' ? null : mb_substr($plainText, 0, self::MAX_BODY_CHARS);
     }
 
     /**
