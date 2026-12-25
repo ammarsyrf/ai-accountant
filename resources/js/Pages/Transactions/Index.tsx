@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import TransactionIcon from '@/Components/TransactionIcon';
 import AppLayout from '@/Layouts/AppLayout';
 import { amountPrefix, amountToneClass, labelAccountType, labelSources, labelStatus, labelType } from '@/lib/format';
-import { t } from '@/lib/i18n';
+import { formatMoney, t } from '@/lib/i18n';
 import { maskAmount, useHideAmounts } from '@/lib/privacy';
 import type { SharedInertiaProps } from '@/types/identity';
 import type {
@@ -546,7 +546,7 @@ export default function Index({
                                                 </div>
                                                 <div className="flex shrink-0 items-center gap-2">
                                                     <span className="text-sm font-semibold tabular-nums">
-                                                        {acc.currency_code} {acc.ledger_balance}
+                                                        {formatMoney(acc.ledger_balance, acc.currency_code, activeLocale)}
                                                     </span>
                                                     <button
                                                         type="button"
