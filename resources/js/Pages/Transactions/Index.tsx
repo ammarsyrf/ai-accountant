@@ -41,6 +41,17 @@ export default function Index({
     todayUtc,
 }: TransactionsPageProps) {
     const [reversingId, setReversingId] = useState<number | null>(null);
+    const [editingId, setEditingId] = useState<number | null>(null);
+    const [savingEdit, setSavingEdit] = useState(false);
+    const [editForm, setEditForm] = useState({
+        description: '',
+        amount: '',
+        transaction_date: '',
+        financial_account_id: '',
+        category_id: '',
+        external_reference: '',
+        notes: '',
+    });
     const [selectedId, setSelectedId] = useState<number | null>(() => {
         if (typeof window === 'undefined') {
             return null;
@@ -727,6 +738,7 @@ export default function Index({
                     onClick={() => {
                         setSelectedId(null);
                         setReversingId(null);
+                        setEditingId(null);
                     }}
                 >
                     <aside
@@ -738,13 +750,14 @@ export default function Index({
                     >
                         <div className="flex items-center justify-between">
                             <h2 id="transaction-detail-title" className="text-lg font-semibold">
-                                Detail transaksi
+                                Detail transaksi #{selectedTransaction.id}
                             </h2>
                             <button
                                 type="button"
                                 onClick={() => {
                                     setSelectedId(null);
                                     setReversingId(null);
+                                    setEditingId(null);
                                 }}
                                 aria-label="Tutup detail"
                                 className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-2xl text-stone-600 hover:bg-stone-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
@@ -771,32 +784,178 @@ export default function Index({
                             {maskAmount(`${selectedTransaction.currency_code} ${Number(selectedTransaction.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}
                         </p>
 
-                        <dl className="mt-6 space-y-2 text-sm">
-                            {[
-                                ['Deskripsi', selectedTransaction.description],
-                                ['Kategori', selectedTransaction.category_name ?? (selectedTransaction.transaction_type === 'transfer' ? 'Pemindahan dana' : 'Belum dikategorikan')],
-                                ['Tipe', labelType(selectedTransaction.transaction_type)],
-                                ['Rekening', selectedTransaction.financial_account_name ?? 'Belum ditetapkan'],
-                                ...(selectedTransaction.destination_financial_account_name ? [['Tujuan', selectedTransaction.destination_financial_account_name]] : []),
-                                ['Status', labelStatus(selectedTransaction.status)],
-                                ['Sumber', labelSources(selectedTransaction.sources)],
-                                ...(selectedTransaction.notes ? [['Catatan', selectedTransaction.notes]] : []),
-                            ].map(([label, value]) => (
-                                <div key={label} className="ui-card-subtle flex justify-between gap-4 px-4 py-3">
-                                    <dt className="ui-muted">{label}</dt>
-                                    <dd className="max-w-[65%] break-words text-right font-medium">{value}</dd>
-                                </div>
-                            ))}
-                        </dl>
-
-                        {(selectedTransaction.status === 'confirmed' || selectedTransaction.status === 'candidate') && (
-                            <button
-                                type="button"
-                                onClick={() => postTransaction(selectedTransaction.id)}
-                                className="ui-btn-primary mt-6 w-full"
+                        {editingId === selectedTransaction.id ? (
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    setSavingEdit(true);
+                                    router.put(
+                                        `/transactions/${selectedTransaction.id}`,
+                                        {
+                                            description: editForm.description || null,
+                                            amount: editForm.amount || undefined,
+                                            transaction_date: editForm.transaction_date || undefined,
+                                            financial_account_id: editForm.financial_account_id ? Number(editForm.financial_account_id) : null,
+                                            category_id: editForm.category_id ? Number(editForm.category_id) : null,
+                                            external_reference: editForm.external_reference || null,
+                                            notes: editForm.notes || null,
+                                        },
+                                        {
+                                            preserveScroll: true,
+                                            onSuccess: () => setEditingId(null),
+                                            onFinish: () => setSavingEdit(false),
+                                        },
+                                    );
+                                }}
+                                className="mt-6 space-y-3"
                             >
-                                Posting ke buku besar
-                            </button>
+                                <div>
+                                    <label htmlFor="tx-edit-desc" className="ui-label">Deskripsi</label>
+                                    <input
+                                        id="tx-edit-desc"
+                                        type="text"
+                                        value={editForm.description}
+                                        onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
+                                        className="ui-input mt-1"
+                                    />
+                                </div>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label htmlFor="tx-edit-amount" className="ui-label">Nominal ({selectedTransaction.currency_code})</label>
+                                        <input
+                                            id="tx-edit-amount"
+                                            type="number"
+                                            step="0.01"
+                                            min="0.01"
+                                            required
+                                            value={editForm.amount}
+                                            onChange={(e) => setEditForm((f) => ({ ...f, amount: e.target.value }))}
+                                            className="ui-input mt-1 font-mono tabular-nums"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="tx-edit-date" className="ui-label">Tanggal</label>
+                                        <input
+                                            id="tx-edit-date"
+                                            type="date"
+                                            required
+                                            value={editForm.transaction_date}
+                                            onChange={(e) => setEditForm((f) => ({ ...f, transaction_date: e.target.value }))}
+                                            className="ui-input mt-1 font-mono tabular-nums"
+                                        />
+                                    </div>
+                                </div>
+                                <div>
+                                    <label htmlFor="tx-edit-account" className="ui-label">Rekening</label>
+                                    <select
+                                        id="tx-edit-account"
+                                        value={editForm.financial_account_id}
+                                        onChange={(e) => setEditForm((f) => ({ ...f, financial_account_id: e.target.value }))}
+                                        className="ui-select mt-1"
+                                    >
+                                        <option value="">Belum ditetapkan</option>
+                                        {financialAccounts.map((acc) => (
+                                            <option key={acc.id} value={String(acc.id)}>{acc.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label htmlFor="tx-edit-category" className="ui-label">Kategori</label>
+                                    <select
+                                        id="tx-edit-category"
+                                        value={editForm.category_id}
+                                        onChange={(e) => setEditForm((f) => ({ ...f, category_id: e.target.value }))}
+                                        className="ui-select mt-1"
+                                    >
+                                        <option value="">Tanpa kategori</option>
+                                        {categories.map((cat) => (
+                                            <option key={cat.id} value={String(cat.id)}>{cat.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label htmlFor="tx-edit-ref" className="ui-label">Referensi Eksternal</label>
+                                    <input
+                                        id="tx-edit-ref"
+                                        type="text"
+                                        value={editForm.external_reference}
+                                        onChange={(e) => setEditForm((f) => ({ ...f, external_reference: e.target.value }))}
+                                        className="ui-input mt-1 font-mono"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="tx-edit-notes" className="ui-label">Catatan</label>
+                                    <textarea
+                                        id="tx-edit-notes"
+                                        rows={3}
+                                        value={editForm.notes}
+                                        onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))}
+                                        className="ui-input mt-1 min-h-20"
+                                    />
+                                </div>
+                                <div className="flex gap-2 pt-2">
+                                    <button type="button" onClick={() => setEditingId(null)} className="ui-btn-secondary flex-1">
+                                        Batal
+                                    </button>
+                                    <button type="submit" disabled={savingEdit} className="ui-btn-primary flex-1">
+                                        {savingEdit ? 'Menyimpan...' : 'Simpan'}
+                                    </button>
+                                </div>
+                            </form>
+                        ) : (
+                            <>
+                                <dl className="mt-6 space-y-2 text-sm">
+                                    {[
+                                        ['Deskripsi', selectedTransaction.description],
+                                        ['Kategori', selectedTransaction.category_name ?? (selectedTransaction.transaction_type === 'transfer' ? 'Pemindahan dana' : 'Belum dikategorikan')],
+                                        ['Tipe', labelType(selectedTransaction.transaction_type)],
+                                        ['Rekening', selectedTransaction.financial_account_name ?? 'Belum ditetapkan'],
+                                        ...(selectedTransaction.destination_financial_account_name ? [['Tujuan', selectedTransaction.destination_financial_account_name]] : []),
+                                        ['Status', labelStatus(selectedTransaction.status)],
+                                        ['Sumber', labelSources(selectedTransaction.sources)],
+                                        ['Referensi', selectedTransaction.external_reference ?? '—'],
+                                        ...(selectedTransaction.notes ? [['Catatan', selectedTransaction.notes]] : []),
+                                    ].map(([label, value]) => (
+                                        <div key={label} className="ui-card-subtle flex justify-between gap-4 px-4 py-3">
+                                            <dt className="ui-muted">{label}</dt>
+                                            <dd className="max-w-[65%] break-words text-right font-medium">{value}</dd>
+                                        </div>
+                                    ))}
+                                </dl>
+
+                                {(selectedTransaction.status === 'confirmed' || selectedTransaction.status === 'candidate') && (
+                                    <div className="mt-6 space-y-2.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setEditForm({
+                                                    description: selectedTransaction.description ?? '',
+                                                    amount: selectedTransaction.amount ?? '',
+                                                    transaction_date: selectedTransaction.transaction_date ?? '',
+                                                    financial_account_id: selectedTransaction.financial_account_id ? String(selectedTransaction.financial_account_id) : '',
+                                                    category_id: selectedTransaction.category_id ? String(selectedTransaction.category_id) : '',
+                                                    external_reference: selectedTransaction.external_reference ?? '',
+                                                    notes: selectedTransaction.notes ?? '',
+                                                });
+                                                setEditingId(selectedTransaction.id);
+                                            }}
+                                            className="ui-btn-secondary w-full"
+                                        >
+                                            Edit transaksi
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => postTransaction(selectedTransaction.id)}
+                                            className="ui-btn-primary w-full"
+                                        >
+                                            Posting ke buku besar
+                                        </button>
+                                        <p className="text-xs leading-5 ui-muted">
+                                            Mengunci transaksi menjadi jurnal double-entry resmi. Setelah diposting tidak bisa diedit langsung (koreksi lewat reversal).
+                                        </p>
+                                    </div>
+                                )}
+                            </>
                         )}
 
                         {selectedTransaction.status === 'posted' && (
