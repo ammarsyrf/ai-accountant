@@ -27,6 +27,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class TransactionWorkspaceController extends Controller
 {
@@ -203,5 +204,57 @@ final class TransactionWorkspaceController extends Controller
         $postingService->reverse($user, $transaction, $request->string('reason')->toString());
 
         return back()->with('status', 'Transaction reversed.');
+    }
+
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $filename = 'transaksi-'.now($user->timezone ?: 'Asia/Jakarta')->format('Y-m-d').'.csv';
+
+        return response()->streamDownload(static function () use ($user): void {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+
+            fputcsv($out, ['date', 'type', 'status', 'description', 'merchant', 'category', 'account', 'currency', 'amount', 'reference']);
+
+            $safeCell = static function (?string $value): string {
+                $str = (string) ($value ?? '');
+                if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                    return "'".$str;
+                }
+
+                return $str;
+            };
+
+            Transaction::query()
+                ->with(['merchant', 'category', 'financialAccount'])
+                ->forOwner($user)
+                ->orderByDesc('transaction_date')
+                ->orderByDesc('id')
+                ->chunk(200, static function ($rows) use ($out, $safeCell): void {
+                    foreach ($rows as $txn) {
+                        fputcsv($out, [
+                            $txn->transaction_date?->toDateString() ?? '',
+                            $txn->transaction_type->value,
+                            $txn->status->value,
+                            $safeCell($txn->description),
+                            $safeCell($txn->merchant?->name),
+                            $safeCell($txn->category?->name),
+                            $safeCell($txn->financialAccount?->name),
+                            $txn->currency_code,
+                            (string) $txn->amount,
+                            $safeCell($txn->external_reference),
+                        ]);
+                    }
+                });
+
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 }

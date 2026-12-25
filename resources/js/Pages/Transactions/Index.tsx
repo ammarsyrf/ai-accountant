@@ -213,6 +213,9 @@ export default function Index({
                     {financialAccounts.length} rekening terhubung • {transactions.length} transaksi tersimpan
                 </p>
                 <div className="flex shrink-0 flex-wrap gap-2">
+                    <a href="/transactions/export.csv" className="ui-btn-secondary text-xs">
+                        Export CSV
+                    </a>
                     <a href="#accounts-heading" className="ui-btn-secondary text-xs">
                         + Tambah rekening ({financialAccounts.length})
                     </a>

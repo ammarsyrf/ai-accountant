@@ -84,3 +84,39 @@ it('falls back to OpenRouter when Gemini returns 429 in assistant chat and inclu
     expect($result['assistant_message']->model)->toBe('openrouter:openrouter/auto');
     expect($result['assistant_message']->content)->toContain('Rp 0');
 });
+
+it('exports owner-scoped CSV safely and protects assistant conversation deletion', function (): void {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+
+    Transaction::query()->create([
+        'user_id' => $owner->id,
+        'transaction_type' => TransactionType::Expense,
+        'status' => TransactionStatus::Confirmed,
+        'transaction_date' => '2026-12-25',
+        'description' => '=SUM(A1)',
+        'amount' => '12000.00',
+        'currency_code' => 'IDR',
+    ]);
+    Transaction::query()->create([
+        'user_id' => $other->id,
+        'transaction_type' => TransactionType::Expense,
+        'status' => TransactionStatus::Confirmed,
+        'transaction_date' => '2026-12-25',
+        'description' => 'Other User Secret',
+        'amount' => '99000.00',
+        'currency_code' => 'IDR',
+    ]);
+
+    $response = $this->actingAs($owner)->get('/transactions/export.csv')->assertOk();
+    $csv = $response->streamedContent();
+    expect($csv)->toContain("'=SUM(A1)");
+    expect($csv)->not->toContain('Other User Secret');
+
+    $assistant = app(FinancialAssistantService::class);
+    $conv = $assistant->createConversation($owner, 'Private Thread');
+
+    $this->actingAs($other)->delete("/assistant/conversations/{$conv->id}")->assertForbidden();
+    $this->actingAs($owner)->delete("/assistant/conversations/{$conv->id}")->assertRedirect();
+    expect($conv->fresh())->toBeNull();
+});

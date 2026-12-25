@@ -50,6 +50,7 @@ Route::middleware('guest')->group(function (): void {
 
 Route::middleware('auth')->group(function (): void {
     Route::get('/transactions', [TransactionWorkspaceController::class, 'index'])->name('transactions.index');
+    Route::get('/transactions/export.csv', [TransactionWorkspaceController::class, 'exportCsv'])->name('transactions.export');
     Route::post('/transactions/accounts', [TransactionWorkspaceController::class, 'storeAccount'])->name('transactions.accounts.store');
     Route::put('/transactions/accounts/{financialAccount}', [TransactionWorkspaceController::class, 'updateAccount'])->name('transactions.accounts.update');
     Route::post('/transactions', [TransactionWorkspaceController::class, 'storeTransaction'])->name('transactions.store');
@@ -105,8 +106,9 @@ Route::middleware('auth')->group(function (): void {
     Route::patch('/planning/bills/{billId}', [PlanningWorkspaceController::class, 'updateBillStatus'])->name('planning.bills.update');
 
     Route::get('/assistant', [AssistantWorkspaceController::class, 'index'])->name('assistant.index');
-    Route::post('/assistant/ask', [AssistantWorkspaceController::class, 'ask'])->name('assistant.ask');
-    Route::post('/assistant/chat', [AssistantWorkspaceController::class, 'chat'])->name('assistant.chat');
+    Route::post('/assistant/ask', [AssistantWorkspaceController::class, 'ask'])->middleware('throttle:20,1')->name('assistant.ask');
+    Route::post('/assistant/chat', [AssistantWorkspaceController::class, 'chat'])->middleware('throttle:20,1')->name('assistant.chat');
+    Route::delete('/assistant/conversations/{aiConversation}', [AssistantWorkspaceController::class, 'destroyConversation'])->name('assistant.conversations.destroy');
 
     Route::get('/accounting', [AccountingOverviewController::class, 'index'])->name('accounting.index');
     Route::post('/accounting/accounts', [AccountingOverviewController::class, 'storeAccount'])->name('accounting.accounts.store');

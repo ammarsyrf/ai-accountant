@@ -1,4 +1,5 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
 import type { AiConversationDto } from '@/types/assistant';
@@ -44,12 +45,28 @@ function renderMessageContent(content: string) {
 
 export default function Index({ conversations }: AssistantPageProps) {
     const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
+    const [searchQuery, setSearchQuery] = useState('');
     const activeConversation = conversations[0] ?? null;
 
     const askForm = useForm({
         conversation_id: activeConversation ? activeConversation.id : '',
         question: '',
     });
+
+    const filteredConversations = conversations.filter((conv) => {
+        const needle = searchQuery.trim().toLowerCase();
+        if (needle === '') return true;
+        return conv.title.toLowerCase().includes(needle)
+            || conv.messages.some((m) => m.content.toLowerCase().includes(needle));
+    });
+
+    const startNewConversation = () => {
+        askForm.setData('conversation_id', '');
+    };
+
+    const deleteConversation = (id: number) => {
+        router.delete(`/assistant/conversations/${id}`, { preserveScroll: true });
+    };
 
     const submitQuestion = (e: React.FormEvent) => {
         e.preventDefault();
@@ -109,19 +126,47 @@ export default function Index({ conversations }: AssistantPageProps) {
             </section>
 
             <section aria-labelledby="history-heading" className="ui-card mt-6 p-6">
-                <h2 id="history-heading" className="text-base font-semibold">
-                    Riwayat percakapan ({conversations.length})
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 id="history-heading" className="text-base font-semibold">
+                        Riwayat percakapan ({filteredConversations.length})
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <input
+                            type="search"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Cari percakapan..."
+                            aria-label="Cari percakapan"
+                            className="ui-input min-h-9 w-48 py-1 text-xs"
+                        />
+                        <button
+                            type="button"
+                            onClick={startNewConversation}
+                            className="ui-btn-secondary min-h-9 px-3 py-1 text-xs"
+                        >
+                            + Percakapan baru
+                        </button>
+                    </div>
+                </div>
 
-                {conversations.length === 0 ? (
+                {filteredConversations.length === 0 ? (
                     <p className="mt-4 text-sm ui-muted">
                         Belum ada percakapan. Ajukan pertanyaan pertama Anda di atas.
                     </p>
                 ) : (
                     <div className="mt-4 space-y-6">
-                        {conversations.map((conv) => (
+                        {filteredConversations.map((conv) => (
                             <div key={conv.id} className="ui-card-subtle p-4 sm:p-5">
-                                <h3 className="text-sm font-semibold">{conv.title}</h3>
+                                <div className="flex items-center justify-between gap-2">
+                                    <h3 className="text-sm font-semibold">{conv.title}</h3>
+                                    <button
+                                        type="button"
+                                        onClick={() => deleteConversation(conv.id)}
+                                        className="text-xs font-medium text-red-700 hover:underline dark:text-red-300"
+                                    >
+                                        Hapus
+                                    </button>
+                                </div>
                                 <ul className="mt-4 space-y-4">
                                     {conv.messages.map((msg) => (
                                         <li

@@ -96,4 +96,15 @@ final class AssistantWorkspaceController extends Controller
 
         return back()->with('status', 'Assistant answered using grounded financial records.');
     }
+
+    public function destroyConversation(Request $request, AiConversation $aiConversation): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        abort_unless($aiConversation->isOwnedBy($user), 403);
+
+        $aiConversation->delete();
+
+        return back()->with('status', 'Percakapan dihapus.');
+    }
 }

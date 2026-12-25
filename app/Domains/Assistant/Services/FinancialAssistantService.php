@@ -10,6 +10,7 @@ use App\Domains\AI\Services\AiBudgetGuard;
 use App\Domains\Assistant\Models\AiConversation;
 use App\Domains\Assistant\Models\AiMessage;
 use App\Domains\Identity\Services\AuditLogger;
+use App\Domains\Ingestion\Services\EmailCategoryResolver;
 use App\Domains\Transactions\Enums\TransactionType;
 use App\Domains\Transactions\Models\FinancialAccount;
 use App\Domains\Transactions\Models\Transaction;
@@ -27,6 +28,7 @@ final class FinancialAssistantService
         private readonly AuditLogger $audit,
         private readonly ExpenseCommand $expenseCommand,
         private readonly TransactionService $transactions,
+        private readonly EmailCategoryResolver $categoryResolver,
     ) {}
 
     public function createConversation(User $owner, string $title, ?Request $request = null): AiConversation
@@ -101,6 +103,15 @@ final class FinancialAssistantService
             ];
             if ($matchedAccount !== null) {
                 $payload['financial_account_id'] = $matchedAccount->id;
+            }
+            $categoryId = $this->categoryResolver->resolve(
+                owner: $owner,
+                type: $command['type'],
+                merchant: $command['description'],
+                description: $command['description'],
+            );
+            if ($categoryId !== null) {
+                $payload['category_id'] = $categoryId;
             }
 
             $transaction = $this->transactions->createManual($owner, $payload);
