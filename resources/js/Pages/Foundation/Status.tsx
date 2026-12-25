@@ -496,7 +496,7 @@ export default function Status({
                                 <div>
                                     <h2 className="text-[15px] font-semibold" style={{ fontFamily: 'var(--font-body)' }}>Koneksi Email</h2>
                                     <p className="text-xs ui-muted">
-                                        {emailConnected ? 'Auto-sync aktif tiap 1 menit' : 'Perlu koneksi ulang'}
+                                        {emailConnected ? 'Auto-sync otomatis aktif' : 'Perlu koneksi ulang'}
                                     </p>
                                 </div>
                                 <span className={`${emailConnected ? 'st-badge-success' : 'st-badge-warning'} inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium`}>

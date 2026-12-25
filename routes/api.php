@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Identity\AuditLogController;
 use App\Http\Controllers\Api\V1\Imports\ImportController;
 use App\Http\Controllers\Api\V1\Ingestion\IngestionController;
+use App\Http\Controllers\Api\V1\Integrations\GmailWebhookController;
 use App\Http\Controllers\Api\V1\Integrations\IntegrationController;
 use App\Http\Controllers\Api\V1\Planning\PlanningController;
 use App\Http\Controllers\Api\V1\Reconciliation\ReconciliationController;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
     Route::get('/health', HealthController::class)->name('api.v1.health');
+    Route::post('/integrations/gmail/webhook', GmailWebhookController::class)->name('api.v1.integrations.gmail.webhook');
 
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/auth/user', [AuthController::class, 'user'])->name('api.v1.auth.user');

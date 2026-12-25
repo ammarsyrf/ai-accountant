@@ -203,7 +203,7 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
             {/* Footer Status & Controls */}
             <div className={`st-border flex flex-col gap-2.5 border-t pt-4 ${collapsed ? 'items-center px-0' : 'px-2'}`}>
                 <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between gap-2'}`}>
-                    <div className="flex items-center gap-2" title={emailConnected ? 'Gmail Otomatis 1m' : 'Cek koneksi email'}>
+                    <div className="flex items-center gap-2" title={emailConnected ? 'Gmail Auto-sync aktif' : 'Cek koneksi email'}>
                         <span
                             role="status"
                             aria-label={emailConnected ? 'Sinkronisasi email aktif' : 'Sinkronisasi email perlu perhatian'}
@@ -214,7 +214,7 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                     </div>
                     {!collapsed && (
                         <span className="text-[11px] ui-muted">
-                            {emailConnected ? 'Otomatis 1m' : 'Cek koneksi'}
+                            {emailConnected ? 'Auto-sync' : 'Cek koneksi'}
                         </span>
                     )}
                 </div>

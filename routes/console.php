@@ -16,3 +16,9 @@ Schedule::command('accountant:sync-emails')
     ->everyMinute()
     ->withoutOverlapping(2)
     ->runInBackground();
+
+// Renew Gmail Pub/Sub watch before Google's 7-day expiration (no-op until GMAIL_PUBSUB_TOPIC is set).
+Schedule::command('accountant:gmail-watch-renew')
+    ->dailyAt('03:15')
+    ->withoutOverlapping(5)
+    ->runInBackground();

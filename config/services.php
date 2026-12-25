@@ -39,6 +39,8 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI', 'http://localhost:8000/api/v1/integrations/oauth/gmail/callback'),
+        'pubsub_topic' => env('GMAIL_PUBSUB_TOPIC'),
+        'pubsub_webhook_token' => env('GMAIL_PUBSUB_WEBHOOK_TOKEN'),
     ],
 
     'outlook' => [
