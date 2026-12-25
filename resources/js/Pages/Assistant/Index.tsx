@@ -106,12 +106,19 @@ export default function Index({ conversations }: AssistantPageProps) {
                 </form>
 
                 <div className="mt-3 flex flex-wrap gap-2" aria-label="Contoh pertanyaan cepat">
+                    <button
+                        type="button"
+                        onClick={() => askForm.setData('question', 'Evaluasi keuangan bulan ini: bandingkan pengeluaran vs bulan lalu, cek budget di atas 80%, tagihan jatuh tempo/telat, anomali, dan beri 2 saran hemat singkat.')}
+                        className="rounded-full border border-teal-600/40 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-900 transition-colors hover:bg-teal-100 dark:border-teal-400/40 dark:bg-teal-500/15 dark:text-teal-100"
+                    >
+                        ✨ Evaluasi bulan ini
+                    </button>
                     {[
                         'beli kopi 15k pakai cash',
+                        'beli bakso 25k kemarin',
                         'terima gaji 5jt',
-                        'Ringkasan pengeluaran bulan ini dibanding bulan lalu',
-                        'Tagihan apa yang akan jatuh tempo atau telat?',
-                        'Apakah ada anomali atau biaya ganda?',
+                        'top up gopay 100k dari bca',
+                        'batal',
                     ].map((prompt) => (
                         <button
                             key={prompt}

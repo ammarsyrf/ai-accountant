@@ -120,3 +120,50 @@ it('exports owner-scoped CSV safely and protects assistant conversation deletion
     $this->actingAs($owner)->delete("/assistant/conversations/{$conv->id}")->assertRedirect();
     expect($conv->fresh())->toBeNull();
 });
+
+it('supports yesterday date, transfer drafts, and undo of the latest unposted draft', function (): void {
+    $owner = User::factory()->create();
+    app(AccountingBootstrapper::class)->bootstrapOwner($owner);
+    $bcaCoa = ChartOfAccount::query()->forOwner($owner)->where('code', '1120')->value('id');
+    $walletCoa = ChartOfAccount::query()->forOwner($owner)->where('code', '1130')->value('id');
+
+    $bca = FinancialAccount::query()->create([
+        'user_id' => $owner->id,
+        'chart_of_account_id' => $bcaCoa,
+        'name' => 'BCA Utama',
+        'institution' => 'BCA',
+        'account_type' => FinancialAccountType::Bank,
+        'currency_code' => 'IDR',
+        'opening_balance' => '500000.00',
+        'is_active' => true,
+    ]);
+    $gopay = FinancialAccount::query()->create([
+        'user_id' => $owner->id,
+        'chart_of_account_id' => $walletCoa,
+        'name' => 'GoPay',
+        'institution' => 'GoPay',
+        'account_type' => FinancialAccountType::EWallet,
+        'currency_code' => 'IDR',
+        'opening_balance' => '0.00',
+        'is_active' => true,
+    ]);
+
+    $assistant = app(FinancialAssistantService::class);
+    $conv = $assistant->createConversation($owner, 'Advanced Commands');
+
+    $assistant->ask($owner, $conv, 'beli bakso 25k kemarin');
+    $bakso = Transaction::query()->forOwner($owner)->where('description', 'bakso')->first();
+    expect($bakso)->not->toBeNull();
+    expect($bakso->transaction_date->toDateString())->toBe(now($owner->timezone ?: 'Asia/Jakarta')->subDay()->toDateString());
+
+    $assistant->ask($owner, $conv, 'top up gopay 100k dari bca');
+    $transfer = Transaction::query()->forOwner($owner)->where('transaction_type', TransactionType::Transfer)->first();
+    expect($transfer)->not->toBeNull();
+    expect($transfer->amount)->toBe('100000.00');
+    expect($transfer->financial_account_id)->toBe($bca->id);
+    expect($transfer->destination_financial_account_id)->toBe($gopay->id);
+
+    $assistant->ask($owner, $conv, 'batal');
+    expect($transfer->fresh())->toBeNull();
+    expect($bakso->fresh())->not->toBeNull();
+});

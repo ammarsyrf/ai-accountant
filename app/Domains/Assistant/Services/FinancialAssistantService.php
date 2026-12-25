@@ -11,6 +11,7 @@ use App\Domains\Assistant\Models\AiConversation;
 use App\Domains\Assistant\Models\AiMessage;
 use App\Domains\Identity\Services\AuditLogger;
 use App\Domains\Ingestion\Services\EmailCategoryResolver;
+use App\Domains\Transactions\Enums\TransactionStatus;
 use App\Domains\Transactions\Enums\TransactionType;
 use App\Domains\Transactions\Models\FinancialAccount;
 use App\Domains\Transactions\Models\Transaction;
@@ -81,7 +82,71 @@ final class FinancialAssistantService
         ]);
 
         $command = $this->expenseCommand->parse($trimmedQuestion);
-        if ($command !== null) {
+        $transferCommand = $command === null ? $this->expenseCommand->parseTransfer($trimmedQuestion) : null;
+        if ($this->expenseCommand->parseUndo($trimmedQuestion)) {
+            $recentDraft = Transaction::query()
+                ->forOwner($owner)
+                ->whereIn('status', [TransactionStatus::Candidate, TransactionStatus::Confirmed])
+                ->where('created_at', '>=', now()->subMinutes(10))
+                ->orderByDesc('id')
+                ->first();
+
+            if ($recentDraft instanceof Transaction) {
+                $desc = $recentDraft->description;
+                $amt = number_format((float) $recentDraft->amount, 0, ',', '.');
+                $deletedId = $recentDraft->id;
+                $recentDraft->delete();
+
+                $this->audit->record(
+                    action: 'assistant.draft_undone',
+                    actor: $owner,
+                    newValues: ['deleted_transaction_id' => $deletedId, 'description' => $desc],
+                    request: $request,
+                );
+
+                $answerText = "Dibatalkan: draft transaksi #{$deletedId} ({$desc} — Rp {$amt}) sudah dihapus.";
+            } else {
+                $answerText = 'Tidak ada draft transaksi terbaru (10 menit terakhir) yang belum diposting untuk dibatalkan.';
+            }
+            $modelUsed = 'undo-command';
+            $tokensUsed = 0;
+            $grounded = ['citations' => []];
+        } elseif ($transferCommand !== null) {
+            Gate::forUser($owner)->authorize('create', Transaction::class);
+            $activeAccounts = FinancialAccount::query()
+                ->forOwner($owner)
+                ->where('is_active', true)
+                ->get(['id', 'name', 'institution']);
+            $matchAccount = static function (string $hint) use ($activeAccounts): ?FinancialAccount {
+                $needle = mb_strtolower($hint);
+
+                return $activeAccounts->first(static fn (FinancialAccount $a): bool => str_contains(mb_strtolower($a->name), $needle)
+                    || ($a->institution !== null && str_contains(mb_strtolower($a->institution), $needle)));
+            };
+            $fromAcc = $matchAccount($transferCommand['from_hint']);
+            $toAcc = $matchAccount($transferCommand['to_hint']);
+            $txDate = now($owner->timezone ?: 'Asia/Jakarta')->addDays($transferCommand['date_offset'])->toDateString();
+
+            if ($fromAcc === null || $toAcc === null || $fromAcc->id === $toAcc->id) {
+                $answerText = "Belum bisa mencatat transfer karena akun '{$transferCommand['from_hint']}' atau '{$transferCommand['to_hint']}' tidak ditemukan / sama.";
+                $modelUsed = 'transfer-command-help';
+            } else {
+                $transaction = $this->transactions->createManual($owner, [
+                    'transaction_type' => TransactionType::Transfer,
+                    'transaction_date' => $txDate,
+                    'description' => "Transfer {$fromAcc->name} ke {$toAcc->name}",
+                    'amount' => $transferCommand['amount'],
+                    'financial_account_id' => $fromAcc->id,
+                    'destination_financial_account_id' => $toAcc->id,
+                    'auto_post' => false,
+                ]);
+                $answerText = 'Sudah dicatat (transfer): '.$transaction->description.' — Rp '.number_format((float) $transaction->amount, 0, ',', '.')
+                    .' pada '.$transaction->transaction_date->toDateString().'. Belum diposting ke buku besar.';
+                $modelUsed = 'transfer-command';
+            }
+            $tokensUsed = 0;
+            $grounded = ['citations' => []];
+        } elseif ($command !== null) {
             Gate::forUser($owner)->authorize('create', Transaction::class);
             $matchedAccount = null;
             if ($command['account_hint'] !== null) {
@@ -96,7 +161,7 @@ final class FinancialAssistantService
 
             $payload = [
                 'transaction_type' => $command['type'],
-                'transaction_date' => now($owner->timezone ?: 'Asia/Jakarta')->toDateString(),
+                'transaction_date' => now($owner->timezone ?: 'Asia/Jakarta')->addDays($command['date_offset'])->toDateString(),
                 'description' => $command['description'],
                 'amount' => $command['amount'],
                 'auto_post' => false,
