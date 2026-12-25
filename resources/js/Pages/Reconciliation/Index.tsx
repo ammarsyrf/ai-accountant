@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import type { ReconciliationMatchItemDto } from '@/types/reconciliation';
@@ -109,11 +109,40 @@ export default function Index({ matches, pagination }: ReconciliationPageProps) 
         return `${Math.round(num * 100)}%`;
     };
 
+    const getMatchDate = (match: ReconciliationMatchItemDto): string | null =>
+        match.extraction_item?.transaction_date
+        ?? match.source_transaction?.transaction_date
+        ?? match.matched_transaction?.transaction_date
+        ?? match.extraction_item?.source_received_at?.slice(0, 10)
+        ?? null;
+
     const getMatchTitle = (match: ReconciliationMatchItemDto): string => {
         if (match.extraction_item?.merchant) {
             return match.extraction_item.merchant;
         }
+        if (match.extraction_item?.description) {
+            return match.extraction_item.description;
+        }
+        if (match.source_transaction?.merchant_name) {
+            return match.source_transaction.merchant_name;
+        }
+        if (match.matched_transaction?.merchant_name) {
+            return match.matched_transaction.merchant_name;
+        }
+        if (match.matched_transaction?.description) {
+            return match.matched_transaction.description;
+        }
+        if (match.extraction_item?.source_subject) {
+            return match.extraction_item.source_subject;
+        }
         return MATCH_LABELS[match.match_type] ?? match.match_type;
+    };
+
+    const TYPE_LABELS: Record<string, string> = {
+        expense: 'Pengeluaran',
+        income: 'Pemasukan',
+        transfer: 'Transfer',
+        refund: 'Refund',
     };
 
     return (
@@ -246,9 +275,14 @@ export default function Index({ matches, pagination }: ReconciliationPageProps) 
                                                             {getMatchTitle(match)}
                                                         </p>
                                                         <p className="mt-0.5 text-body-sm ui-muted tabular-nums">
-                                                            {formatDateId(match.extraction_item?.transaction_date ?? null)}
+                                                            {formatDateId(getMatchDate(match))}
                                                             {primaryRef ? ` • Kandidat #${primaryRef}` : ''}
                                                         </p>
+                                                        {(match.extraction_item?.source_subject || match.extraction_item?.description) && (
+                                                            <p className="mt-0.5 truncate text-body-sm ui-muted">
+                                                                {match.extraction_item?.description || match.extraction_item?.source_subject}
+                                                            </p>
+                                                        )}
                                                     </div>
                                                     <span className="shrink-0 font-mono text-mono-md font-semibold tabular-nums">
                                                         {match.extraction_item
@@ -309,31 +343,169 @@ export default function Index({ matches, pagination }: ReconciliationPageProps) 
                                             </div>
                                         )}
 
-                                        <div className="ui-card-subtle grid grid-cols-1 gap-4 p-4 sm:grid-cols-2">
-                                            <div>
-                                                <span className="block text-label-sm font-label ui-muted">Tanggal Ekstraksi</span>
-                                                <span className="mt-0.5 block font-mono text-mono-sm tabular-nums">
-                                                    {formatDateId(selectedReview.extraction_item?.transaction_date ?? null)}
-                                                </span>
+                                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                                            {/* Left: New / Incoming Item */}
+                                            <div className="ui-card-subtle flex flex-col gap-3 p-4">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="text-label-md font-label">Data baru (email / ekstraksi)</span>
+                                                    {selectedReview.extraction_item && (
+                                                        <span className="font-mono text-mono-sm font-semibold tabular-nums">
+                                                            {formatCurrency(selectedReview.extraction_item.currency, selectedReview.extraction_item.amount)}
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                <dl className="grid grid-cols-1 gap-2.5 text-body-sm">
+                                                    <div>
+                                                        <dt className="text-label-sm ui-muted">Merchant / Keterangan</dt>
+                                                        <dd className="mt-0.5 font-medium">
+                                                            {selectedReview.extraction_item?.merchant || selectedReview.source_transaction?.merchant_name || '—'}
+                                                            {selectedReview.extraction_item?.description && selectedReview.extraction_item.description !== selectedReview.extraction_item.merchant && (
+                                                                <span className="block font-normal ui-muted">{selectedReview.extraction_item.description}</span>
+                                                            )}
+                                                        </dd>
+                                                    </div>
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <div>
+                                                            <dt className="text-label-sm ui-muted">Tanggal</dt>
+                                                            <dd className="mt-0.5 font-mono text-mono-sm tabular-nums">
+                                                                {formatDateId(selectedReview.extraction_item?.transaction_date ?? selectedReview.source_transaction?.transaction_date ?? null)}
+                                                            </dd>
+                                                        </div>
+                                                        <div>
+                                                            <dt className="text-label-sm ui-muted">Tipe</dt>
+                                                            <dd className="mt-0.5">
+                                                                {TYPE_LABELS[selectedReview.extraction_item?.transaction_type ?? selectedReview.source_transaction?.transaction_type ?? ''] ?? '—'}
+                                                            </dd>
+                                                        </div>
+                                                    </div>
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <div>
+                                                            <dt className="text-label-sm ui-muted">Metode / Rekening</dt>
+                                                            <dd className="mt-0.5">{selectedReview.extraction_item?.payment_method || selectedReview.source_transaction?.account_name || '—'}</dd>
+                                                        </div>
+                                                        <div>
+                                                            <dt className="text-label-sm ui-muted">Kategori</dt>
+                                                            <dd className="mt-0.5">{selectedReview.extraction_item?.suggested_category || selectedReview.source_transaction?.category_name || '—'}</dd>
+                                                        </div>
+                                                    </div>
+                                                    <div>
+                                                        <dt className="text-label-sm ui-muted">Referensi Eksternal</dt>
+                                                        <dd className="mt-0.5 break-all font-mono text-mono-sm">
+                                                            {selectedReview.extraction_item?.reference || selectedReview.source_transaction?.external_reference || '—'}
+                                                        </dd>
+                                                    </div>
+                                                    {(selectedReview.extraction_item?.source_subject || selectedReview.extraction_item?.source_sender || selectedReview.extraction_item?.document_name) && (
+                                                        <div className="st-border border-t pt-2.5">
+                                                            <dt className="text-label-sm ui-muted">Sumber Bukti</dt>
+                                                            <dd className="mt-0.5 space-y-0.5">
+                                                                {selectedReview.extraction_item.source_subject && (
+                                                                    <p className="font-medium break-words">{selectedReview.extraction_item.source_subject}</p>
+                                                                )}
+                                                                {selectedReview.extraction_item.source_sender && (
+                                                                    <p className="text-body-sm ui-muted break-all">Dari: {selectedReview.extraction_item.source_sender}</p>
+                                                                )}
+                                                                {selectedReview.extraction_item.source_received_at && (
+                                                                    <p className="font-mono text-mono-sm ui-muted tabular-nums">
+                                                                        Diterima: {new Date(selectedReview.extraction_item.source_received_at).toLocaleString('id-ID')}
+                                                                    </p>
+                                                                )}
+                                                                {selectedReview.extraction_item.document_name && (
+                                                                    <p className="text-body-sm ui-muted break-all">Dokumen: {selectedReview.extraction_item.document_name}</p>
+                                                                )}
+                                                                {selectedReview.extraction_item.source_snippet && (
+                                                                    <p className="mt-1 rounded border border-[var(--st-outline-variant)] bg-[var(--st-surface-lowest)] p-2 text-body-sm ui-muted break-words">
+                                                                        {selectedReview.extraction_item.source_snippet}
+                                                                    </p>
+                                                                )}
+                                                            </dd>
+                                                        </div>
+                                                    )}
+                                                </dl>
                                             </div>
-                                            <div className="min-w-0">
-                                                <span className="block text-label-sm font-label ui-muted">Referensi Eksternal</span>
-                                                <span className="mt-0.5 block break-all font-mono text-mono-sm">
-                                                    {selectedReview.extraction_item?.reference ?? '—'}
-                                                </span>
+
+                                            {/* Right: Existing Matched Transaction */}
+                                            <div className="ui-card-subtle flex flex-col gap-3 p-4">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="text-label-md font-label">
+                                                        Transaksi tercatat {selectedReview.matched_transaction_id ? `#${selectedReview.matched_transaction_id}` : ''}
+                                                    </span>
+                                                    {selectedReview.matched_transaction && (
+                                                        <span className="font-mono text-mono-sm font-semibold tabular-nums">
+                                                            {formatCurrency(selectedReview.matched_transaction.currency_code, selectedReview.matched_transaction.amount)}
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                {selectedReview.matched_transaction ? (
+                                                    <dl className="grid grid-cols-1 gap-2.5 text-body-sm">
+                                                        <div>
+                                                            <dt className="text-label-sm ui-muted">Merchant / Keterangan</dt>
+                                                            <dd className="mt-0.5 font-medium">
+                                                                {selectedReview.matched_transaction.merchant_name || selectedReview.matched_transaction.description || '—'}
+                                                                {selectedReview.matched_transaction.description && selectedReview.matched_transaction.description !== selectedReview.matched_transaction.merchant_name && (
+                                                                    <span className="block font-normal ui-muted">{selectedReview.matched_transaction.description}</span>
+                                                                )}
+                                                            </dd>
+                                                        </div>
+                                                        <div className="grid grid-cols-2 gap-2">
+                                                            <div>
+                                                                <dt className="text-label-sm ui-muted">Tanggal</dt>
+                                                                <dd className="mt-0.5 font-mono text-mono-sm tabular-nums">
+                                                                    {formatDateId(selectedReview.matched_transaction.transaction_date)}
+                                                                </dd>
+                                                            </div>
+                                                            <div>
+                                                                <dt className="text-label-sm ui-muted">Tipe</dt>
+                                                                <dd className="mt-0.5">
+                                                                    {TYPE_LABELS[selectedReview.matched_transaction.transaction_type] ?? selectedReview.matched_transaction.transaction_type}
+                                                                </dd>
+                                                            </div>
+                                                        </div>
+                                                        <div className="grid grid-cols-2 gap-2">
+                                                            <div>
+                                                                <dt className="text-label-sm ui-muted">Rekening</dt>
+                                                                <dd className="mt-0.5">{selectedReview.matched_transaction.account_name || 'Belum ditetapkan'}</dd>
+                                                            </div>
+                                                            <div>
+                                                                <dt className="text-label-sm ui-muted">Kategori</dt>
+                                                                <dd className="mt-0.5">{selectedReview.matched_transaction.category_name || '—'}</dd>
+                                                            </div>
+                                                        </div>
+                                                        <div>
+                                                            <dt className="text-label-sm ui-muted">Referensi Eksternal</dt>
+                                                            <dd className="mt-0.5 break-all font-mono text-mono-sm">
+                                                                {selectedReview.matched_transaction.external_reference || '—'}
+                                                            </dd>
+                                                        </div>
+                                                        <div className="st-border border-t pt-2.5">
+                                                            <Link
+                                                                href={`/transactions?transaction=${selectedReview.matched_transaction.id}`}
+                                                                className="st-text-primary inline-flex items-center gap-1 text-label-md font-semibold hover:underline"
+                                                            >
+                                                                <span>Lihat transaksi #{selectedReview.matched_transaction.id}</span>
+                                                                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+                                                            </Link>
+                                                        </div>
+                                                    </dl>
+                                                ) : (
+                                                    <p className="text-body-sm ui-muted">
+                                                        Detail transaksi kandidat belum tersedia.
+                                                    </p>
+                                                )}
                                             </div>
-                                            <div>
-                                                <span className="block text-label-sm font-label ui-muted">Tingkat Kecocokan</span>
-                                                <span className="mt-0.5 block font-mono text-mono-sm tabular-nums">
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center justify-between gap-2 text-body-sm ui-muted">
+                                            <span>
+                                                Tingkat kecocokan:{' '}
+                                                <span className="font-mono font-semibold text-[var(--st-on-surface)] tabular-nums">
                                                     {formatConfidence(selectedReview.confidence)}
                                                 </span>
-                                            </div>
-                                            <div>
-                                                <span className="block text-label-sm font-label ui-muted">Transaksi Utama</span>
-                                                <span className="mt-0.5 block font-mono text-mono-sm tabular-nums">
-                                                    {selectedReview.matched_transaction_id ? `#${selectedReview.matched_transaction_id}` : '—'}
-                                                </span>
-                                            </div>
+                                            </span>
+                                            <span>
+                                                Kandidat: <span className="font-mono tabular-nums">{selectedReview.candidate_transaction_ids.map((id) => `#${id}`).join(', ') || '—'}</span>
+                                            </span>
                                         </div>
 
                                         <footer className="st-border flex flex-wrap items-center justify-end gap-2 border-t pt-4">

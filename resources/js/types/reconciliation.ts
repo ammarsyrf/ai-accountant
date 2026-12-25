@@ -1,3 +1,17 @@
+export interface ReconciliationTransactionSummaryDto {
+    id: number;
+    transaction_type: string;
+    transaction_date: string | null;
+    amount: string | null;
+    currency_code: string;
+    description: string | null;
+    status: string;
+    external_reference: string | null;
+    merchant_name: string | null;
+    account_name: string | null;
+    category_name: string | null;
+}
+
 export interface ReconciliationMatchItemDto {
     id: number;
     extraction_item_id: number | null;
@@ -13,9 +27,20 @@ export interface ReconciliationMatchItemDto {
         id: number;
         transaction_type: string;
         merchant: string | null;
+        description?: string | null;
         transaction_date: string | null;
         amount: string | null;
         currency: string;
+        payment_method?: string | null;
+        payment_status?: string | null;
+        suggested_category?: string | null;
         reference: string | null;
+        source_subject?: string | null;
+        source_sender?: string | null;
+        source_snippet?: string | null;
+        source_received_at?: string | null;
+        document_name?: string | null;
     } | null;
+    matched_transaction?: ReconciliationTransactionSummaryDto | null;
+    source_transaction?: ReconciliationTransactionSummaryDto | null;
 }

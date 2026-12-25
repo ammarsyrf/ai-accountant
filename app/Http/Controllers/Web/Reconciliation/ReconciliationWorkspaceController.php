@@ -23,11 +23,22 @@ final class ReconciliationWorkspaceController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        $relations = [
+            'extractionItem.extractionResult.sourceMessage',
+            'extractionItem.extractionResult.document',
+            'matchedTransaction.financialAccount',
+            'matchedTransaction.category',
+            'matchedTransaction.merchant',
+            'sourceTransaction.financialAccount',
+            'sourceTransaction.category',
+            'sourceTransaction.merchant',
+        ];
+
         $reviewQueue = ReconciliationMatch::query()
             ->select('reconciliation_matches.*')
             ->leftJoin('extraction_items', 'extraction_items.id', '=', 'reconciliation_matches.extraction_item_id')
             ->leftJoin('transactions', 'transactions.id', '=', 'reconciliation_matches.matched_transaction_id')
-            ->with('extractionItem')
+            ->with($relations)
             ->where('reconciliation_matches.user_id', $user->id)
             ->where('reconciliation_matches.status', ReconciliationMatchStatus::NeedsReview)
             ->orderByRaw('COALESCE(extraction_items.transaction_date, transactions.transaction_date) DESC')
@@ -38,7 +49,7 @@ final class ReconciliationWorkspaceController extends Controller
             ->select('reconciliation_matches.*')
             ->leftJoin('extraction_items', 'extraction_items.id', '=', 'reconciliation_matches.extraction_item_id')
             ->leftJoin('transactions', 'transactions.id', '=', 'reconciliation_matches.matched_transaction_id')
-            ->with('extractionItem')
+            ->with($relations)
             ->where('reconciliation_matches.user_id', $user->id)
             ->where('reconciliation_matches.status', '!=', ReconciliationMatchStatus::NeedsReview)
             ->orderByRaw('COALESCE(extraction_items.transaction_date, transactions.transaction_date) DESC')
