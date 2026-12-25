@@ -80,7 +80,7 @@ test('Phase 3: SenderRegistrySeeder seeds active senders and GmailMessageFetcher
 
         return str_contains($q, 'from:ocbc.id')
             && str_contains($q, 'from:gojek.com')
-            && str_contains($q, 'newer_than:30d')
+            && str_contains($q, 'newer_than:90d')
             && ! str_contains($q, 'inactive.example.com');
     });
 });

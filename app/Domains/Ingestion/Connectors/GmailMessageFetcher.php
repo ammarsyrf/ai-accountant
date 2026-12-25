@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Http;
 
 final class GmailMessageFetcher implements EmailMessageFetcherContract
 {
-    private const INITIAL_LOOKBACK = '30d';
+    private const INITIAL_LOOKBACK = '90d';
 
     private const MAX_BODY_CHARS = 20000;
 

@@ -63,7 +63,7 @@ test('K-01: GmailMessageFetcher queries only provider domains and EmailRelevance
     Http::assertSent(function ($request): bool {
         $q = (string) ($request->data()['q'] ?? '');
 
-        return str_contains($q, 'from:bca.co.id') && str_contains($q, 'newer_than:30d');
+        return str_contains($q, 'from:bca.co.id') && str_contains($q, 'newer_than:90d');
     });
 
     $filter = app(EmailRelevanceFilter::class);
