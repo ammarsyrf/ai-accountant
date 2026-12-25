@@ -114,7 +114,10 @@ final class SenderRegistrySeeder extends Seeder
         foreach ($senders as $sender) {
             SenderRegistry::query()->firstOrCreate(
                 ['slug' => $sender['slug']],
-                $sender,
+                [
+                    ...$sender,
+                    'trust_status' => SenderRegistry::TRUST_TRUSTED,
+                ],
             );
         }
     }

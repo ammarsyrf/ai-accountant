@@ -4,10 +4,21 @@ declare(strict_types=1);
 
 namespace App\Domains\Ingestion\Models;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
 final class SenderRegistry extends Model
 {
+    public const TRUST_DISCOVERED = 'discovered';
+
+    public const TRUST_VERIFIED = 'verified';
+
+    public const TRUST_TRUSTED = 'trusted';
+
+    public const TRUST_SUSPICIOUS = 'suspicious';
+
+    public const TRUST_REJECTED = 'rejected';
+
     protected $table = 'sender_registry';
 
     protected $fillable = [
@@ -19,6 +30,10 @@ final class SenderRegistry extends Model
         'parser_class',
         'parser_version',
         'is_active',
+        'trust_status',
+        'trust_verified_at',
+        'trust_verified_by',
+        'trust_notes',
     ];
 
     /**
@@ -31,7 +46,59 @@ final class SenderRegistry extends Model
             'subject_patterns' => 'array',
             'parser_version' => 'integer',
             'is_active' => 'boolean',
+            'trust_verified_at' => 'datetime',
         ];
+    }
+
+    public function isTrusted(): bool
+    {
+        return $this->is_active && $this->trust_status === self::TRUST_TRUSTED;
+    }
+
+    public function isBlocked(): bool
+    {
+        return in_array($this->trust_status, [self::TRUST_SUSPICIOUS, self::TRUST_REJECTED], true);
+    }
+
+    public function markTrusted(User $owner, ?string $notes = null): self
+    {
+        if ($this->trust_status === self::TRUST_REJECTED) {
+            throw new \DomainException('Rejected sender cannot be silently reactivated to trusted.');
+        }
+
+        $this->forceFill([
+            'is_active' => true,
+            'trust_status' => self::TRUST_TRUSTED,
+            'trust_verified_at' => now(),
+            'trust_verified_by' => $owner->id,
+            'trust_notes' => $notes,
+        ])->save();
+
+        return $this;
+    }
+
+    public function markSuspicious(?string $notes = null): self
+    {
+        $this->forceFill([
+            'is_active' => false,
+            'trust_status' => self::TRUST_SUSPICIOUS,
+            'trust_notes' => $notes,
+        ])->save();
+
+        return $this;
+    }
+
+    public function markRejected(User $owner, ?string $notes = null): self
+    {
+        $this->forceFill([
+            'is_active' => false,
+            'trust_status' => self::TRUST_REJECTED,
+            'trust_verified_at' => now(),
+            'trust_verified_by' => $owner->id,
+            'trust_notes' => $notes,
+        ])->save();
+
+        return $this;
     }
 
     /**
@@ -41,6 +108,8 @@ final class SenderRegistry extends Model
     {
         $rows = self::query()
             ->where('is_active', true)
+            ->where('trust_status', '!=', self::TRUST_SUSPICIOUS)
+            ->where('trust_status', '!=', self::TRUST_REJECTED)
             ->pluck('from_patterns');
 
         $patterns = [];

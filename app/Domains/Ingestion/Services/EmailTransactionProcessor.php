@@ -64,10 +64,18 @@ final class EmailTransactionProcessor
                 $detectedAccount = $result->items->isNotEmpty()
                     ? $resolver->resolveForMessage($owner, $message)
                     : null;
+                $untrustedSource = $result->items->isNotEmpty()
+                    && $resolver->isUntrustedMessage($message);
 
                 $stage = 'reconcile';
                 foreach ($result->items as $item) {
-                    $match = $this->reconciliation->evaluateExtractionItem($owner, $item);
+                    $match = $this->reconciliation->evaluateExtractionItem(
+                        $owner,
+                        $item,
+                        $detectedAccount?->id,
+                        null,
+                        $untrustedSource,
+                    );
                     if ($detectedAccount !== null && $match->matched_transaction_id !== null) {
                         Transaction::query()
                             ->forOwner($owner)

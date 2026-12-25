@@ -67,13 +67,24 @@ it('preserves dynamic discoveries when SenderRegistrySeeder is re-run and recogn
         'processing_status' => SourceMessageStatus::Queued,
     ]);
 
+    // Unregistered global provider is discovered as 'discovered', NOT trusted, and does NOT auto-create a FinancialAccount.
+    $walletAccount = $resolver->resolveForMessage($user, $walletMsg);
+    $novaRegistry = SenderRegistry::query()->where('slug', 'novapay-globalio')->first();
+    expect($walletAccount)->toBeNull()
+        ->and($novaRegistry)->not->toBeNull()
+        ->and($novaRegistry?->trust_status)->toBe(SenderRegistry::TRUST_DISCOVERED)
+        ->and($novaRegistry?->kind)->toBe('ewallet')
+        ->and($resolver->isUntrustedMessage($walletMsg))->toBeTrue();
+
+    // Owner explicitly trusts NovaPay Global -> now it creates and reuses the FinancialAccount.
+    $novaRegistry?->markTrusted($user, 'Approved by owner in test.');
     $walletAccount = $resolver->resolveForMessage($user, $walletMsg);
     expect($walletAccount)->not->toBeNull()
         ->and($walletAccount?->name)->toBe('NovaPay Global')
         ->and($walletAccount?->account_type)->toBe(FinancialAccountType::EWallet)
-        ->and(SenderRegistry::query()->where('slug', 'novapay-globalio')->exists())->toBeTrue();
+        ->and($resolver->isUntrustedMessage($walletMsg))->toBeFalse();
 
-    // 3. Unregistered broker classified from body signal only (not in sender/domain/subject).
+    // 3. Unregistered broker classified from body signal only (not in sender/domain/subject) -> discovered, NOT auto-created.
     $bodySignalMsg = SourceMessage::query()->create([
         'connected_account_id' => $connected->id,
         'external_message_id' => 'unseen-body-1',
@@ -86,23 +97,25 @@ it('preserves dynamic discoveries when SenderRegistrySeeder is re-run and recogn
     ]);
 
     $atlasAccount = $resolver->resolveForMessage($user, $bodySignalMsg);
-    expect($atlasAccount)->not->toBeNull()
-        ->and($atlasAccount?->name)->toBe('Atlas Portal')
-        ->and($atlasAccount?->account_type)->toBe(FinancialAccountType::Investment)
-        ->and(SenderRegistry::query()->where('slug', 'atlas-portaleu')->exists())->toBeTrue();
+    $atlasRegistry = SenderRegistry::query()->where('slug', 'atlas-portaleu')->first();
+    expect($atlasAccount)->toBeNull()
+        ->and($atlasRegistry)->not->toBeNull()
+        ->and($atlasRegistry?->trust_status)->toBe(SenderRegistry::TRUST_DISCOVERED)
+        ->and($atlasRegistry?->kind)->toBe('investment');
 
-    // 4. Re-running SenderRegistrySeeder must NOT overwrite or delete discovered providers.
+    // 4. Re-running SenderRegistrySeeder must NOT overwrite or delete discovered or trusted providers.
     SenderRegistry::query()->where('slug', 'bca')->update(['name' => 'BCA Custom Knowledge']);
     $this->seed(SenderRegistrySeeder::class);
 
-    expect(SenderRegistry::query()->where('slug', 'novapay-globalio')->exists())->toBeTrue()
-        ->and(SenderRegistry::query()->where('slug', 'atlas-portaleu')->exists())->toBeTrue()
-        ->and(SenderRegistry::query()->where('slug', 'bca')->value('name'))->toBe('BCA Custom Knowledge');
+    expect(SenderRegistry::query()->where('slug', 'novapay-globalio')->value('trust_status'))->toBe(SenderRegistry::TRUST_TRUSTED)
+        ->and(SenderRegistry::query()->where('slug', 'atlas-portaleu')->value('trust_status'))->toBe(SenderRegistry::TRUST_DISCOVERED)
+        ->and(SenderRegistry::query()->where('slug', 'bca')->value('name'))->toBe('BCA Custom Knowledge')
+        ->and(SenderRegistry::query()->where('slug', 'bca')->value('trust_status'))->toBe(SenderRegistry::TRUST_TRUSTED);
 
-    // 5. Re-running discovery reuses the same accounts (no duplicates).
+    // 5. Re-running resolution reuses the same trusted accounts (no duplicates).
     $reused = $resolver->resolveForMessage($user, $walletMsg);
     expect($reused?->id)->toBe($walletAccount?->id)
-        ->and(FinancialAccount::query()->forOwner($user)->count())->toBe(3);
+        ->and(FinancialAccount::query()->forOwner($user)->count())->toBe(2);
 
     // 6. Non-financial emails and spoofed domains without monetary evidence remain rejected.
     $spam = new FetchedEmailMessage(

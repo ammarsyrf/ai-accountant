@@ -34,6 +34,7 @@ final class ReconciliationService
         ExtractionItem $item,
         ?int $financialAccountId = null,
         ?Request $request = null,
+        bool $untrustedSource = false,
     ): ReconciliationMatch {
         if ($item->user_id !== $owner->id) {
             throw new LedgerException('Extraction item does not belong to you.');
@@ -47,7 +48,7 @@ final class ReconciliationService
             return $existing;
         }
 
-        return DB::transaction(function () use ($owner, $item, $financialAccountId, $request): ReconciliationMatch {
+        return DB::transaction(function () use ($owner, $item, $financialAccountId, $request, $untrustedSource): ReconciliationMatch {
             $exactMatches = $this->deduplication->findExactDuplicates($owner, $item);
 
             if ($exactMatches->count() === 1) {
@@ -100,6 +101,17 @@ final class ReconciliationService
                     'confidence' => '0.7500',
                     'reason' => 'Similar amount, currency, and date window matched; review required before creating or merging.',
                     'candidate_transaction_ids' => $fuzzyMatches->pluck('id')->values()->all(),
+                ]);
+            }
+
+            if ($untrustedSource) {
+                return ReconciliationMatch::query()->create([
+                    'user_id' => $owner->id,
+                    'extraction_item_id' => $item->id,
+                    'match_type' => ReconciliationMatchType::AmbiguousReference,
+                    'status' => ReconciliationMatchStatus::NeedsReview,
+                    'confidence' => '0.4000',
+                    'reason' => 'Sender/provider is not yet trusted; owner review required before creating a counted transaction.',
                 ]);
             }
 

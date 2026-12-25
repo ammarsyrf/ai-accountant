@@ -74,11 +74,15 @@ final class EmailAccountResolver
             return null;
         }
 
-        // 1. Display-name compatibility fast-path for core initial brands.
-        $senderLower = strtolower($rawSender);
+        // 1. Check exact domain match against known initial providers (domain-only, NEVER display name).
         foreach (self::INITIAL_DISPLAY_MAP as $def) {
             foreach ($def['patterns'] as $pattern) {
-                if (str_contains($senderLower, $pattern)) {
+                if ($domain === $pattern || str_ends_with($domain, '.'.$pattern)) {
+                    $registry = $this->lookupInRegistry($domain);
+                    if ($registry instanceof SenderRegistry && ! $registry->isTrusted()) {
+                        return null;
+                    }
+
                     return $this->findOrCreateAccount($owner, $def['name'], $def['institution'], $def['type']);
                 }
             }
@@ -87,12 +91,18 @@ final class EmailAccountResolver
         // 2. Known Registry Lookup (adaptive knowledge stored in sender_registry table).
         $registryMatch = $this->lookupInRegistry($domain);
         if ($registryMatch instanceof SenderRegistry) {
+            // Only explicitly trusted providers may auto-create or bind a financial account.
+            if (! $registryMatch->isTrusted()) {
+                return null;
+            }
+
             $type = $this->typeFromRegistryKind($registryMatch->kind);
 
             return $this->findOrCreateAccount($owner, $registryMatch->name, $registryMatch->name, $type);
         }
 
-        // 3. Dynamic Sender Discovery using sender, domain, display name, subject, snippet, and body.
+        // 3. Dynamic Sender Discovery: ALWAYS store as 'discovered' or 'suspicious' (spoofed display name),
+        // NEVER automatically trusted and NEVER automatically creates a FinancialAccount.
         $rootDomain = $this->normalizeRootDomain($domain);
         $name = $this->deriveProviderName($rawSender, $rootDomain);
         $signals = implode(' ', array_filter([
@@ -103,16 +113,55 @@ final class EmailAccountResolver
             mb_substr((string) ($message->body_encrypted ?? ''), 0, 2000),
         ]));
         $type = $this->classifyProviderType($signals);
+        $isSpoofedDisplayName = $this->claimsKnownBankWithoutMatchingDomain($rawSender, $domain);
 
-        $this->persistDiscoveredProvider($name, $rootDomain, $type);
+        $this->persistDiscoveredProvider(
+            $name,
+            $rootDomain,
+            $type,
+            $isSpoofedDisplayName ? SenderRegistry::TRUST_SUSPICIOUS : SenderRegistry::TRUST_DISCOVERED,
+            $isSpoofedDisplayName ? 'Display name claims a known financial institution from an unmatched domain.' : null,
+        );
 
-        return $this->findOrCreateAccount($owner, $name, $name, $type);
+        return null;
+    }
+
+    public function trustStatusForMessage(SourceMessage $message): string
+    {
+        $rawSender = trim((string) ($message->sender ?? ''));
+        $domain = $rawSender !== '' ? $this->extractSenderDomain($rawSender) : null;
+        if ($domain === null || in_array($domain, self::IGNORED_WEBMAIL_DOMAINS, true)) {
+            return SenderRegistry::TRUST_DISCOVERED;
+        }
+
+        $registryMatch = $this->lookupInRegistry($domain);
+        if ($registryMatch instanceof SenderRegistry) {
+            return $registryMatch->trust_status;
+        }
+
+        foreach (self::INITIAL_DISPLAY_MAP as $def) {
+            foreach ($def['patterns'] as $pattern) {
+                if ($domain === $pattern || str_ends_with($domain, '.'.$pattern)) {
+                    return SenderRegistry::TRUST_TRUSTED;
+                }
+            }
+        }
+
+        if ($this->claimsKnownBankWithoutMatchingDomain($rawSender, $domain)) {
+            return SenderRegistry::TRUST_SUSPICIOUS;
+        }
+
+        return SenderRegistry::TRUST_DISCOVERED;
+    }
+
+    public function isUntrustedMessage(SourceMessage $message): bool
+    {
+        return $this->trustStatusForMessage($message) !== SenderRegistry::TRUST_TRUSTED;
     }
 
     private function lookupInRegistry(string $domain): ?SenderRegistry
     {
         $entries = SenderRegistry::query()
-            ->where('is_active', true)
             ->orderByDesc('id')
             ->get();
 
@@ -130,6 +179,36 @@ final class EmailAccountResolver
         }
 
         return null;
+    }
+
+    private function claimsKnownBankWithoutMatchingDomain(string $rawSender, string $domain): bool
+    {
+        if (preg_match('/^\s*"?([^"<]+?)"?\s*</', $rawSender, $matches) !== 1) {
+            return false;
+        }
+
+        $displayLower = strtolower(trim($matches[1]));
+        if ($displayLower === '') {
+            return false;
+        }
+
+        foreach (self::INITIAL_DISPLAY_MAP as $def) {
+            $brandLower = strtolower($def['name']);
+            $matchesBrand = preg_match('/\b'.preg_quote($brandLower, '/').'\b/i', $displayLower) === 1;
+            if (! $matchesBrand) {
+                continue;
+            }
+
+            foreach ($def['patterns'] as $pattern) {
+                if ($domain === $pattern || str_ends_with($domain, '.'.$pattern)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     private function typeFromRegistryKind(string $kind): FinancialAccountType
@@ -164,8 +243,13 @@ final class EmailAccountResolver
         ]);
     }
 
-    private function persistDiscoveredProvider(string $name, string $rootDomain, FinancialAccountType $type): void
-    {
+    private function persistDiscoveredProvider(
+        string $name,
+        string $rootDomain,
+        FinancialAccountType $type,
+        string $trustStatus = SenderRegistry::TRUST_DISCOVERED,
+        ?string $notes = null,
+    ): void {
         $slug = Str::slug($rootDomain);
         if ($slug === '') {
             return;
@@ -187,7 +271,9 @@ final class EmailAccountResolver
                 'subject_patterns' => ['receipt', 'invoice', 'payment', 'transaction', 'transaksi', 'pembayaran', 'transfer', 'statement', 'mutasi'],
                 'parser_class' => null,
                 'parser_version' => 1,
-                'is_active' => true,
+                'is_active' => $trustStatus === SenderRegistry::TRUST_DISCOVERED,
+                'trust_status' => $trustStatus,
+                'trust_notes' => $notes,
             ],
         );
     }
