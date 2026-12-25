@@ -15,9 +15,30 @@ it('maps merchants to owner categories and never leaves an email expense uncateg
 
     expect($resolver->resolve($owner, TransactionType::Expense, 'INDOMARET'))->toBe($id('Food & Groceries'))
         ->and($resolver->resolve($owner, TransactionType::Expense, 'Spbu 34.164.08'))->toBe($id('Transport'))
-        ->and($resolver->resolve($owner, TransactionType::Expense, 'Random Toko'))->toBe($id('General Expenses'))
+        ->and($resolver->resolve($owner, TransactionType::Expense, 'Random Toko'))->toBe($id('Shopping'))
+        ->and($resolver->resolve($owner, TransactionType::Expense, 'CV Sinar Abadi'))->toBe($id('General Expenses'))
         ->and($resolver->resolve($owner, TransactionType::Income, 'INDOMARET'))->toBe($id('Other Income'))
-        ->and($resolver->resolve($owner, TransactionType::Transfer, 'Poket'))->toBeNull();
+        ->and($resolver->resolve($owner, TransactionType::Transfer, 'Poket'))->toBe($id('Pindah Poket'))
+        ->and($resolver->resolve($owner, TransactionType::Transfer, 'Rekening Tabungan'))->toBe($id('Transfer Internal'));
+});
+
+it('categorizes Indonesian merchants and resolves rule-priority ambiguities accurately', function (): void {
+    $owner = User::factory()->create();
+    app(\App\Domains\Transactions\Services\TransactionBootstrapper::class)->bootstrapOwner($owner);
+    $resolver = app(EmailCategoryResolver::class);
+    $nameFor = fn (?int $catId): ?string => $catId !== null
+        ? Category::query()->forOwner($owner)->whereKey($catId)->value('name')
+        : null;
+
+    expect($nameFor($resolver->resolve($owner, TransactionType::Expense, 'Toko Roti Holland Bakery')))->toBe('Food & Groceries')
+        ->and($nameFor($resolver->resolve($owner, TransactionType::Expense, 'Tk Rahmat jl setia 1')))->toBe('Shopping')
+        ->and($nameFor($resolver->resolve($owner, TransactionType::Expense, 'Bintang Cell')))->toBe('Shopping')
+        ->and($nameFor($resolver->resolve($owner, TransactionType::Expense, 'Bioskop XXI')))->toBe('Entertainment')
+        ->and($nameFor($resolver->resolve($owner, TransactionType::Expense, 'GoPay Top Up')))->toBe('Transfer & Top Up')
+        ->and($nameFor($resolver->resolve($owner, TransactionType::Expense, 'Biaya Admin Bulanan')))->toBe('Fees & Bank Charges')
+        ->and($nameFor($resolver->resolve($owner, TransactionType::Expense, 'Tagihan Listrik PLN')))->toBe('Housing & Utilities')
+        ->and($nameFor($resolver->resolve($owner, TransactionType::Income, null, null, 'Tabungan Together')))->toBe('Kantong Bersama')
+        ->and($nameFor($resolver->resolve($owner, TransactionType::Expense, 'Pembayaran Jasa Konsultasi')))->toBe('General Expenses');
 });
 
 it('auto-bootstraps and auto-creates COA accounts for email categories', function (): void {
