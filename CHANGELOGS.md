@@ -13,6 +13,7 @@ Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah 
 ---
 
 ## 2026-12-25
+- **`Status.tsx`** — Ubah kartu utama (hero) Dashboard dari **Kekayaan Bersih** menjadi **Pengeluaran Bulan Ini** (`xl:col-span-5`, bawah: `Pemasukan` & `Arus Kas Bersih`), pindahkan **Kekayaan Bersih** ke kartu kedua (`xl:col-span-4`, bawah: `Aset Ledger`, `Total Liabilitas`, `Total Nilai Bersih`). Verifikasi: `Status.test.tsx` 1/1 passed, `npm run build` exit `0`.
 - **`c50c548`** — Redesign halaman `/login` & `/register` jadi **Google-only** (`AuthLayout.tsx`, `Login.tsx`, `Register.tsx`, `GoogleAuthButton.tsx`), hapus panel gelap & blok metadata `DECIMAL(20,2) Ledger` / `Pemilik Tunggal Localhost`, tambah toggle **Terang/Gelap**, hapus eyebrow uppercase, selaraskan test (`Login.test.tsx`, `Assistant/__tests__/Index.test.tsx`).
   - Verifikasi: Vitest **14/14 file (15/15 test)**, `npm run build` exit `0`, `GoogleAuthTest` **3 passed (41 assertions)**, kontras WCAG AA `>= 9.35:1`.
 - Deploy awal ke DomaiNesia (`/home/zeneriem/ai-accountant`), pasang `.htaccess` (`DirectoryIndex public/index.php`, `Options -Indexes`, blokir dotfile/folder sensitif, rewrite ke `public/index.php`), symlink `build -> public/build` dan `favicon.svg -> public/favicon.svg`, `migrate --force` (28 migrasi), `SenderRegistrySeeder`, dan verifikasi `/login`, `/register`, `/build/manifest.json`, `/favicon.svg` HTTP `200`, `/.env` HTTP `403`.

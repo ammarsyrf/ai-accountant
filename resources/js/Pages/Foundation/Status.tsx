@@ -370,40 +370,44 @@ export default function Status({
                     </span>
                 </div>
 
-                {/* Row 1: Net Worth (5) + Income/Expense (4) + Actionable Cards (3) — Stitch exact */}
-                <section aria-label="Ringkasan Kekayaan dan Periode" className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-12">
+                {/* Row 1: Monthly Spending hero (5) + Net Worth (4) + Actionable Cards (3) */}
+                <section aria-label="Ringkasan Pengeluaran dan Kekayaan" className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-12">
                     <article className="ui-card flex h-full flex-col justify-between gap-5 p-6 xl:col-span-5">
                         <header className="flex items-start justify-between gap-3">
                             <div>
                                 <h1 className="text-[15px] font-semibold leading-snug" style={{ fontFamily: 'var(--font-body)' }}>
-                                    Kekayaan Bersih
+                                    {activePeriod === 'month' ? 'Pengeluaran Bulan Ini' : 'Pengeluaran Periode Ini'}
                                 </h1>
                                 <p className="text-xs ui-muted">
-                                    Snapshot buku besar • {periodToDate ?? 'Hari ini'}
+                                    Transaksi tercatat • {PERIOD_OPTIONS.find((p) => p.id === activePeriod)?.label ?? activePeriod}
                                 </p>
                             </div>
-                            <span className="st-badge-success inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium">
+                            <span className="st-badge-error inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium">
                                 {baseCurrency}
                             </span>
                         </header>
 
                         <div>
                             <p className="text-[32px] font-semibold leading-tight tracking-tight tabular-nums sm:text-[36px]" style={{ fontFamily: 'var(--font-display)' }}>
-                                {showRp(netWorthValue)}
+                                {showRp(expenseVal)}
                             </p>
-                            <p className="mt-1 text-xs ui-muted">
-                                Saldo awal rekening ditambah aset non-tunai dikurangi liabilitas.
+                            <p className="mt-1 text-xs ui-muted tabular-nums">
+                                {postedTransactionCount} transaksi tercatat • {periodFromDate ?? ''} s.d. {periodToDate ?? 'Hari ini'}
                             </p>
                         </div>
 
                         <div className="st-border grid grid-cols-2 gap-4 border-t pt-4">
                             <div>
-                                <span className="block text-[11px] font-medium ui-muted">Aset Ledger</span>
-                                <span className="font-mono text-[13px] font-medium tabular-nums">{showRp(totalAssets)}</span>
+                                <span className="block text-[11px] font-medium ui-muted">Pemasukan</span>
+                                <span className="st-text-success font-mono text-[13px] font-medium tabular-nums">
+                                    {hideAmounts ? '••••' : `+${formatRp(incomeVal)}`}
+                                </span>
                             </div>
                             <div>
-                                <span className="block text-[11px] font-medium ui-muted">Total Liabilitas</span>
-                                <span className="st-text-error font-mono text-[13px] font-medium tabular-nums">{showRp(totalLiabilities)}</span>
+                                <span className="block text-[11px] font-medium ui-muted">Arus Kas Bersih</span>
+                                <span className={`font-mono text-[13px] font-medium tabular-nums ${netIsPositive ? 'st-text-primary' : 'st-text-error'}`}>
+                                    {hideAmounts ? '••••' : `${netIsPositive ? '+' : ''}${formatRp(netVal)}`}
+                                </span>
                             </div>
                         </div>
                     </article>
@@ -412,36 +416,32 @@ export default function Status({
                         <header className="flex items-start justify-between gap-3">
                             <div>
                                 <h2 className="text-[15px] font-semibold leading-snug" style={{ fontFamily: 'var(--font-body)' }}>
-                                    Pemasukan &amp; Pengeluaran
+                                    Kekayaan Bersih
                                 </h2>
                                 <p className="text-xs ui-muted">
-                                    Transaksi tercatat • {PERIOD_OPTIONS.find((p) => p.id === activePeriod)?.label ?? activePeriod}
+                                    Snapshot buku besar • {periodToDate ?? 'Hari ini'}
                                 </p>
                             </div>
-                            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} className="st-text-primary h-5 w-5 shrink-0" aria-hidden="true">
-                                <path d="M7 4v12m0 0-3-3m3 3 3-3m3 3V4m0 0-3 3m3-3 3 3" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
+                            <span className="material-symbols-outlined st-text-primary text-[20px] shrink-0" aria-hidden="true">
+                                account_balance_wallet
+                            </span>
                         </header>
 
                         <div className="flex flex-col gap-3">
                             <div className="flex items-center justify-between gap-2">
-                                <span className="text-sm ui-muted">Pemasukan</span>
-                                <span className="st-text-success font-mono text-[13px] font-medium tabular-nums">
-                                    {hideAmounts ? '••••' : `+${formatRp(incomeVal)}`}
-                                </span>
+                                <span className="text-sm ui-muted">Aset Ledger</span>
+                                <span className="font-mono text-[13px] font-medium tabular-nums">{showRp(totalAssets)}</span>
                             </div>
                             <div className="flex items-center justify-between gap-2">
-                                <span className="text-sm ui-muted">Pengeluaran</span>
-                                <span className="st-text-error font-mono text-[13px] font-medium tabular-nums">
-                                    {hideAmounts ? '••••' : `-${formatRp(expenseVal)}`}
-                                </span>
+                                <span className="text-sm ui-muted">Total Liabilitas</span>
+                                <span className="st-text-error font-mono text-[13px] font-medium tabular-nums">{showRp(totalLiabilities)}</span>
                             </div>
                         </div>
 
                         <div className="st-border flex items-center justify-between gap-2 border-t pt-4">
-                            <span className="text-xs font-medium">Arus Kas Bersih</span>
-                            <span className={`text-xl font-semibold tabular-nums ${netIsPositive ? 'st-text-primary' : 'st-text-error'}`} style={{ fontFamily: 'var(--font-display)' }}>
-                                {hideAmounts ? '••••' : `${netIsPositive ? '+' : ''}${formatRp(netVal)}`}
+                            <span className="text-xs font-medium">Total Nilai Bersih</span>
+                            <span className="st-text-primary text-xl font-semibold tabular-nums" style={{ fontFamily: 'var(--font-display)' }}>
+                                {showRp(netWorthValue)}
                             </span>
                         </div>
                     </article>
