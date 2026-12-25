@@ -1,6 +1,8 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
+import { t } from '@/lib/i18n';
+import type { SharedInertiaProps } from '@/types/identity';
 import type { IngestionEventItem, SourceMessageItem } from '@/types/ingestion';
 import type { ConnectedAccountItem } from '@/types/integrations';
 
@@ -11,6 +13,7 @@ export interface IngestionPageProps {
 }
 
 export default function Index({ accounts, messages, events }: IngestionPageProps) {
+    const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
     const [selectedAccountId, setSelectedAccountId] = useState<string>('all');
     const [searchTerm, setSearchTerm] = useState<string>('');
 
@@ -29,16 +32,16 @@ export default function Index({ accounts, messages, events }: IngestionPageProps
     }, [messages, selectedAccountId, searchTerm]);
 
     return (
-        <AppLayout title="Kotak Masuk Email" subtitle="Metadata email finansial terfilter yang tersinkronisasi">
-            <Head title="Kotak Masuk Email" />
+        <AppLayout title={t('ingestion.title', activeLocale)} subtitle={t('ingestion.subtitle', activeLocale)}>
+            <Head title={t('ingestion.title', activeLocale)} />
 
             <div className="flex items-center justify-between gap-3">
-                <h1 className="sr-only">Metadata kotak masuk email</h1>
+                <h1 className="sr-only">{t('ingestion.sr_heading', activeLocale)}</h1>
                 <p className="text-xs ui-muted">
-                    Menampilkan metadata email finansial terfilter yang telah diproses.
+                    {t('ingestion.meta_hint', activeLocale)}
                 </p>
                 <Link href="/integrations" className="ui-btn-secondary shrink-0 text-xs">
-                    Kelola koneksi
+                    {t('settings.manage_connections', activeLocale)}
                 </Link>
             </div>
 
@@ -47,7 +50,7 @@ export default function Index({ accounts, messages, events }: IngestionPageProps
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <label htmlFor="account-filter" className="ui-label text-xs">
-                            Akun terhubung
+                            {t('ingestion.account_filter', activeLocale)}
                         </label>
                         <select
                             id="account-filter"

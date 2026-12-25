@@ -6,8 +6,8 @@ namespace App\Http\Controllers\Web\Settings;
 
 use App\Domains\Identity\Models\AuditLog;
 use App\Domains\Identity\Services\AuditLogger;
-use App\Domains\Integrations\Models\ConnectedAccount;
 use App\Domains\Integrations\Enums\ConnectionStatus;
+use App\Domains\Integrations\Models\ConnectedAccount;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Identity\UpdatePasswordRequest;
 use App\Http\Requests\Identity\UpdateProfileRequest;

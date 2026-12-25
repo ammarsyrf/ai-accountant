@@ -5,11 +5,12 @@ declare(strict_types=1);
 use App\Domains\Ingestion\Services\EmailCategoryResolver;
 use App\Domains\Transactions\Enums\TransactionType;
 use App\Domains\Transactions\Models\Category;
+use App\Domains\Transactions\Services\TransactionBootstrapper;
 use App\Models\User;
 
 it('maps merchants to owner categories and never leaves an email expense uncategorised', function (): void {
     $owner = User::factory()->create();
-    app(\App\Domains\Transactions\Services\TransactionBootstrapper::class)->bootstrapOwner($owner);
+    app(TransactionBootstrapper::class)->bootstrapOwner($owner);
     $resolver = app(EmailCategoryResolver::class);
     $id = fn (string $name) => Category::query()->forOwner($owner)->where('name', $name)->value('id');
 
@@ -24,7 +25,7 @@ it('maps merchants to owner categories and never leaves an email expense uncateg
 
 it('categorizes Indonesian merchants and resolves rule-priority ambiguities accurately', function (): void {
     $owner = User::factory()->create();
-    app(\App\Domains\Transactions\Services\TransactionBootstrapper::class)->bootstrapOwner($owner);
+    app(TransactionBootstrapper::class)->bootstrapOwner($owner);
     $resolver = app(EmailCategoryResolver::class);
     $nameFor = fn (?int $catId): ?string => $catId !== null
         ? Category::query()->forOwner($owner)->whereKey($catId)->value('name')

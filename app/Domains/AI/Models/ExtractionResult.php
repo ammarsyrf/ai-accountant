@@ -9,6 +9,7 @@ use App\Domains\Documents\Models\Document;
 use App\Domains\Identity\Contracts\OwnedResource;
 use App\Domains\Identity\Models\Concerns\BelongsToOwner;
 use App\Domains\Ingestion\Models\SourceMessage;
+use App\Support\Security\Casts\SafeEncryptedArray;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,7 +43,7 @@ class ExtractionResult extends Model implements OwnedResource
     protected function casts(): array
     {
         return [
-            'extracted_json' => \App\Support\Security\Casts\SafeEncryptedArray::class,
+            'extracted_json' => SafeEncryptedArray::class,
             'validation_errors' => 'array',
             'validation_status' => ExtractionValidationStatus::class,
             'processed_at' => 'datetime',

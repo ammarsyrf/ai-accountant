@@ -3,13 +3,30 @@
 declare(strict_types=1);
 
 use App\Domains\AI\Enums\ExtractionValidationStatus;
+use App\Domains\AI\Exceptions\AiProviderException;
 use App\Domains\AI\Models\ExtractionItem;
+use App\Domains\AI\Models\ExtractionResult;
+use App\Domains\AI\Providers\GeminiProvider;
 use App\Domains\AI\Services\AiExtractionPipelineService;
 use App\Domains\AI\Services\ExtractionSchemaValidator;
 use App\Domains\Documents\Enums\DocumentStatus;
 use App\Domains\Documents\Enums\DocumentType;
 use App\Domains\Documents\Models\Document;
+use App\Domains\Ingestion\DTOs\FetchedEmailMessage;
+use App\Domains\Ingestion\Enums\SourceMessageStatus;
+use App\Domains\Ingestion\Models\SourceMessage;
+use App\Domains\Ingestion\Services\EmailRelevanceFilter;
+use App\Domains\Ingestion\Services\EmailTransactionProcessor;
+use App\Domains\Integrations\Enums\ConnectionStatus;
+use App\Domains\Integrations\Enums\IntegrationProvider;
+use App\Domains\Integrations\Models\ConnectedAccount;
+use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
+use App\Domains\Reconciliation\Services\ReconciliationService;
+use App\Domains\Transactions\Models\Transaction;
 use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 
 function createStatementDoc(User $owner, string $text): Document
@@ -300,7 +317,7 @@ it('is idempotent when extractFromDocument is retried after a complete valid ext
 
     expect($calls)->toBe(1)
         ->and($second->id)->toBe($first->id)
-        ->and(\App\Domains\AI\Models\ExtractionResult::query()->where('document_id', $doc->id)->count())->toBe(1)
+        ->and(ExtractionResult::query()->where('document_id', $doc->id)->count())->toBe(1)
         ->and(ExtractionItem::query()->where('extraction_result_id', $first->id)->count())->toBe(1);
 });
 
@@ -313,25 +330,25 @@ it('re-extracts a source message whose previous extraction had PARTIAL_CHUNK_FAI
     ]);
 
     $owner = User::factory()->create();
-    $connected = \App\Domains\Integrations\Models\ConnectedAccount::query()->create([
+    $connected = ConnectedAccount::query()->create([
         'user_id' => $owner->id,
-        'provider' => \App\Domains\Integrations\Enums\IntegrationProvider::Gmail,
+        'provider' => IntegrationProvider::Gmail,
         'display_name' => 'Owner Gmail',
         'email_address' => 'owner@example.test',
-        'status' => \App\Domains\Integrations\Enums\ConnectionStatus::Active,
+        'status' => ConnectionStatus::Active,
     ]);
 
-    $message = \App\Domains\Ingestion\Models\SourceMessage::query()->create([
+    $message = SourceMessage::query()->create([
         'connected_account_id' => $connected->id,
         'external_message_id' => 'msg-partial-retry',
         'sender' => 'alerts@unknown-bank.test',
         'subject' => 'Monthly Statement',
         'body_encrypted' => 'Statement details with two rows',
         'payload_hash' => hash('sha256', 'msg-partial-retry'),
-        'processing_status' => \App\Domains\Ingestion\Enums\SourceMessageStatus::Queued,
+        'processing_status' => SourceMessageStatus::Queued,
     ]);
 
-    $partialResult = \App\Domains\AI\Models\ExtractionResult::query()->create([
+    $partialResult = ExtractionResult::query()->create([
         'user_id' => $owner->id,
         'source_message_id' => $message->id,
         'provider' => 'gemini',
@@ -378,11 +395,11 @@ it('re-extracts a source message whose previous extraction had PARTIAL_CHUNK_FAI
         ], 200);
     });
 
-    $processed = app(\App\Domains\Ingestion\Services\EmailTransactionProcessor::class)->processQueuedForAccount($connected);
+    $processed = app(EmailTransactionProcessor::class)->processQueuedForAccount($connected);
 
     expect($processed)->toBe(1)
         ->and($reExtractCalls)->toBe(1)
-        ->and(\App\Domains\AI\Models\ExtractionResult::query()->where('source_message_id', $message->id)->count())->toBe(2);
+        ->and(ExtractionResult::query()->where('source_message_id', $message->id)->count())->toBe(2);
 });
 
 it('hardens GeminiProvider with header auth, TIMEOUT wrapping, and selective retries', function (): void {
@@ -394,7 +411,7 @@ it('hardens GeminiProvider with header auth, TIMEOUT wrapping, and selective ret
         'ai.gemini.timeout_seconds' => 5,
     ]);
 
-    $provider = new \App\Domains\AI\Providers\GeminiProvider();
+    $provider = new GeminiProvider;
 
     // 1. Sends x-goog-api-key header, never ?key= in URL
     $capturedUrl = null;
@@ -415,7 +432,7 @@ it('hardens GeminiProvider with header auth, TIMEOUT wrapping, and selective ret
         ->and($capturedHeader)->toBe(['secret-header-key']);
 
     // 2. Does NOT retry HTTP 400
-    Http::swap(new \Illuminate\Http\Client\Factory());
+    Http::swap(new Factory);
     $attempts400 = 0;
     Http::fake(function () use (&$attempts400) {
         $attempts400++;
@@ -423,11 +440,11 @@ it('hardens GeminiProvider with header auth, TIMEOUT wrapping, and selective ret
         return Http::response(['error' => ['message' => 'bad request']], 400);
     });
     expect(fn () => $provider->extractStructured('bad'))
-        ->toThrow(\App\Domains\AI\Exceptions\AiProviderException::class);
+        ->toThrow(AiProviderException::class);
     expect($attempts400)->toBe(1);
 
     // 3. Retries HTTP 503
-    Http::swap(new \Illuminate\Http\Client\Factory());
+    Http::swap(new Factory);
     $attempts503 = 0;
     Http::fake(function () use (&$attempts503) {
         $attempts503++;
@@ -435,49 +452,49 @@ it('hardens GeminiProvider with header auth, TIMEOUT wrapping, and selective ret
         return Http::response(['error' => ['message' => 'unavailable']], 503);
     });
     expect(fn () => $provider->extractStructured('busy'))
-        ->toThrow(\App\Domains\AI\Exceptions\AiProviderException::class);
+        ->toThrow(AiProviderException::class);
     expect($attempts503)->toBe(2);
 
     // 4. Wraps ConnectionException as AiProviderException('TIMEOUT')
-    Http::swap(new \Illuminate\Http\Client\Factory());
-    Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: timed out'));
+    Http::swap(new Factory);
+    Http::fake(fn () => throw new ConnectionException('cURL error 28: timed out'));
     try {
         $provider->extractStructured('slow');
         expect(false)->toBeTrue();
-    } catch (\App\Domains\AI\Exceptions\AiProviderException $e) {
+    } catch (AiProviderException $e) {
         expect($e->errorCode)->toBe('TIMEOUT');
     }
 });
 
 it('prevents RM substring false positives in EmailRelevanceFilter while accepting RM and SFr amounts', function (): void {
-    $filter = app(\App\Domains\Ingestion\Services\EmailRelevanceFilter::class);
+    $filter = app(EmailRelevanceFilter::class);
 
-    $falsePositive = new \App\Domains\Ingestion\DTOs\FetchedEmailMessage(
+    $falsePositive = new FetchedEmailMessage(
         externalMessageId: 'fp-rm-1',
         threadId: 'fp-rm-1',
         sender: 'noreply@randomsite.example',
         subject: 'Payment notification',
-        receivedAt: \Carbon\CarbonImmutable::now(),
+        receivedAt: CarbonImmutable::now(),
         snippet: 'Please confirm 12345 as your booking number',
         body: 'Please confirm 12345 as your booking number.',
     );
 
-    $validRm = new \App\Domains\Ingestion\DTOs\FetchedEmailMessage(
+    $validRm = new FetchedEmailMessage(
         externalMessageId: 'ok-rm-1',
         threadId: 'ok-rm-1',
         sender: 'alerts@malaybank.example',
         subject: 'Payment receipt',
-        receivedAt: \Carbon\CarbonImmutable::now(),
+        receivedAt: CarbonImmutable::now(),
         snippet: 'Total RM 120.00',
         body: 'Payment receipt: Total RM 120.00',
     );
 
-    $validSfr = new \App\Domains\Ingestion\DTOs\FetchedEmailMessage(
+    $validSfr = new FetchedEmailMessage(
         externalMessageId: 'ok-sfr-1',
         threadId: 'ok-sfr-1',
         sender: 'alerts@swissbank.example',
         subject: 'Payment receipt',
-        receivedAt: \Carbon\CarbonImmutable::now(),
+        receivedAt: CarbonImmutable::now(),
         snippet: 'Total SFr 120.00',
         body: 'Payment receipt: Total SFr 120.00',
     );
@@ -526,9 +543,9 @@ it('routes ambiguous currency symbols like bare yen into NeedsReview without cre
         ->and($item->raw_item_json['_currency_ambiguous'] ?? false)->toBeTrue()
         ->and($item->raw_item_json['_raw_currency'] ?? null)->toBe('¥');
 
-    $match = app(\App\Domains\Reconciliation\Services\ReconciliationService::class)->evaluateExtractionItem($owner, $item);
+    $match = app(ReconciliationService::class)->evaluateExtractionItem($owner, $item);
 
-    expect($match->status)->toBe(\App\Domains\Reconciliation\Enums\ReconciliationMatchStatus::NeedsReview)
+    expect($match->status)->toBe(ReconciliationMatchStatus::NeedsReview)
         ->and($match->matched_transaction_id)->toBeNull()
-        ->and(\App\Domains\Transactions\Models\Transaction::query()->where('user_id', $owner->id)->count())->toBe(0);
+        ->and(Transaction::query()->where('user_id', $owner->id)->count())->toBe(0);
 });

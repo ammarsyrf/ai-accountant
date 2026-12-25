@@ -146,7 +146,7 @@ abstract class AbstractTemplateParser implements EmailParser
 
             $candidate = trim(preg_replace('/\s+/', ' ', $m[1]) ?? '');
             $candidate = (string) preg_replace('/\s+(?:sebesar|senilai|dengan|pada|tanggal|berhasil).*$/i', '', $candidate);
-            $candidate = trim($candidate, " .-_:");
+            $candidate = trim($candidate, ' .-_:');
             if ($candidate !== '' && ! is_numeric($candidate)) {
                 return mb_substr($candidate, 0, 255);
             }
@@ -165,7 +165,7 @@ abstract class AbstractTemplateParser implements EmailParser
         }
 
         $candidate = trim((string) preg_replace('/\s+/', ' ', $m[1]));
-        $candidate = trim($candidate, " .-_:");
+        $candidate = trim($candidate, ' .-_:');
         if ($candidate === '' || is_numeric($candidate)) {
             return null;
         }

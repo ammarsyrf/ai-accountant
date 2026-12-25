@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Web\Accounting\AccountingOverviewController;
+use App\Http\Controllers\Web\Accounting\FxRateController;
 use App\Http\Controllers\Web\AI\AiWorkspaceController;
 use App\Http\Controllers\Web\Assistant\AssistantWorkspaceController;
 use App\Http\Controllers\Web\Auth\AuthenticatedSessionController;
@@ -14,11 +15,13 @@ use App\Http\Controllers\Web\Imports\ImportWorkspaceController;
 use App\Http\Controllers\Web\Ingestion\IngestionWorkspaceController;
 use App\Http\Controllers\Web\Integrations\IntegrationWorkspaceController;
 use App\Http\Controllers\Web\Planning\PlanningWorkspaceController;
+use App\Http\Controllers\Web\Planning\UserRuleController;
 use App\Http\Controllers\Web\Reconciliation\ReconciliationWorkspaceController;
 use App\Http\Controllers\Web\Reports\ReportsWorkspaceController;
 use App\Http\Controllers\Web\Settings\ProfileController;
 use App\Http\Controllers\Web\Transactions\TransactionWorkspaceController;
 use App\Http\Controllers\Web\Wealth\WealthWorkspaceController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -95,9 +98,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/planning', [PlanningWorkspaceController::class, 'index'])->name('planning.index');
     Route::post('/planning/budgets', [PlanningWorkspaceController::class, 'storeBudget'])->name('planning.budgets.store');
     Route::post('/planning/goals', [PlanningWorkspaceController::class, 'storeGoal'])->name('planning.goals.store');
-    Route::post('/planning/rules', [\App\Http\Controllers\Web\Planning\UserRuleController::class, 'store'])->name('planning.rules.store');
-    Route::put('/planning/rules/{ruleId}', [\App\Http\Controllers\Web\Planning\UserRuleController::class, 'update'])->name('planning.rules.update');
-    Route::delete('/planning/rules/{ruleId}', [\App\Http\Controllers\Web\Planning\UserRuleController::class, 'destroy'])->name('planning.rules.destroy');
+    Route::post('/planning/rules', [UserRuleController::class, 'store'])->name('planning.rules.store');
+    Route::put('/planning/rules/{ruleId}', [UserRuleController::class, 'update'])->name('planning.rules.update');
+    Route::delete('/planning/rules/{ruleId}', [UserRuleController::class, 'destroy'])->name('planning.rules.destroy');
     Route::post('/planning/bills/detect', [PlanningWorkspaceController::class, 'detectBills'])->name('planning.bills.detect');
     Route::patch('/planning/bills/{billId}', [PlanningWorkspaceController::class, 'updateBillStatus'])->name('planning.bills.update');
 
@@ -111,20 +114,20 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/accounting/journals/{journalEntry}/reverse', [AccountingOverviewController::class, 'reverseJournal'])->name('accounting.journals.reverse');
     Route::post('/accounting/periods/{accountingPeriod}/close', [AccountingOverviewController::class, 'closePeriod'])->name('accounting.periods.close');
     Route::post('/accounting/periods/{accountingPeriod}/reopen', [AccountingOverviewController::class, 'reopenPeriod'])->name('accounting.periods.reopen');
-    Route::post('/accounting/fx-rates', [\App\Http\Controllers\Web\Accounting\FxRateController::class, 'store'])->name('accounting.fx-rates.store');
-    Route::get('/accounting/fx-rates/preview', [\App\Http\Controllers\Web\Accounting\FxRateController::class, 'preview'])->name('accounting.fx-rates.preview');
+    Route::post('/accounting/fx-rates', [FxRateController::class, 'store'])->name('accounting.fx-rates.store');
+    Route::get('/accounting/fx-rates/preview', [FxRateController::class, 'preview'])->name('accounting.fx-rates.preview');
 
     Route::get('/settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/settings/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/settings/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
-    Route::post('/settings/locale', static function (\Illuminate\Http\Request $request) {
+    Route::post('/settings/locale', static function (Request $request) {
         $validated = $request->validate(['locale' => ['required', 'in:id,en']]);
         $request->user()->forceFill(['locale' => $validated['locale']])->save();
         app()->setLocale($validated['locale']);
 
         return back()->with('status', __('messages.locale_updated', [], $validated['locale']));
     })->name('settings.locale');
-    Route::post('/settings/currency', static function (\Illuminate\Http\Request $request) {
+    Route::post('/settings/currency', static function (Request $request) {
         $allowed = config('ai.supported_currencies', ['IDR', 'USD', 'SGD', 'EUR']);
         $validated = $request->validate(['base_currency' => ['required', 'string', 'size:3']]);
         $currency = strtoupper($validated['base_currency']);

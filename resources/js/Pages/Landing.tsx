@@ -1,5 +1,7 @@
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import PublicLayout from '@/Layouts/PublicLayout';
+import { t } from '@/lib/i18n';
+import type { SharedInertiaProps } from '@/types/identity';
 
 interface PreviewRow {
     id: string;
@@ -298,9 +300,11 @@ function ProductPreview() {
 }
 
 export default function Landing() {
+    const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
+
     return (
         <PublicLayout>
-            <Head title="AI Accountant: Pencatatan Keuangan Pribadi" />
+            <Head title={t('landing.meta_title', activeLocale)} />
 
             {/* Asymmetric split hero with real product preview */}
             <section
@@ -312,10 +316,10 @@ export default function Landing() {
                         id="hero-title"
                         className="font-display text-[32px] font-semibold leading-[1.12] tracking-[-0.02em] text-[var(--st-on-surface)] sm:text-[44px]"
                     >
-                        Catatan keuangan pribadi langsung dari email transaksi
+                        {t('landing.hero_title', activeLocale)}
                     </h1>
                     <p className="mt-5 max-w-[440px] text-[15px] leading-6 text-[var(--st-on-surface-variant)]">
-                        AI Accountant membaca notifikasi bank dan e-wallet terdaftar di Gmail secara baca-saja. Pengeluaran, pemasukan, dan transfer internal dirapikan otomatis dalam ringkasan bulanan IDR.
+                        {t('landing.hero_desc', activeLocale)}
                     </p>
 
                     <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -324,13 +328,13 @@ export default function Landing() {
                             className="ui-btn-primary min-h-11 px-5 text-[14px] font-medium"
                         >
                             <GoogleMark />
-                            <span>Masuk dengan Google</span>
+                            <span>{t('landing.cta_google', activeLocale)}</span>
                         </a>
                         <a
                             href="#cara-kerja"
                             className="inline-flex min-h-11 items-center rounded-[8px] px-4 text-[14px] font-medium text-[var(--st-on-surface)] transition-colors hover:bg-[var(--st-surface-low)]"
                         >
-                            Lihat cara kerja
+                            {t('landing.cta_how', activeLocale)}
                         </a>
                     </div>
 

@@ -28,7 +28,7 @@ it('computes total_return, exposes investment transaction history, and blocks se
         'transaction_date' => '2026-12-05',
         'units' => '200',
         'unit_price' => '3500',
-    ]))->toThrow(\InvalidArgumentException::class);
+    ]))->toThrow(InvalidArgumentException::class);
 
     $portfolio->recordTransaction($owner, [
         'symbol' => 'TLKM',

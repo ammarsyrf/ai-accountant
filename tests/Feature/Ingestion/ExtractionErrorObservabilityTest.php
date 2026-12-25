@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Domains\AI\Contracts\AiProviderContract;
+use App\Domains\AI\DTOs\AiExtractionResponse;
 use App\Domains\AI\Enums\ExtractionValidationStatus;
 use App\Domains\AI\Models\ExtractionItem;
 use App\Domains\AI\Models\ExtractionResult;
@@ -92,14 +94,15 @@ it('logs structured metadata without sensitive body content when an extraction f
         'ai.gemini.api_key' => 'test-key',
     ]);
 
-    app()->bind(\App\Domains\AI\Contracts\AiProviderContract::class, function () {
-        return new class implements \App\Domains\AI\Contracts\AiProviderContract {
+    app()->bind(AiProviderContract::class, function () {
+        return new class implements AiProviderContract
+        {
             public function provider(): string
             {
                 return 'failing-stub';
             }
 
-            public function extractStructured(string $untrustedText, array $context = []): \App\Domains\AI\DTOs\AiExtractionResponse
+            public function extractStructured(string $untrustedText, array $context = []): AiExtractionResponse
             {
                 throw new RuntimeException('boom SUPER_SECRET_PASSWORD_999');
             }

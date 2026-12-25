@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domains\Ingestion\Parsers;
 
+use App\Domains\AI\DTOs\AiExtractionResponse;
+
 /**
  * Selects the first template parser that recognises an email. Returns null when
  * no template matches, so the caller falls back to LLM/heuristic extraction
@@ -19,7 +21,7 @@ final class ParserPipeline
     ) {}
 
     /**
-     * @return array{response: \App\Domains\AI\DTOs\AiExtractionResponse, parser_class: class-string<EmailParser>, parser_version: int}|null
+     * @return array{response: AiExtractionResponse, parser_class: class-string<EmailParser>, parser_version: int}|null
      */
     public function run(NormalizedEmail $email): ?array
     {

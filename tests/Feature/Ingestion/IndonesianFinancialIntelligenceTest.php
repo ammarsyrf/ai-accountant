@@ -15,7 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 it('extracts BI-FAST rail, admin fee, pending status, and refund/reversal in BcaJournalParser', function (): void {
-    $parser = new BcaJournalParser();
+    $parser = new BcaJournalParser;
 
     $bifast = NormalizedEmail::fromMessage(
         'BCA <bca@bca.co.id>',
@@ -54,7 +54,7 @@ it('extracts BI-FAST rail, admin fee, pending status, and refund/reversal in Bca
 });
 
 it('rejects unpaid bill notices in BankAlertParser and detects refund direction in GojekReceiptParser', function (): void {
-    $bankParser = new BankAlertParser();
+    $bankParser = new BankAlertParser;
     $unpaidBill = NormalizedEmail::fromMessage(
         'Bank <alert@bank.co.id>',
         'Tagihan tersedia bulan Desember 2026',
@@ -63,7 +63,7 @@ it('rejects unpaid bill notices in BankAlertParser and detects refund direction 
     );
     expect($bankParser->supports($unpaidBill))->toBeFalse();
 
-    $gojekParser = new GojekReceiptParser();
+    $gojekParser = new GojekReceiptParser;
     $refund = NormalizedEmail::fromMessage(
         'Gojek <noreply@gojek.com>',
         'Refund berhasil untuk pesanan GoFood',

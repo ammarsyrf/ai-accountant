@@ -6,6 +6,7 @@ namespace App\Domains\AI\Models;
 
 use App\Domains\Identity\Contracts\OwnedResource;
 use App\Domains\Identity\Models\Concerns\BelongsToOwner;
+use App\Support\Security\Casts\SafeEncryptedArray;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,7 +43,7 @@ class ExtractionItem extends Model implements OwnedResource
     {
         return [
             'transaction_date' => 'date',
-            'raw_item_json' => \App\Support\Security\Casts\SafeEncryptedArray::class,
+            'raw_item_json' => SafeEncryptedArray::class,
         ];
     }
 

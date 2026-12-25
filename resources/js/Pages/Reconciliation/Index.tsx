@@ -1,6 +1,8 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
+import { t } from '@/lib/i18n';
+import type { SharedInertiaProps } from '@/types/identity';
 import type {
     ReconciliationMatchItemDto,
     ReconciliationOptionAccount,
@@ -96,6 +98,7 @@ export default function Index({
     transferCandidates = [],
     pagination,
 }: ReconciliationPageProps) {
+    const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
     const [activeTab, setActiveTab] = useState<'all' | 'review' | 'resolved'>('all');
     const [search, setSearch] = useState('');
     const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -239,7 +242,7 @@ export default function Index({
     };
 
     return (
-        <AppLayout title="Inbox & Review" subtitle="Tinjau transaksi ambigu dan pantau riwayat pencocokan otomatis">
+        <AppLayout title={t('reconciliation.title', activeLocale)} subtitle={t('reconciliation.subtitle', activeLocale)}>
             <Head title="Rekonsiliasi & Tinjauan" />
 
             <h1 className="sr-only">Rekonsiliasi dan antrean tinjauan</h1>

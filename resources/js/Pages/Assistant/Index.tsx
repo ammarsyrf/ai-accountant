@@ -1,6 +1,8 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
+import { t } from '@/lib/i18n';
 import type { AiConversationDto } from '@/types/assistant';
+import type { SharedInertiaProps } from '@/types/identity';
 
 export interface AssistantPageProps {
     conversations: AiConversationDto[];
@@ -41,6 +43,7 @@ function renderMessageContent(content: string) {
 }
 
 export default function Index({ conversations }: AssistantPageProps) {
+    const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
     const activeConversation = conversations[0] ?? null;
 
     const askForm = useForm({
@@ -57,19 +60,19 @@ export default function Index({ conversations }: AssistantPageProps) {
     };
 
     return (
-        <AppLayout title="Asisten AI" subtitle="Tanya ringkasan pengeluaran, arus kas, dan kekayaan bersih">
-            <Head title="Asisten Keuangan AI" />
+        <AppLayout title={t('assistant.title', activeLocale)} subtitle={t('assistant.subtitle', activeLocale)}>
+            <Head title={t('assistant.title', activeLocale)} />
 
-            <h1 className="sr-only">Asisten keuangan AI</h1>
+            <h1 className="sr-only">{t('assistant.sr_heading', activeLocale)}</h1>
 
             <section aria-labelledby="ask-heading" className="ui-card p-6">
                 <h2 id="ask-heading" className="text-base font-semibold">
-                    Ajukan pertanyaan keuangan
+                    {t('assistant.ask_heading', activeLocale)}
                 </h2>
 
                 <form onSubmit={submitQuestion} className="mt-4 flex flex-col gap-3 sm:flex-row">
                     <label htmlFor="assistant-question" className="sr-only">
-                        Pertanyaan keuangan
+                        {t('assistant.question_label', activeLocale)}
                     </label>
                     <input
                         id="assistant-question"

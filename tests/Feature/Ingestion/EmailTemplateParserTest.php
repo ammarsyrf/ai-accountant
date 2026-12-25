@@ -6,6 +6,7 @@ use App\Domains\Ingestion\Parsers\BankAlertParser;
 use App\Domains\Ingestion\Parsers\EwalletReceiptParser;
 use App\Domains\Ingestion\Parsers\NormalizedEmail;
 use App\Domains\Ingestion\Parsers\ParserPipeline;
+use Carbon\CarbonImmutable;
 
 function email(string $from, string $subject, string $body, string $receivedAt = '2026-09-20'): NormalizedEmail
 {
@@ -13,12 +14,12 @@ function email(string $from, string $subject, string $body, string $receivedAt =
         $from,
         $subject,
         $body,
-        Carbon\CarbonImmutable::parse($receivedAt.' 10:00:00', 'UTC'),
+        CarbonImmutable::parse($receivedAt.' 10:00:00', 'UTC'),
     );
 }
 
 it('parses an OCBC-style card alert into amount, merchant, card, and date', function (): void {
-    $parser = new BankAlertParser();
+    $parser = new BankAlertParser;
     $mail = email(
         'notifikasi@ocbc.id',
         'Notifikasi Transaksi Kartu Kredit',
@@ -39,7 +40,7 @@ it('parses an OCBC-style card alert into amount, merchant, card, and date', func
 });
 
 it('reads Indonesian thousand separators without a decimal point', function (): void {
-    $parser = new BankAlertParser();
+    $parser = new BankAlertParser;
     $mail = email(
         'no-reply@bca.co.id',
         'Bukti Transfer',
@@ -52,7 +53,7 @@ it('reads Indonesian thousand separators without a decimal point', function (): 
 });
 
 it('parses a gopay receipt total and outlet name', function (): void {
-    $parser = new EwalletReceiptParser();
+    $parser = new EwalletReceiptParser;
     $mail = email(
         'no-reply@gopay.co.id',
         'Struk pesanan kamu',
@@ -69,7 +70,7 @@ it('parses a gopay receipt total and outlet name', function (): void {
 });
 
 it('treats incoming money as income rather than an expense', function (): void {
-    $parser = new BankAlertParser();
+    $parser = new BankAlertParser;
     $mail = email(
         'no-reply@jenius.com',
         'Dana masuk',
@@ -83,7 +84,7 @@ it('treats incoming money as income rather than an expense', function (): void {
 });
 
 it('does not treat a card-name "Kredit" as an incoming movement', function (): void {
-    $parser = new BankAlertParser();
+    $parser = new BankAlertParser;
     $mail = email(
         'notifikasi@ocbc.id',
         'Notifikasi Transaksi Kartu Kredit',
@@ -96,7 +97,7 @@ it('does not treat a card-name "Kredit" as an incoming movement', function (): v
 });
 
 it('leaves the date null rather than guessing when the email has none', function (): void {
-    $parser = new BankAlertParser();
+    $parser = new BankAlertParser;
     $mail = email(
         'no-reply@bca.co.id',
         'Transaksi Berhasil',
@@ -120,7 +121,7 @@ it('selects the ewallet parser before the generic bank parser via the pipeline',
 
     expect($result)->not->toBeNull()
         // A sender-specific parser (Gojek/GoPay) may claim it; the generic bank one must not.
-        ->and($result['parser_class'])->not->toBe(\App\Domains\Ingestion\Parsers\BankAlertParser::class)
+        ->and($result['parser_class'])->not->toBe(BankAlertParser::class)
         ->and($result['response']->rawPayload['amount'])->toBe('68500.00');
 });
 

@@ -1,5 +1,7 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import PublicLayout from '@/Layouts/PublicLayout';
+import { t } from '@/lib/i18n';
+import type { SharedInertiaProps } from '@/types/identity';
 
 const SECTIONS = [
     {
@@ -29,9 +31,11 @@ const SECTIONS = [
 ];
 
 export default function Terms() {
+    const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
+
     return (
         <PublicLayout>
-            <Head title="Ketentuan Layanan | AI Accountant" />
+            <Head title={`${t('legal.terms', activeLocale)} | AI Accountant`} />
 
             <div className="py-10 sm:py-14">
                 <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -42,18 +46,18 @@ export default function Terms() {
                         <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                             arrow_back
                         </span>
-                        <span>Kembali ke beranda</span>
+                        <span>{t('legal.back_home', activeLocale)}</span>
                     </Link>
 
                     <span className="font-mono text-[12px] text-[var(--st-on-surface-variant)] tabular-nums">
-                        Diperbarui 25 Desember 2026
+                        {t('legal.updated', activeLocale)}
                     </span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-                    <aside aria-label="Daftar isi" className="hidden lg:col-span-3 lg:block">
+                    <aside aria-label={t('legal.toc', activeLocale)} className="hidden lg:col-span-3 lg:block">
                         <div className="sticky top-24 space-y-2 border-l border-[var(--st-outline-variant)] pl-4">
-                            <p className="text-[12px] font-medium text-[var(--st-on-surface-variant)]">Daftar isi</p>
+                            <p className="text-[12px] font-medium text-[var(--st-on-surface-variant)]">{t('legal.toc', activeLocale)}</p>
                             <nav className="flex flex-col gap-1">
                                 {SECTIONS.map((section) => (
                                     <a
@@ -71,10 +75,10 @@ export default function Terms() {
                     <article className="max-w-[720px] space-y-8 lg:col-span-9">
                         <header className="border-b border-[var(--st-outline-variant)] pb-6">
                             <h1 className="font-display text-[30px] font-semibold leading-tight tracking-[-0.02em] text-[var(--st-on-surface)] sm:text-[36px]">
-                                Ketentuan Layanan
+                                {t('legal.terms', activeLocale)}
                             </h1>
                             <p className="mt-3 text-[16px] leading-7 text-[var(--st-on-surface-variant)]">
-                                Aturan penggunaan aplikasi AI Accountant untuk pencatatan keuangan pribadi dan sinkronisasi email transaksi.
+                                {t('legal.terms_intro', activeLocale)}
                             </p>
                         </header>
 

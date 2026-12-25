@@ -34,8 +34,8 @@ test('Fase 4: OcbcCardAlertParser and GojekReceiptParser parse email fixtures ac
         receivedAt: CarbonImmutable::parse('2026-12-15 13:00:00', 'Asia/Jakarta'),
     );
 
-    $ocbcParser = new OcbcCardAlertParser();
-    $gojekParser = new GojekReceiptParser();
+    $ocbcParser = new OcbcCardAlertParser;
+    $gojekParser = new GojekReceiptParser;
 
     expect($ocbcParser->supports($ocbcEmail))->toBeTrue()
         ->and($gojekParser->supports($gojekEmail))->toBeTrue();

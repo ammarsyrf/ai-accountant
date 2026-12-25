@@ -9,6 +9,7 @@ use App\Domains\Documents\Enums\DocumentType;
 use App\Domains\Identity\Contracts\OwnedResource;
 use App\Domains\Identity\Models\Concerns\BelongsToOwner;
 use App\Domains\Ingestion\Models\SourceMessage;
+use App\Support\Security\Casts\SafeEncryptedString;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -46,7 +47,7 @@ class Document extends Model implements OwnedResource
             'document_type' => DocumentType::class,
             'status' => DocumentStatus::class,
             'extraction_metadata' => 'array',
-            'extracted_text' => \App\Support\Security\Casts\SafeEncryptedString::class,
+            'extracted_text' => SafeEncryptedString::class,
             'extracted_at' => 'datetime',
             'retention_until' => 'datetime',
         ];

@@ -24,6 +24,7 @@ use App\Http\Resources\Accounting\JournalEntryResource;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -57,7 +58,7 @@ final class AccountingOverviewController extends Controller
             ->limit(25)
             ->get();
 
-        $fxRates = \Illuminate\Support\Facades\DB::table('fx_rates')
+        $fxRates = DB::table('fx_rates')
             ->orderByDesc('rate_date')
             ->orderBy('base_currency')
             ->limit(50)

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domains\Assistant\Models\AiConversation;
+use App\Domains\Assistant\Services\ExpenseCommand;
 use App\Domains\Transactions\Models\Transaction;
 use App\Models\User;
 
@@ -19,7 +20,7 @@ it('lets a logged in web user record a simple expense from chat', function (): v
 });
 
 it('supports ribu and rejects ambiguous instructions instead of creating transactions', function (): void {
-    $parser = app(\App\Domains\Assistant\Services\ExpenseCommand::class);
+    $parser = app(ExpenseCommand::class);
     expect($parser->parse('beli kopi 8ribu')['amount'])->toBe('8000')
         ->and($parser->parse('beli kopi dan roti 8k'))->toBeNull()
         ->and($parser->parse('beli kopi kemarin 8k'))->toBeNull()

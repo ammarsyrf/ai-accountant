@@ -1,5 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
+import { t } from '@/lib/i18n';
 import { useHideAmounts } from '@/lib/privacy';
 import { useTheme } from '@/lib/theme';
 import type { AuditLogItem, AuthUser } from '@/types/identity';
@@ -41,16 +42,18 @@ export default function Profile({ user, auditLogs, timezones, emailAccounts = []
         });
     };
 
+    const activeLocale = user.locale ?? 'id';
+
     return (
-        <AppLayout title="Pengaturan" subtitle="Kelola profil pemilik, keamanan akun, dan preferensi">
-            <Head title="Profil & Keamanan" />
+        <AppLayout title={t('settings.title', activeLocale)} subtitle={t('settings.subtitle', activeLocale)}>
+            <Head title={t('settings.profile_head', activeLocale)} />
 
             <header className="ui-card p-6 sm:p-7">
                 <p className="st-text-primary text-xs font-semibold uppercase tracking-wider">
-                    Akun Anda
+                    {t('settings.your_account', activeLocale)}
                 </p>
                 <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-                    Profil &amp; Keamanan — {user.name}
+                    {t('settings.profile_head', activeLocale)} — {user.name}
                 </h1>
                 <p className="mt-1 break-all text-sm ui-muted">{user.email}</p>
             </header>
@@ -58,18 +61,18 @@ export default function Profile({ user, auditLogs, timezones, emailAccounts = []
             <section aria-labelledby="email-heading" className="mt-6">
                 <div className="flex items-center justify-between gap-2">
                     <h2 id="email-heading" className="text-sm font-semibold">
-                        Email terhubung
+                        {t('settings.connected_emails', activeLocale)}
                     </h2>
                     <Link
                         href="/integrations"
                         className="st-text-primary inline-flex min-h-10 items-center text-xs font-semibold hover:underline"
                     >
-                        Kelola koneksi
+                        {t('settings.manage_connections', activeLocale)}
                     </Link>
                 </div>
                 <div className="ui-card overflow-hidden">
                     {emailAccounts.length === 0 ? (
-                        <p className="px-5 py-4 text-sm ui-muted">Belum ada akun email terhubung.</p>
+                        <p className="px-5 py-4 text-sm ui-muted">{t('settings.no_connected_emails', activeLocale)}</p>
                     ) : (
                         emailAccounts.map((account, index) => (
                             <Link

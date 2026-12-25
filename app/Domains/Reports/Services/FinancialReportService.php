@@ -9,7 +9,6 @@ use App\Domains\Accounting\Enums\JournalStatus;
 use App\Domains\Accounting\Models\ChartOfAccount;
 use App\Domains\Accounting\Models\JournalLine;
 use App\Domains\Accounting\Services\FxRateService;
-use App\Domains\Transactions\Enums\TransactionStatus;
 use App\Domains\Transactions\Enums\TransactionType;
 use App\Domains\Transactions\Models\FinancialAccount;
 use App\Domains\Transactions\Models\Transaction;

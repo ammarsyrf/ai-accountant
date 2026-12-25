@@ -15,6 +15,7 @@ use App\Domains\Transactions\Models\Transaction;
 use App\Domains\Wealth\Models\Asset;
 use App\Domains\Wealth\Services\NetWorthService;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('aggregates multi-currency income, expenses, budgets, and net worth using historical FX and flags missing rates', function (): void {
@@ -139,7 +140,7 @@ it('aggregates multi-currency income, expenses, budgets, and net worth using his
         'is_active' => true,
     ]);
 
-    $nw = app(NetWorthService::class)->calculateAsOf($owner, \Carbon\CarbonImmutable::parse('2026-12-25', 'UTC'));
+    $nw = app(NetWorthService::class)->calculateAsOf($owner, CarbonImmutable::parse('2026-12-25', 'UTC'));
     expect($nw['tracked_assets'])->toBe('1600000.00'); // 100 * 16,000 on 2026-12-25
     expect($nw['is_complete'])->toBeFalse();
     expect($nw['missing_count'])->toBe(1);

@@ -1,9 +1,11 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import TransactionIcon from '@/Components/TransactionIcon';
 import AppLayout from '@/Layouts/AppLayout';
 import { amountPrefix, amountToneClass, labelAccountType, labelSources, labelStatus, labelType } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { maskAmount, useHideAmounts } from '@/lib/privacy';
+import type { SharedInertiaProps } from '@/types/identity';
 import type {
     CategoryItem,
     FinancialAccountItem,
@@ -40,6 +42,7 @@ export default function Index({
     transactionTypes,
     todayUtc,
 }: TransactionsPageProps) {
+    const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
     const [reversingId, setReversingId] = useState<number | null>(null);
     const [editingAccountId, setEditingAccountId] = useState<number | null>(null);
     const [accountEditForm, setAccountEditForm] = useState({ name: '', institution: '', account_number: '' });
@@ -200,7 +203,7 @@ export default function Index({
     const selectedTransaction = transactions.find((txn) => txn.id === selectedId);
 
     return (
-        <AppLayout title="Transaksi & Jurnal" subtitle="Kelola rekening keuangan, catat transaksi manual, dan telusuri aktivitas">
+        <AppLayout title={t('transactions.title', activeLocale)} subtitle={t('transactions.subtitle', activeLocale)}>
             <Head title="Transaksi" />
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

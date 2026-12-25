@@ -2,15 +2,14 @@
 
 declare(strict_types=1);
 
-use App\Domains\AI\Enums\ExtractionValidationStatus;
-use App\Domains\AI\Models\ExtractionItem;
-use App\Domains\AI\Models\ExtractionResult;
 use App\Domains\Accounting\Enums\AccountType;
-use App\Domains\Accounting\Enums\JournalEntryStatus;
 use App\Domains\Accounting\Models\AccountingPeriod;
 use App\Domains\Accounting\Models\ChartOfAccount;
 use App\Domains\Accounting\Models\JournalEntry;
 use App\Domains\Accounting\Models\JournalLine;
+use App\Domains\AI\Enums\ExtractionValidationStatus;
+use App\Domains\AI\Models\ExtractionItem;
+use App\Domains\AI\Models\ExtractionResult;
 use App\Domains\Documents\Enums\DocumentStatus;
 use App\Domains\Documents\Enums\DocumentType;
 use App\Domains\Documents\Models\Document;
@@ -19,17 +18,13 @@ use App\Domains\Ingestion\DTOs\FetchedEmailMessage;
 use App\Domains\Ingestion\Enums\SourceMessageStatus;
 use App\Domains\Ingestion\Models\SourceMessage;
 use App\Domains\Ingestion\Services\EmailRelevanceFilter;
-use App\Domains\Integrations\Contracts\IntegrationConnectorContract;
 use App\Domains\Integrations\DTOs\OAuthTokenPayload;
 use App\Domains\Integrations\Enums\ConnectionStatus;
 use App\Domains\Integrations\Enums\IntegrationProvider;
 use App\Domains\Integrations\Models\ConnectedAccount;
-use App\Domains\Integrations\Services\ConnectorRegistry;
 use App\Domains\Integrations\Services\IntegrationService;
 use App\Domains\Transactions\Enums\CategoryType;
 use App\Domains\Transactions\Enums\FinancialAccountType;
-use App\Domains\Transactions\Enums\TransactionDirection;
-use App\Domains\Transactions\Enums\TransactionSourceType;
 use App\Domains\Transactions\Enums\TransactionStatus;
 use App\Domains\Transactions\Models\Category;
 use App\Domains\Transactions\Models\FinancialAccount;

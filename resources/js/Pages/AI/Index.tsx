@@ -1,7 +1,9 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
+import { t } from '@/lib/i18n';
 import type { AiUsageSummary, ExtractionResultDto } from '@/types/ai';
 import type { DocumentItem } from '@/types/documents';
+import type { SharedInertiaProps } from '@/types/identity';
 
 export interface AiPageProps {
     aiEnabled: boolean;
@@ -20,35 +22,36 @@ export default function Index({
     extractions,
     documents,
 }: AiPageProps) {
+    const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
     const runExtraction = (documentId: number) => {
         router.post(`/ai/documents/${documentId}/extract`, {}, { preserveScroll: true });
     };
 
     return (
-        <AppLayout title="Ekstraksi AI" subtitle="Ekstraksi kandidat transaksi terstruktur dan kuota Gemini">
-            <Head title="Mesin Ekstraksi AI" />
+        <AppLayout title={t('ai.title', activeLocale)} subtitle={t('ai.subtitle', activeLocale)}>
+            <Head title={t('ai.title', activeLocale)} />
 
-            <h1 className="sr-only">Mesin ekstraksi AI</h1>
+            <h1 className="sr-only">{t('ai.title', activeLocale)}</h1>
 
             <section aria-labelledby="ai-status-heading" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="ui-card p-4">
                     <h2 id="ai-status-heading" className="text-xs font-medium ui-muted">
-                        Mode AI
+                        {t('ai.mode', activeLocale)}
                     </h2>
                     <p className="mt-1 text-base font-semibold">
-                        {aiEnabled ? `Aktif (${provider}: ${model})` : 'Nonaktif (Fallback deterministik)'}
+                        {aiEnabled ? `Aktif (${provider}: ${model})` : t('ai.mode_disabled', activeLocale)}
                     </p>
                 </div>
 
                 <div className="ui-card p-4">
-                    <p className="text-xs font-medium ui-muted">Permintaan Harian</p>
+                    <p className="text-xs font-medium ui-muted">{t('ai.daily_requests', activeLocale)}</p>
                     <p className="mt-1 text-base font-semibold tabular-nums">
                         {usage.requests} / {usage.daily_request_limit}
                     </p>
                 </div>
 
                 <div className="ui-card p-4">
-                    <p className="text-xs font-medium ui-muted">Token Harian</p>
+                    <p className="text-xs font-medium ui-muted">{t('ai.daily_tokens', activeLocale)}</p>
                     <p className="mt-1 text-base font-semibold tabular-nums">
                         {usage.tokens} / {usage.daily_token_limit}
                     </p>

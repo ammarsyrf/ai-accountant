@@ -1,30 +1,34 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import GoogleAuthButton from '@/Components/GoogleAuthButton';
 import AuthLayout from '@/Layouts/AuthLayout';
+import { t } from '@/lib/i18n';
+import type { SharedInertiaProps } from '@/types/identity';
 
 export default function Register({ googleRedirectUri = '' }: { googleRedirectUri?: string }) {
+    const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
+
     return (
-        <AuthLayout eyebrow="Pengaturan Awal">
-            <Head title="Buat Akun Pemilik" />
+        <AuthLayout eyebrow={t('auth.register_eyebrow', activeLocale)}>
+            <Head title={t('auth.register_heading', activeLocale)} />
 
             <header>
                 <h1 className="font-headline text-headline-lg tracking-tight">
-                    Buat akun pemilik
+                    {t('auth.register_heading', activeLocale)}
                 </h1>
                 <p className="mt-2 text-body-md ui-muted">
-                    Daftarkan akun Google Anda sebagai pemilik tunggal agar Gmail transaksi dapat dibaca otomatis.
+                    {t('auth.register_desc', activeLocale)}
                 </p>
             </header>
 
-            <GoogleAuthButton label="Daftar dengan Google" redirectUri={googleRedirectUri} showDivider={false} />
+            <GoogleAuthButton label={t('auth.register_google', activeLocale)} redirectUri={googleRedirectUri} showDivider={false} />
 
             <p className="st-border mt-6 border-t pt-5 text-center text-body-md ui-muted">
-                Sudah punya akun?{' '}
+                {t('auth.have_account', activeLocale)}{' '}
                 <Link
                     href="/login"
                     className="st-text-primary inline-flex min-h-11 items-center font-semibold underline underline-offset-4 hover:opacity-80"
                 >
-                    Kembali ke halaman masuk
+                    {t('auth.back_to_login', activeLocale)}
                 </Link>
             </p>
         </AuthLayout>

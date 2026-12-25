@@ -295,7 +295,7 @@ it('isolates spoofed display names, discovered providers, and rejected senders w
     // 3. Rejected sender cannot be silently reactivated to trusted.
     $spoofRegistry?->markRejected($owner, 'Confirmed phishing');
     expect(fn () => $spoofRegistry?->markTrusted($owner, 'Attempt reactivate'))
-        ->toThrow(\DomainException::class);
+        ->toThrow(DomainException::class);
 
     // Repeated discovery stays rejected and does not create an account.
     expect($resolver->resolveForMessage($owner, $spoofMsg))->toBeNull()

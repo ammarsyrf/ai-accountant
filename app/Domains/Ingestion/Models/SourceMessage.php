@@ -6,6 +6,7 @@ namespace App\Domains\Ingestion\Models;
 
 use App\Domains\Ingestion\Enums\SourceMessageStatus;
 use App\Domains\Integrations\Models\ConnectedAccount;
+use App\Support\Security\Casts\SafeEncryptedString;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -36,8 +37,8 @@ class SourceMessage extends Model
     {
         return [
             'received_at' => 'datetime',
-            'subject' => \App\Support\Security\Casts\SafeEncryptedString::class,
-            'snippet' => \App\Support\Security\Casts\SafeEncryptedString::class,
+            'subject' => SafeEncryptedString::class,
+            'snippet' => SafeEncryptedString::class,
             'has_attachments' => 'boolean',
             'attachment_metadata' => 'array',
             'body_encrypted' => 'encrypted',

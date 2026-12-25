@@ -28,10 +28,10 @@ use App\Domains\Imports\Policies\ImportBatchPolicy;
 use App\Domains\Ingestion\Models\IngestionEvent;
 use App\Domains\Ingestion\Parsers\BankAlertParser;
 use App\Domains\Ingestion\Parsers\BcaJournalParser;
+use App\Domains\Ingestion\Parsers\EwalletReceiptParser;
 use App\Domains\Ingestion\Parsers\GojekReceiptParser;
 use App\Domains\Ingestion\Parsers\JagoPaymentParser;
 use App\Domains\Ingestion\Parsers\OcbcCardAlertParser;
-use App\Domains\Ingestion\Parsers\EwalletReceiptParser;
 use App\Domains\Ingestion\Parsers\ParserPipeline;
 use App\Domains\Ingestion\Policies\IngestionEventPolicy;
 use App\Domains\Integrations\Models\ConnectedAccount;
@@ -67,12 +67,12 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(ParserPipeline::class, static fn (): ParserPipeline => new ParserPipeline([
             // Sender-specific parsers first; generic ones only catch the rest.
-            new BcaJournalParser(),
-            new JagoPaymentParser(),
-            new OcbcCardAlertParser(),
-            new GojekReceiptParser(),
-            new EwalletReceiptParser(),
-            new BankAlertParser(),
+            new BcaJournalParser,
+            new JagoPaymentParser,
+            new OcbcCardAlertParser,
+            new GojekReceiptParser,
+            new EwalletReceiptParser,
+            new BankAlertParser,
         ]));
     }
 

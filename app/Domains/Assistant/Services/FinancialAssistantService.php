@@ -15,8 +15,8 @@ use App\Domains\Transactions\Models\Transaction;
 use App\Domains\Transactions\Services\TransactionService;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 
 final class FinancialAssistantService
 {

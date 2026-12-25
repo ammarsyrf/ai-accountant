@@ -11,16 +11,18 @@ it('keeps the Gmail search fixed across pages and advances only after the final 
     Http::fake(function ($request) {
         if (str_contains($request->url(), '/messages/')) {
             $id = str_ends_with($request->url(), '/older?format=full') ? 'older' : 'newer';
+
             return Http::response(['id' => $id, 'internalDate' => $id === 'older' ? '1700000000000' : '1700000100000', 'payload' => []]);
         }
+
         return isset($request['pageToken'])
             ? Http::response(['messages' => [['id' => 'older']]])
             : Http::response(['messages' => [['id' => 'newer']], 'nextPageToken' => 'next-page']);
     });
 
     $fetcher = app(GmailMessageFetcher::class);
-    $first = $fetcher->fetchMessages(new ConnectedAccount(), 'token', null);
-    $second = $fetcher->fetchMessages(new ConnectedAccount(), 'token', $first->nextCursor);
+    $first = $fetcher->fetchMessages(new ConnectedAccount, 'token', null);
+    $second = $fetcher->fetchMessages(new ConnectedAccount, 'token', $first->nextCursor);
     $lists = Http::recorded()->filter(fn ($pair) => ! str_contains($pair[0]->url(), '/messages/'))->values();
 
     expect($first->hasMore)->toBeTrue()

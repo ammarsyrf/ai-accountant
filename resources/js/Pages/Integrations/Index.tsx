@@ -1,5 +1,6 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
+import { t } from '@/lib/i18n';
 import type { SharedInertiaProps } from '@/types/identity';
 import type { ConnectedAccountItem, SyncRunItem } from '@/types/integrations';
 
@@ -50,6 +51,7 @@ export default function Index({
     senderProviders = [],
 }: IntegrationsPageProps) {
     const { props } = usePage<SharedInertiaProps>();
+    const activeLocale = props?.auth?.user?.locale ?? 'id';
     const errors = (props.errors ?? {}) as Record<string, string | undefined>;
 
     const triggerSync = (id: number) => {
@@ -69,7 +71,7 @@ export default function Index({
     };
 
     return (
-        <AppLayout title="Koneksi Email" subtitle="Kelola OAuth baca-saja Gmail/Outlook dan riwayat sinkronisasi">
+        <AppLayout title={t('integrations.title', activeLocale)} subtitle={t('integrations.subtitle', activeLocale)}>
             <Head title="Integrasi Email" />
 
             <h1 className="sr-only">Integrasi email dan OAuth</h1>

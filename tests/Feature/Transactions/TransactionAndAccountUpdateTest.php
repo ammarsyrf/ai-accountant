@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Domains\Transactions\Enums\FinancialAccountType;
 use App\Domains\Transactions\Enums\TransactionStatus;
 use App\Domains\Transactions\Enums\TransactionType;
-use App\Domains\Transactions\Models\FinancialAccount;
 use App\Domains\Transactions\Models\Transaction;
 use App\Domains\Transactions\Services\FinancialAccountService;
 use App\Models\User;

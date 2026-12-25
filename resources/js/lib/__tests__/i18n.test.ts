@@ -54,6 +54,18 @@ describe('i18n helpers', () => {
         const sources = import.meta.glob(
             [
                 '../../Layouts/AppLayout.tsx',
+                '../../Pages/Landing.tsx',
+                '../../Pages/Legal/Privacy.tsx',
+                '../../Pages/Legal/Terms.tsx',
+                '../../Pages/Auth/Login.tsx',
+                '../../Pages/Auth/Register.tsx',
+                '../../Pages/Settings/Profile.tsx',
+                '../../Pages/Transactions/Index.tsx',
+                '../../Pages/Reconciliation/Index.tsx',
+                '../../Pages/Integrations/Index.tsx',
+                '../../Pages/Ingestion/Index.tsx',
+                '../../Pages/AI/Index.tsx',
+                '../../Pages/Assistant/Index.tsx',
                 '../../Pages/Reports/Index.tsx',
                 '../../Pages/Documents/Index.tsx',
                 '../../Pages/Imports/Index.tsx',
@@ -65,7 +77,7 @@ describe('i18n helpers', () => {
         ) as Record<string, string>;
 
         const paths = Object.keys(sources);
-        expect(paths.length).toBe(7);
+        expect(paths.length).toBe(19);
 
         for (const [path, content] of Object.entries(sources)) {
             expect(content, `${path} should import t from @/lib/i18n`).toContain("from '@/lib/i18n'");

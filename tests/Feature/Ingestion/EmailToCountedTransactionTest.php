@@ -5,9 +5,16 @@ declare(strict_types=1);
 use App\Domains\Ingestion\Models\SourceMessage;
 use App\Domains\Integrations\Enums\ConnectionStatus;
 use App\Domains\Integrations\Enums\IntegrationProvider;
+use App\Domains\Integrations\Enums\SyncRunStatus;
+use App\Domains\Integrations\Jobs\SyncConnectedAccountJob;
 use App\Domains\Integrations\Models\ConnectedAccount;
+use App\Domains\Integrations\Models\SyncRun;
+use App\Domains\Transactions\Enums\FinancialAccountType;
 use App\Domains\Transactions\Enums\TransactionStatus;
 use App\Domains\Transactions\Enums\TransactionType;
+use App\Domains\Transactions\Models\Transaction;
+use App\Domains\Transactions\Services\FinancialAccountService;
+use App\Domains\Transactions\Services\TransactionPostingService;
 use App\Domains\Transactions\Services\TransactionService;
 use App\Models\User;
 use App\Support\Security\EncryptedCredential;
@@ -54,14 +61,14 @@ it('turns a synced bank email into a counted dashboard expense with no manual st
         ], 200),
     ]);
 
-    \App\Domains\Integrations\Jobs\SyncConnectedAccountJob::dispatchSync(
-        \App\Domains\Integrations\Models\SyncRun::query()->create([
+    SyncConnectedAccountJob::dispatchSync(
+        SyncRun::query()->create([
             'connected_account_id' => $account->id,
-            'status' => \App\Domains\Integrations\Enums\SyncRunStatus::Queued,
+            'status' => SyncRunStatus::Queued,
         ])->id,
     );
 
-    $txn = \App\Domains\Transactions\Models\Transaction::query()
+    $txn = Transaction::query()
         ->where('user_id', $owner->id)
         ->first();
 
@@ -87,19 +94,19 @@ it('turns a synced bank email into a counted dashboard expense with no manual st
 
     $this->actingAs($owner)->get('/reports?from_date=2026-09-01&to_date=2026-09-30')
         ->assertOk()->assertInertia(fn ($page) => $page
-            ->where('transactionSummary.expenses', '68500.00')
-            ->where('transactionSummary.unposted_count', 1)
-            ->where('report.income_statement.total_expenses', '0.00'));
+        ->where('transactionSummary.expenses', '68500.00')
+        ->where('transactionSummary.unposted_count', 1)
+        ->where('report.income_statement.total_expenses', '0.00'));
 });
 
 it('counts confirmed and posted transactions but ignores candidates and excluded rows', function (): void {
     $owner = User::factory()->create();
-    $accounts = app(\App\Domains\Transactions\Services\FinancialAccountService::class);
+    $accounts = app(FinancialAccountService::class);
     $txns = app(TransactionService::class);
 
     $bank = $accounts->create($owner, [
         'name' => 'BCA',
-        'account_type' => \App\Domains\Transactions\Enums\FinancialAccountType::Bank,
+        'account_type' => FinancialAccountType::Bank,
     ]);
 
     $txns->createManual($owner, [
@@ -129,7 +136,7 @@ it('counts confirmed and posted transactions but ignores candidates and excluded
         'auto_post' => true,
     ]);
 
-    app(\App\Domains\Transactions\Services\TransactionPostingService::class)->post($owner, $posted);
+    app(TransactionPostingService::class)->post($owner, $posted);
 
     $this->actingAs($owner)
         ->get('/?period=all')
@@ -140,18 +147,18 @@ it('counts confirmed and posted transactions but ignores candidates and excluded
         );
 
     expect(
-        \App\Domains\Transactions\Models\Transaction::query()->forOwner($owner)->counted()->count(),
+        Transaction::query()->forOwner($owner)->counted()->count(),
     )->toBe(2);
 });
 
 it('saves an email transfer when only the source financial account is matched', function (): void {
     $owner = User::factory()->create();
-    $accounts = app(\App\Domains\Transactions\Services\FinancialAccountService::class);
+    $accounts = app(FinancialAccountService::class);
     $txns = app(TransactionService::class);
 
     $bca = $accounts->create($owner, [
         'name' => 'BCA',
-        'account_type' => \App\Domains\Transactions\Enums\FinancialAccountType::Bank,
+        'account_type' => FinancialAccountType::Bank,
     ]);
 
     $txn = $txns->createManual($owner, [
