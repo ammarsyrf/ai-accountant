@@ -294,6 +294,24 @@ export default function Status({
 
     const emailConnected = Boolean(props.emailHealth && props.emailHealth.connected > 0 && props.emailHealth.needs_reauth === 0);
 
+    const greetingPart = (() => {
+        try {
+            const hour = Number(
+                new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: false, timeZone: displayTimezone }).format(new Date()),
+            );
+            if (hour >= 4 && hour < 11) return 'pagi';
+            if (hour >= 11 && hour < 15) return 'siang';
+            if (hour >= 15 && hour < 18) return 'sore';
+            return 'malam';
+        } catch {
+            return 'datang';
+        }
+    })();
+    const userFirstName = props.auth.user?.name?.trim().split(/\s+/)[0] || '';
+    const greetingText = userFirstName
+        ? `Halo, selamat ${greetingPart}, ${userFirstName}`
+        : `Halo, selamat ${greetingPart}`;
+
     return (
         <AppLayout title="Ringkasan Keuangan" subtitle={subtitleText}>
             <Head title="Ringkasan" />
@@ -352,6 +370,11 @@ export default function Status({
             </dialog>
 
             <div className="flex flex-col gap-6">
+                {/* Welcome Greeting */}
+                <p className="font-headline text-headline-md tracking-tight">
+                    {greetingText}
+                </p>
+
                 {/* Period Switcher */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pilih periode">
