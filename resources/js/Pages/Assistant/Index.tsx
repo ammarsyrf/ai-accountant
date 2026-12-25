@@ -87,6 +87,25 @@ export default function Index({ conversations }: AssistantPageProps) {
                         {askForm.processing ? 'Memproses...' : 'Tanya asisten'}
                     </button>
                 </form>
+
+                <div className="mt-3 flex flex-wrap gap-2" aria-label="Contoh pertanyaan cepat">
+                    {[
+                        'beli kopi 15k pakai cash',
+                        'terima gaji 5jt',
+                        'Ringkasan pengeluaran bulan ini dibanding bulan lalu',
+                        'Tagihan apa yang akan jatuh tempo atau telat?',
+                        'Apakah ada anomali atau biaya ganda?',
+                    ].map((prompt) => (
+                        <button
+                            key={prompt}
+                            type="button"
+                            onClick={() => askForm.setData('question', prompt)}
+                            className="rounded-full border border-stone-200/90 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-700 transition-colors hover:border-teal-600/40 hover:bg-teal-50 hover:text-teal-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-stone-200 dark:hover:border-teal-400/40 dark:hover:bg-teal-500/15"
+                        >
+                            {prompt}
+                        </button>
+                    ))}
+                </div>
             </section>
 
             <section aria-labelledby="history-heading" className="ui-card mt-6 p-6">
