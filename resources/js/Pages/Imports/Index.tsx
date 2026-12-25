@@ -1,6 +1,7 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
+import { formatMoneyInput, parseMoneyInput } from '@/lib/moneyInput';
 import type { SharedInertiaProps } from '@/types/identity';
 import type { ImportAccountOption, ImportBatchDto } from '@/types/imports';
 
@@ -95,8 +96,8 @@ export default function Index({ batches, accounts }: ImportsPageProps) {
                             id="opening-amount"
                             type="text"
                             inputMode="decimal"
-                            value={uploadForm.data.opening_balance_amount}
-                            onChange={(e) => uploadForm.setData('opening_balance_amount', e.target.value)}
+                            value={formatMoneyInput(uploadForm.data.opening_balance_amount)}
+                            onChange={(e) => uploadForm.setData('opening_balance_amount', parseMoneyInput(e.target.value))}
                             placeholder="1000000.00"
                             className="ui-input mt-1 tabular-nums"
                         />

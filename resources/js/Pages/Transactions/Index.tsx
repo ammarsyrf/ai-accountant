@@ -4,6 +4,7 @@ import TransactionIcon from '@/Components/TransactionIcon';
 import AppLayout from '@/Layouts/AppLayout';
 import { amountPrefix, amountToneClass, labelAccountType, labelSources, labelStatus, labelType } from '@/lib/format';
 import { formatMoney, t } from '@/lib/i18n';
+import { formatMoneyInput, parseMoneyInput } from '@/lib/moneyInput';
 import { maskAmount, useHideAmounts } from '@/lib/privacy';
 import type { SharedInertiaProps } from '@/types/identity';
 import type {
@@ -621,8 +622,8 @@ export default function Index({
                                         id="fa-opening"
                                         type="text"
                                         inputMode="decimal"
-                                        value={accountForm.data.opening_balance}
-                                        onChange={(e) => accountForm.setData('opening_balance', e.target.value)}
+                                        value={formatMoneyInput(accountForm.data.opening_balance)}
+                                        onChange={(e) => accountForm.setData('opening_balance', parseMoneyInput(e.target.value))}
                                         className="ui-input mt-1 tabular-nums"
                                     />
                                 </div>
@@ -682,9 +683,9 @@ export default function Index({
                                         type="text"
                                         inputMode="decimal"
                                         required
-                                        value={txnForm.data.amount}
-                                        onChange={(e) => txnForm.setData('amount', e.target.value)}
-                                        placeholder="50000.00"
+                                        value={formatMoneyInput(txnForm.data.amount)}
+                                        onChange={(e) => txnForm.setData('amount', parseMoneyInput(e.target.value))}
+                                        placeholder="50.000"
                                         className="ui-input mt-1 tabular-nums"
                                     />
                                     {txnForm.errors.amount && (
@@ -915,12 +916,11 @@ export default function Index({
                                         <label htmlFor="tx-edit-amount" className="ui-label">Nominal ({selectedTransaction.currency_code})</label>
                                         <input
                                             id="tx-edit-amount"
-                                            type="number"
-                                            step="0.01"
-                                            min="0.01"
+                                            type="text"
+                                            inputMode="decimal"
                                             required
-                                            value={editForm.amount}
-                                            onChange={(e) => setEditForm((f) => ({ ...f, amount: e.target.value }))}
+                                            value={formatMoneyInput(editForm.amount)}
+                                            onChange={(e) => setEditForm((f) => ({ ...f, amount: parseMoneyInput(e.target.value) }))}
                                             className="ui-input mt-1 font-mono tabular-nums"
                                         />
                                     </div>

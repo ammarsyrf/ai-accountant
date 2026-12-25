@@ -2,6 +2,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
+import { formatMoneyInput, parseMoneyInput } from '@/lib/moneyInput';
 import type { SharedInertiaProps } from '@/types/identity';
 import type {
     AssetItem,
@@ -390,8 +391,8 @@ export default function Index({
                                     type="text"
                                     inputMode="decimal"
                                     required
-                                    value={assetForm.data.acquisition_cost}
-                                    onChange={(e) => assetForm.setData('acquisition_cost', e.target.value)}
+                                    value={formatMoneyInput(assetForm.data.acquisition_cost)}
+                                    onChange={(e) => assetForm.setData('acquisition_cost', parseMoneyInput(e.target.value))}
                                     placeholder="25000000.00"
                                     className="ui-input mt-1 tabular-nums"
                                 />
@@ -554,8 +555,8 @@ export default function Index({
                                     type="text"
                                     inputMode="decimal"
                                     required
-                                    value={liabilityForm.data.original_amount}
-                                    onChange={(e) => liabilityForm.setData('original_amount', e.target.value)}
+                                    value={formatMoneyInput(liabilityForm.data.original_amount)}
+                                    onChange={(e) => liabilityForm.setData('original_amount', parseMoneyInput(e.target.value))}
                                     placeholder="10000000.00"
                                     className="ui-input mt-1 tabular-nums"
                                 />
@@ -647,16 +648,16 @@ export default function Index({
                         type="text"
                         inputMode="decimal"
                         placeholder="Harga/unit"
-                        value={investmentForm.data.unit_price}
-                        onChange={(e) => investmentForm.setData('unit_price', e.target.value)}
+                        value={formatMoneyInput(investmentForm.data.unit_price)}
+                        onChange={(e) => investmentForm.setData('unit_price', parseMoneyInput(e.target.value))}
                         className="ui-input tabular-nums"
                     />
                     <input
                         type="text"
                         inputMode="decimal"
                         placeholder="Fee"
-                        value={investmentForm.data.fee_amount}
-                        onChange={(e) => investmentForm.setData('fee_amount', e.target.value)}
+                        value={formatMoneyInput(investmentForm.data.fee_amount)}
+                        onChange={(e) => investmentForm.setData('fee_amount', parseMoneyInput(e.target.value))}
                         className="ui-input tabular-nums"
                     />
                     <button type="submit" disabled={investmentForm.processing} className="ui-btn-primary text-xs">

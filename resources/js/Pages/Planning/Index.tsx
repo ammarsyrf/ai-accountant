@@ -2,6 +2,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
+import { formatMoneyInput, parseMoneyInput } from '@/lib/moneyInput';
 import type { SharedInertiaProps } from '@/types/identity';
 import type { BudgetItemDto, FinancialGoalItemDto } from '@/types/planning';
 
@@ -246,8 +247,8 @@ export default function Index({ budgets, goals, categories, recurringBills = [],
                                     type="text"
                                     inputMode="decimal"
                                     placeholder="2000000"
-                                    value={budgetForm.data.amount_limit}
-                                    onChange={(e) => budgetForm.setData('amount_limit', e.target.value)}
+                                    value={formatMoneyInput(budgetForm.data.amount_limit)}
+                                    onChange={(e) => budgetForm.setData('amount_limit', parseMoneyInput(e.target.value))}
                                     required
                                     className="ui-input mt-1 tabular-nums"
                                 />
@@ -381,8 +382,8 @@ export default function Index({ budgets, goals, categories, recurringBills = [],
                                     type="text"
                                     inputMode="decimal"
                                     placeholder="50000000"
-                                    value={goalForm.data.target_amount}
-                                    onChange={(e) => goalForm.setData('target_amount', e.target.value)}
+                                    value={formatMoneyInput(goalForm.data.target_amount)}
+                                    onChange={(e) => goalForm.setData('target_amount', parseMoneyInput(e.target.value))}
                                     required
                                     className="ui-input mt-1 tabular-nums"
                                 />
