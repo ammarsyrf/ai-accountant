@@ -55,7 +55,18 @@ final class EmailRelevanceFilter
         }
 
         return preg_match(self::FINANCIAL_ACTIVITY_PATTERN, $text) === 1
-            && preg_match(self::CURRENCY_AMOUNT_PATTERN, $text) === 1;
+            && preg_match($this->buildCurrencyAmountPattern(), $text) === 1;
+    }
+
+    private function buildCurrencyAmountPattern(): string
+    {
+        /** @var list<string> $codes */
+        $codes = config('ai.supported_currencies', ['IDR', 'USD']);
+        $escapedCodes = array_map(static fn (string $c): string => preg_quote(strtoupper(trim($c)), '/'), $codes);
+        $codeGroup = implode('|', array_filter($escapedCodes));
+        $symbolGroup = 'Rp\.?|US\$|\$|€|£|¥|₩|฿|S\$|HK\$|C\$|A\$|RM';
+
+        return '/(?:(?:'.$codeGroup.'|'.$symbolGroup.')\s*[\d][\d.,]*|[\d][\d.,]*\s*(?:'.$codeGroup.'))/i';
     }
 
     private function extractSenderDomain(string $sender): ?string

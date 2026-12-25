@@ -19,6 +19,7 @@ use App\Domains\Ingestion\Parsers\ParserPipeline;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 final class AiExtractionPipelineService
 {
@@ -73,8 +74,8 @@ final class AiExtractionPipelineService
                 'source_message_id' => $message->id,
                 'provider' => 'none',
                 'model' => 'disabled',
-                'prompt_version' => (string) config('ai.prompt_version', 'v1'),
-                'schema_version' => (string) config('ai.schema_version', '1.0'),
+                'prompt_version' => (string) config('ai.prompt_version', 'v2'),
+                'schema_version' => (string) config('ai.schema_version', '2.0'),
                 'validation_status' => ExtractionValidationStatus::SkippedAiDisabled,
                 'error_code' => 'NO_TEMPLATE',
                 'error_message' => 'No template parser recognised this email and AI is disabled.',
@@ -95,6 +96,44 @@ final class AiExtractionPipelineService
             feature: 'email_extraction',
             request: $request,
         );
+    }
+
+    /**
+     * Split long statements on line boundaries with overlap so boundary transactions
+     * are not truncated or lost between AI calls.
+     *
+     * @return list<string>
+     */
+    public function chunkText(string $text, int $maxChars = 6000, int $overlapLines = 3): array
+    {
+        $trimmed = trim($text);
+        if ($trimmed === '' || mb_strlen($trimmed) <= $maxChars) {
+            return [$trimmed];
+        }
+
+        $lines = preg_split('/\R/', $trimmed) ?: [$trimmed];
+        $chunks = [];
+        $currentLines = [];
+        $currentLength = 0;
+
+        foreach ($lines as $line) {
+            $lineLen = mb_strlen($line) + 1;
+            if ($currentLines !== [] && ($currentLength + $lineLen) > $maxChars) {
+                $chunks[] = implode("\n", $currentLines);
+                $overlap = $overlapLines > 0 ? array_slice($currentLines, -$overlapLines) : [];
+                $currentLines = $overlap;
+                $currentLength = array_sum(array_map(static fn (string $l): int => mb_strlen($l) + 1, $currentLines));
+            }
+
+            $currentLines[] = $line;
+            $currentLength += $lineLen;
+        }
+
+        if ($currentLines !== []) {
+            $chunks[] = implode("\n", $currentLines);
+        }
+
+        return $chunks;
     }
 
     /**
@@ -121,10 +160,33 @@ final class AiExtractionPipelineService
             return $this->runFallbackOrSkip($owner, $documentId, $sourceMessageId, $text, 'AI_DISABLED', 'AI extraction is disabled.', $request);
         }
 
+        $maxChars = max(500, (int) config('ai.gemini.chunk_max_chars', 6000));
+        $overlapLines = max(0, (int) config('ai.gemini.chunk_overlap_lines', 3));
+        $chunks = $this->chunkText($text, $maxChars, $overlapLines);
+
+        if (count($chunks) === 1) {
+            return $this->extractSingleChunk($owner, $chunks[0], $documentId, $sourceMessageId, $context, $feature, $request);
+        }
+
+        return $this->extractMultipleChunks($owner, $chunks, $documentId, $sourceMessageId, $context, $feature, $request);
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function extractSingleChunk(
+        User $owner,
+        string $chunkText,
+        ?int $documentId,
+        ?int $sourceMessageId,
+        array $context,
+        string $feature,
+        ?Request $request,
+    ): ExtractionResult {
         try {
             $this->budgetGuard->ensureWithinBudget($owner);
 
-            $response = $this->provider->extractStructured($text, $context);
+            $response = $this->provider->extractStructured($chunkText, $context);
 
             $this->budgetGuard->recordUsage(
                 owner: $owner,
@@ -142,7 +204,7 @@ final class AiExtractionPipelineService
             $this->budgetGuard->recordUsage(
                 owner: $owner,
                 provider: $this->provider->provider(),
-                model: (string) config('ai.gemini.model', 'gemini-2.5-flash'),
+                model: (string) config('ai.gemini.model', 'gemini-3.5-flash-lite'),
                 feature: $feature,
                 promptTokens: 0,
                 completionTokens: 0,
@@ -156,9 +218,9 @@ final class AiExtractionPipelineService
                 'document_id' => $documentId,
                 'source_message_id' => $sourceMessageId,
                 'provider' => $this->provider->provider(),
-                'model' => (string) config('ai.gemini.model', 'gemini-2.5-flash'),
-                'prompt_version' => (string) config('ai.prompt_version', 'v1'),
-                'schema_version' => (string) config('ai.schema_version', '1.0'),
+                'model' => (string) config('ai.gemini.model', 'gemini-3.5-flash-lite'),
+                'prompt_version' => (string) config('ai.prompt_version', 'v2'),
+                'schema_version' => (string) config('ai.schema_version', '2.0'),
                 'validation_status' => ExtractionValidationStatus::Failed,
                 'error_code' => $e->errorCode,
                 'error_message' => mb_substr($e->getMessage(), 0, 1000),
@@ -175,6 +237,167 @@ final class AiExtractionPipelineService
 
             return $result;
         }
+    }
+
+    /**
+     * @param  list<string>  $chunks
+     * @param  array<string, mixed>  $context
+     */
+    private function extractMultipleChunks(
+        User $owner,
+        array $chunks,
+        ?int $documentId,
+        ?int $sourceMessageId,
+        array $context,
+        string $feature,
+        ?Request $request,
+    ): ExtractionResult {
+        $totalChunks = count($chunks);
+        $validItems = [];
+        $allErrors = [];
+        $rawChunks = [];
+        $seenFingerprints = [];
+        $failedChunks = 0;
+        $lastErrorCode = null;
+        $lastErrorMessage = null;
+        $providerName = $this->provider->provider();
+        $modelName = (string) config('ai.gemini.model', 'gemini-3.5-flash-lite');
+
+        foreach ($chunks as $index => $chunkText) {
+            $chunkNumber = $index + 1;
+
+            try {
+                $this->budgetGuard->ensureWithinBudget($owner);
+
+                $response = $this->provider->extractStructured($chunkText, [
+                    ...$context,
+                    'chunk_index' => $chunkNumber,
+                    'chunk_total' => $totalChunks,
+                ]);
+                $providerName = $response->provider;
+                $modelName = $response->model;
+
+                $this->budgetGuard->recordUsage(
+                    owner: $owner,
+                    provider: $response->provider,
+                    model: $response->model,
+                    feature: $feature,
+                    promptTokens: $response->promptTokens,
+                    completionTokens: $response->completionTokens,
+                    totalTokens: $response->totalTokens,
+                    status: 'success',
+                );
+
+                $validation = $this->validator->validateMany($response->rawPayload);
+                $rawChunks[] = [
+                    'chunk_index' => $chunkNumber,
+                    'raw' => $response->rawPayload,
+                ];
+
+                foreach ($validation['errors'] as $err) {
+                    $allErrors[] = "chunk {$chunkNumber}: {$err}";
+                }
+
+                foreach ($validation['items'] as $entry) {
+                    if ($entry['errors'] !== [] || $entry['normalized']['amount'] === null) {
+                        continue;
+                    }
+
+                    $fingerprint = $this->itemFingerprint($entry['normalized']);
+                    if (isset($seenFingerprints[$fingerprint])) {
+                        continue;
+                    }
+
+                    $seenFingerprints[$fingerprint] = true;
+                    $validItems[] = [
+                        'normalized' => $entry['normalized'],
+                        'raw' => [
+                            ...$entry['raw'],
+                            '_chunk_index' => $chunkNumber,
+                            '_chunk_total' => $totalChunks,
+                        ],
+                    ];
+                }
+            } catch (AiProviderException $e) {
+                $failedChunks++;
+                $lastErrorCode = $e->errorCode;
+                $lastErrorMessage = mb_substr($e->getMessage(), 0, 500);
+                $allErrors[] = "chunk {$chunkNumber}: {$e->errorCode} - {$lastErrorMessage}";
+
+                Log::warning('AI chunk extraction failed.', [
+                    'user_id' => $owner->id,
+                    'document_id' => $documentId,
+                    'source_message_id' => $sourceMessageId,
+                    'chunk_index' => $chunkNumber,
+                    'chunk_total' => $totalChunks,
+                    'error_code' => $e->errorCode,
+                ]);
+            }
+        }
+
+        if ($validItems === [] && $failedChunks === $totalChunks) {
+            return ExtractionResult::query()->create([
+                'user_id' => $owner->id,
+                'document_id' => $documentId,
+                'source_message_id' => $sourceMessageId,
+                'provider' => $providerName,
+                'model' => $modelName,
+                'prompt_version' => (string) config('ai.prompt_version', 'v2'),
+                'schema_version' => (string) config('ai.schema_version', '2.0'),
+                'validation_status' => ExtractionValidationStatus::Failed,
+                'validation_errors' => $allErrors,
+                'error_code' => $lastErrorCode ?? 'PROVIDER_ERROR',
+                'error_message' => $lastErrorMessage,
+                'processed_at' => now(),
+            ])->load('items');
+        }
+
+        $status = $validItems !== [] || $allErrors === []
+            ? ExtractionValidationStatus::Valid
+            : ExtractionValidationStatus::Invalid;
+
+        $result = ExtractionResult::query()->create([
+            'user_id' => $owner->id,
+            'document_id' => $documentId,
+            'source_message_id' => $sourceMessageId,
+            'provider' => $providerName,
+            'model' => $modelName,
+            'prompt_version' => (string) config('ai.prompt_version', 'v2'),
+            'schema_version' => (string) config('ai.schema_version', '2.0'),
+            'extracted_json' => [
+                'chunk_total' => $totalChunks,
+                'failed_chunks' => $failedChunks,
+                'transactions_count' => count($validItems),
+                'chunks' => $rawChunks,
+            ],
+            'confidence' => $validItems[0]['normalized']['confidence'] ?? null,
+            'validation_status' => $status,
+            'validation_errors' => $allErrors !== [] ? $allErrors : null,
+            'error_code' => $failedChunks > 0 ? 'PARTIAL_CHUNK_FAILURE' : null,
+            'error_message' => $failedChunks > 0 ? "{$failedChunks} of {$totalChunks} chunks failed." : null,
+            'processed_at' => now(),
+        ]);
+
+        foreach ($validItems as $entry) {
+            $this->createExtractionItem($owner, $result, $entry['normalized'], $entry['raw']);
+        }
+
+        $this->audit->record(
+            action: 'ai.extraction_completed',
+            actor: $owner,
+            auditable: $result,
+            newValues: [
+                'provider' => $providerName,
+                'model' => $modelName,
+                'validation_status' => $status->value,
+                'chunk_total' => $totalChunks,
+                'failed_chunks' => $failedChunks,
+                'items_created' => count($validItems),
+            ],
+            request: $request,
+        );
+
+        return $result->load('items');
     }
 
     private function runFallbackOrSkip(
@@ -197,8 +420,8 @@ final class AiExtractionPipelineService
             'source_message_id' => $sourceMessageId,
             'provider' => 'none',
             'model' => 'disabled',
-            'prompt_version' => (string) config('ai.prompt_version', 'v1'),
-            'schema_version' => (string) config('ai.schema_version', '1.0'),
+            'prompt_version' => (string) config('ai.prompt_version', 'v2'),
+            'schema_version' => (string) config('ai.schema_version', '2.0'),
             'validation_status' => ExtractionValidationStatus::SkippedAiDisabled,
             'error_code' => $reasonCode,
             'error_message' => $reasonMessage,
@@ -213,12 +436,28 @@ final class AiExtractionPipelineService
         AiExtractionResponse $response,
         ?Request $request,
     ): ExtractionResult {
-        $validation = $this->validator->validate($response->rawPayload);
+        $validation = $this->validator->validateMany($response->rawPayload);
         $status = $validation['valid']
             ? ExtractionValidationStatus::Valid
             : ExtractionValidationStatus::Invalid;
 
-        $normalized = $validation['normalized'];
+        $seenFingerprints = [];
+        $validItems = [];
+
+        foreach ($validation['items'] as $entry) {
+            $normalized = $entry['normalized'];
+            if ($entry['errors'] !== [] || $normalized['amount'] === null || bccomp((string) $normalized['amount'], '0', 2) <= 0) {
+                continue;
+            }
+
+            $fingerprint = $this->itemFingerprint($normalized);
+            if (isset($seenFingerprints[$fingerprint])) {
+                continue;
+            }
+
+            $seenFingerprints[$fingerprint] = true;
+            $validItems[] = $entry;
+        }
 
         $result = ExtractionResult::query()->create([
             'user_id' => $owner->id,
@@ -226,35 +465,17 @@ final class AiExtractionPipelineService
             'source_message_id' => $sourceMessageId,
             'provider' => $response->provider,
             'model' => $response->model,
-            'prompt_version' => (string) config('ai.prompt_version', 'v1'),
-            'schema_version' => (string) config('ai.schema_version', '1.0'),
+            'prompt_version' => (string) config('ai.prompt_version', 'v2'),
+            'schema_version' => (string) config('ai.schema_version', '2.0'),
             'extracted_json' => $response->rawPayload,
-            'confidence' => $normalized['confidence'],
+            'confidence' => $validItems[0]['normalized']['confidence'] ?? null,
             'validation_status' => $status,
             'validation_errors' => $validation['errors'] !== [] ? $validation['errors'] : null,
             'processed_at' => now(),
         ]);
 
-        if ($validation['valid'] && $normalized['amount'] !== null && bccomp((string) $normalized['amount'], '0', 2) > 0) {
-            ExtractionItem::query()->create([
-                'extraction_result_id' => $result->id,
-                'user_id' => $owner->id,
-                'transaction_type' => $normalized['transaction_type'],
-                'merchant' => $normalized['merchant'],
-                'transaction_date' => $normalized['transaction_date'],
-                'amount' => $normalized['amount'],
-                'currency' => $normalized['currency'],
-                'description' => $normalized['description'],
-                'payment_status' => $normalized['payment_status'],
-                'payment_method' => $normalized['payment_method'],
-                'reference' => $normalized['reference'],
-                'tax_amount' => $normalized['tax_amount'],
-                'fee_amount' => $normalized['fee_amount'],
-                'suggested_category' => $normalized['suggested_category'],
-                'confidence' => $normalized['confidence'],
-                'validation_status' => 'valid',
-                'raw_item_json' => $response->rawPayload,
-            ]);
+        foreach ($validItems as $entry) {
+            $this->createExtractionItem($owner, $result, $entry['normalized'], $entry['raw']);
         }
 
         $this->audit->record(
@@ -265,11 +486,57 @@ final class AiExtractionPipelineService
                 'provider' => $response->provider,
                 'model' => $response->model,
                 'validation_status' => $status->value,
+                'items_created' => count($validItems),
             ],
             request: $request,
         );
 
         return $result->load('items');
+    }
+
+    /**
+     * @param  array<string, mixed>  $normalized
+     * @param  array<string, mixed>  $raw
+     */
+    private function createExtractionItem(User $owner, ExtractionResult $result, array $normalized, array $raw): void
+    {
+        ExtractionItem::query()->create([
+            'extraction_result_id' => $result->id,
+            'user_id' => $owner->id,
+            'transaction_type' => $normalized['transaction_type'],
+            'merchant' => $normalized['merchant'],
+            'transaction_date' => $normalized['transaction_date'],
+            'amount' => $normalized['amount'],
+            'currency' => $normalized['currency'],
+            'description' => $normalized['description'],
+            'payment_status' => $normalized['payment_status'],
+            'payment_method' => $normalized['payment_method'],
+            'reference' => $normalized['reference'],
+            'tax_amount' => $normalized['tax_amount'],
+            'fee_amount' => $normalized['fee_amount'],
+            'suggested_category' => $normalized['suggested_category'],
+            'confidence' => $normalized['confidence'],
+            'validation_status' => 'valid',
+            'raw_item_json' => $raw,
+        ]);
+    }
+
+    /**
+     * Deterministic fingerprint used to deduplicate overlapping chunk boundaries
+     * while preserving distinct transactions that share descriptions but differ in reference/amount/date.
+     *
+     * @param  array<string, mixed>  $normalized
+     */
+    private function itemFingerprint(array $normalized): string
+    {
+        return hash('sha256', implode('|', [
+            (string) ($normalized['transaction_date'] ?? ''),
+            (string) ($normalized['amount'] ?? ''),
+            strtoupper((string) ($normalized['currency'] ?? '')),
+            (string) ($normalized['transaction_type'] ?? ''),
+            strtolower(trim((string) ($normalized['description'] ?? ''))),
+            strtolower(trim((string) ($normalized['reference'] ?? ''))),
+        ]));
     }
 
     private function redactSecrets(string $text): string

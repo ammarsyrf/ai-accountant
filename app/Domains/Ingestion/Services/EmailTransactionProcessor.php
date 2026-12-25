@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Ingestion\Services;
 
+use App\Domains\AI\Models\ExtractionResult;
 use App\Domains\AI\Services\AiExtractionPipelineService;
 use App\Domains\Ingestion\Enums\SourceMessageStatus;
 use App\Domains\Ingestion\Models\SourceMessage;
@@ -11,6 +12,7 @@ use App\Domains\Integrations\Models\ConnectedAccount;
 use App\Domains\Reconciliation\Services\ReconciliationService;
 use App\Domains\Transactions\Models\Transaction;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 final class EmailTransactionProcessor
@@ -39,12 +41,25 @@ final class EmailTransactionProcessor
         $processedCount = 0;
 
         foreach ($queued as $message) {
+            $stage = 'extract';
+
             try {
-                $result = $this->pipeline->extractFromSourceMessage($owner, $message);
+                // Retry safety: avoid re-extracting a message that already produced valid items.
+                $existingResult = ExtractionResult::query()
+                    ->with('items')
+                    ->where('source_message_id', $message->id)
+                    ->whereHas('items')
+                    ->latest('id')
+                    ->first();
+
+                $result = $existingResult ?? $this->pipeline->extractFromSourceMessage($owner, $message);
+
+                $stage = 'account_resolve';
                 $detectedAccount = $result->items->isNotEmpty()
                     ? $resolver->resolveForMessage($owner, $message)
                     : null;
 
+                $stage = 'reconcile';
                 foreach ($result->items as $item) {
                     $match = $this->reconciliation->evaluateExtractionItem($owner, $item);
                     if ($detectedAccount !== null && $match->matched_transaction_id !== null) {
@@ -61,8 +76,18 @@ final class EmailTransactionProcessor
                 ])->save();
 
                 $processedCount++;
-            } catch (Throwable) {
-                // Keep individual message failures isolated from other synced emails.
+            } catch (Throwable $e) {
+                $message->forceFill([
+                    'processing_status' => SourceMessageStatus::Failed,
+                ])->save();
+
+                Log::warning('Email transaction processing failed.', [
+                    'user_id' => $owner->id,
+                    'connected_account_id' => $account->id,
+                    'source_message_id' => $message->id,
+                    'stage' => $stage,
+                    'exception' => $e::class,
+                ]);
             }
         }
 

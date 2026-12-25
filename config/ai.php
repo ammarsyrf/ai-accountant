@@ -5,8 +5,8 @@ declare(strict_types=1);
 return [
     'enabled' => filter_var(env('AI_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
     'provider' => env('AI_PROVIDER', 'gemini'),
-    'prompt_version' => 'v1',
-    'schema_version' => '1.0',
+    'prompt_version' => 'v2',
+    'schema_version' => '2.0',
     'redact_sensitive_inputs' => true,
 
     'gemini' => [
@@ -15,6 +15,8 @@ return [
         'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
         'timeout_seconds' => (int) env('AI_TIMEOUT_SECONDS', 30),
         'max_retries' => (int) env('AI_MAX_RETRIES', 2),
+        'chunk_max_chars' => (int) env('AI_CHUNK_MAX_CHARS', 6000),
+        'chunk_overlap_lines' => (int) env('AI_CHUNK_OVERLAP_LINES', 3),
     ],
 
     'budget' => [
@@ -31,5 +33,29 @@ return [
         'JPY',
         'MYR',
         'AUD',
+        'THB',
+        'HKD',
+        'CAD',
+        'CHF',
+        'CNY',
+        'KRW',
+    ],
+
+    'currency_aliases' => [
+        'RP' => 'IDR',
+        'RP.' => 'IDR',
+        'US$' => 'USD',
+        '$' => 'USD',
+        'S$' => 'SGD',
+        '€' => 'EUR',
+        '£' => 'GBP',
+        '¥' => 'JPY',
+        'RM' => 'MYR',
+        'A$' => 'AUD',
+        '฿' => 'THB',
+        'HK$' => 'HKD',
+        'C$' => 'CAD',
+        'FR' => 'CHF',
+        '₩' => 'KRW',
     ],
 ];

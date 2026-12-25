@@ -30,6 +30,77 @@ final class ExtractionSchemaValidator
     ];
 
     /**
+     * Validate either a legacy single-transaction payload or a multi-transaction
+     * {"transactions": [...]} envelope.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{valid: bool, errors: list<string>, items: list<array{normalized: array<string, mixed>, raw: array<string, mixed>, errors: list<string>}>}
+     */
+    public function validateMany(array $payload): array
+    {
+        if (array_key_exists('transactions', $payload)) {
+            if (! is_array($payload['transactions'])) {
+                return [
+                    'valid' => false,
+                    'errors' => ['transactions must be an array.'],
+                    'items' => [],
+                ];
+            }
+
+            $items = [];
+            $errors = [];
+
+            foreach ($payload['transactions'] as $index => $row) {
+                if (! is_array($row)) {
+                    $errors[] = "transactions[{$index}] must be an object.";
+
+                    continue;
+                }
+
+                $result = $this->validate($row);
+                $items[] = [
+                    'normalized' => $result['normalized'],
+                    'raw' => $row,
+                    'errors' => $result['errors'],
+                ];
+
+                foreach ($result['errors'] as $err) {
+                    $errors[] = "transactions[{$index}]: {$err}";
+                }
+            }
+
+            $hasValidItem = false;
+            foreach ($items as $item) {
+                if ($item['errors'] === [] && $item['normalized']['amount'] !== null) {
+                    $hasValidItem = true;
+                    break;
+                }
+            }
+
+            // 0 transactions with no errors is valid (e.g. non-transactional summary page).
+            $overallValid = $items === [] ? $errors === [] : $hasValidItem;
+
+            return [
+                'valid' => $overallValid,
+                'errors' => $errors,
+                'items' => $items,
+            ];
+        }
+
+        $single = $this->validate($payload);
+
+        return [
+            'valid' => $single['valid'],
+            'errors' => $single['errors'],
+            'items' => [[
+                'normalized' => $single['normalized'],
+                'raw' => $payload,
+                'errors' => $single['errors'],
+            ]],
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      * @return array{valid: bool, errors: list<string>, normalized: array<string, mixed>}
      */
@@ -37,7 +108,15 @@ final class ExtractionSchemaValidator
     {
         $errors = [];
 
+        $direction = isset($payload['direction']) && is_string($payload['direction'])
+            ? strtolower(trim($payload['direction']))
+            : null;
+
         $type = $payload['transaction_type'] ?? null;
+        if (($type === null || $type === '') && in_array($direction, ['debit', 'credit'], true)) {
+            $type = $direction === 'credit' ? 'income' : 'expense';
+        }
+
         if (! is_string($type) || ! in_array($type, self::ALLOWED_TYPES, true)) {
             $errors[] = 'Invalid or missing transaction_type.';
         }
@@ -59,13 +138,13 @@ final class ExtractionSchemaValidator
             }
         }
 
-        $currency = $payload['currency'] ?? null;
+        $currencyRaw = $payload['currency'] ?? null;
+        $currency = $this->normalizeCurrency($currencyRaw);
         /** @var list<string> $supportedCurrencies */
         $supportedCurrencies = config('ai.supported_currencies', ['IDR', 'USD']);
-        if (! is_string($currency) || ! in_array(strtoupper($currency), $supportedCurrencies, true)) {
-            $errors[] = 'Unsupported or missing currency.';
-        } else {
-            $currency = strtoupper($currency);
+        if ($currency === null || ! in_array($currency, $supportedCurrencies, true)) {
+            $label = is_scalar($currencyRaw) ? (string) $currencyRaw : 'null';
+            $errors[] = "Unsupported or missing currency '{$label}'.";
         }
 
         $date = $payload['transaction_date'] ?? null;
@@ -82,6 +161,7 @@ final class ExtractionSchemaValidator
 
         $taxNormalized = $this->validateOptionalNonNegativeDecimal($payload['tax_amount'] ?? null, 'tax_amount', $errors);
         $feeNormalized = $this->validateOptionalNonNegativeDecimal($payload['fee_amount'] ?? null, 'fee_amount', $errors);
+        $balanceAfter = $this->validateOptionalNonNegativeDecimal($payload['balance_after'] ?? null, 'balance_after', $errors);
 
         $confidence = $payload['confidence'] ?? null;
         $confidenceNormalized = null;
@@ -93,25 +173,63 @@ final class ExtractionSchemaValidator
             }
         }
 
+        $reference = $payload['reference'] ?? $payload['reference_number'] ?? null;
+        $suggestedCategory = $payload['suggested_category'] ?? $payload['category'] ?? null;
+
         return [
             'valid' => $errors === [],
             'errors' => $errors,
             'normalized' => [
                 'transaction_type' => is_string($type) ? $type : 'expense',
+                'direction' => in_array($direction, ['debit', 'credit'], true) ? $direction : null,
                 'merchant' => isset($payload['merchant']) && is_string($payload['merchant']) ? mb_substr($payload['merchant'], 0, 255) : null,
                 'transaction_date' => is_string($date) ? $date : null,
                 'amount' => $amountNormalized,
-                'currency' => is_string($currency) ? $currency : 'IDR',
+                'currency' => $currency ?? '',
                 'description' => isset($payload['description']) && is_string($payload['description']) ? mb_substr($payload['description'], 0, 500) : null,
                 'payment_status' => is_string($paymentStatus) ? $paymentStatus : null,
                 'payment_method' => isset($payload['payment_method']) && is_string($payload['payment_method']) ? mb_substr($payload['payment_method'], 0, 64) : null,
-                'reference' => isset($payload['reference']) && is_string($payload['reference']) ? mb_substr($payload['reference'], 0, 255) : null,
+                'reference' => is_string($reference) && trim($reference) !== '' ? mb_substr(trim($reference), 0, 255) : null,
                 'tax_amount' => $taxNormalized,
                 'fee_amount' => $feeNormalized,
-                'suggested_category' => isset($payload['suggested_category']) && is_string($payload['suggested_category']) ? mb_substr($payload['suggested_category'], 0, 128) : null,
+                'balance_after' => $balanceAfter,
+                'suggested_category' => is_string($suggestedCategory) && trim($suggestedCategory) !== '' ? mb_substr(trim($suggestedCategory), 0, 128) : null,
                 'confidence' => $confidenceNormalized,
             ],
         ];
+    }
+
+    public function normalizeCurrency(mixed $raw): ?string
+    {
+        if (! is_string($raw)) {
+            return null;
+        }
+
+        $trimmed = strtoupper(trim($raw));
+        if ($trimmed === '') {
+            return null;
+        }
+
+        /** @var array<string, string> $aliases */
+        $aliases = config('ai.currency_aliases', [
+            'RP' => 'IDR',
+            'RP.' => 'IDR',
+            'US$' => 'USD',
+            '$' => 'USD',
+            'S$' => 'SGD',
+            '€' => 'EUR',
+            '£' => 'GBP',
+            '¥' => 'JPY',
+            'RM' => 'MYR',
+            'A$' => 'AUD',
+            '฿' => 'THB',
+            'HK$' => 'HKD',
+            'C$' => 'CAD',
+            'FR' => 'CHF',
+            '₩' => 'KRW',
+        ]);
+
+        return $aliases[$trimmed] ?? $trimmed;
     }
 
     /**
