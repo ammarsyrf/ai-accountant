@@ -113,6 +113,7 @@ final class EmailAccountResolver
             mb_substr((string) ($message->body_encrypted ?? ''), 0, 2000),
         ]));
         $type = $this->classifyProviderType($signals);
+        $kind = $this->classifyRegistryKind($signals, $type);
         $isSpoofedDisplayName = $this->claimsKnownBankWithoutMatchingDomain($rawSender, $domain);
 
         $this->persistDiscoveredProvider(
@@ -121,6 +122,7 @@ final class EmailAccountResolver
             $type,
             $isSpoofedDisplayName ? SenderRegistry::TRUST_SUSPICIOUS : SenderRegistry::TRUST_DISCOVERED,
             $isSpoofedDisplayName ? 'Display name claims a known financial institution from an unmatched domain.' : null,
+            $kind,
         );
 
         return null;
@@ -249,13 +251,14 @@ final class EmailAccountResolver
         FinancialAccountType $type,
         string $trustStatus = SenderRegistry::TRUST_DISCOVERED,
         ?string $notes = null,
+        ?string $kindOverride = null,
     ): void {
         $slug = Str::slug($rootDomain);
         if ($slug === '') {
             return;
         }
 
-        $kind = match ($type) {
+        $kind = $kindOverride ?? match ($type) {
             FinancialAccountType::EWallet => 'ewallet',
             FinancialAccountType::Investment => 'investment',
             FinancialAccountType::Card => 'card',
@@ -345,5 +348,26 @@ final class EmailAccountResolver
         }
 
         return FinancialAccountType::Bank;
+    }
+
+    private function classifyRegistryKind(string $signals, FinancialAccountType $fallbackType): string
+    {
+        $haystack = strtolower($signals);
+
+        return match (true) {
+            preg_match('/\b(bpjs|pajak|djp|tax|npwp|samsat|pbb|kemenkeu)\b/i', $haystack) === 1 => 'tax_bpjs',
+            preg_match('/\b(pln|listrik|pdam|pgn|gas|air minum|tagihan air)\b/i', $haystack) === 1 => 'utility',
+            preg_match('/\b(telkomsel|indosat|xl ?axiata|smartfren|tri|indihome|biznet|myrepublic|first ?media|telco|telekomunikasi|kuota|pulsa)\b/i', $haystack) === 1 => 'telco',
+            preg_match('/\b(asuransi|insurance|premi|polis|prudential|allianz|axa|manulife|sinarmas msig)\b/i', $haystack) === 1 => 'insurance',
+            preg_match('/\b(p2p|pinjol|lending|pinjaman|cicilan|angsuran|kredit|multifinance|leasing|adira|fif|baf)\b/i', $haystack) === 1 => 'p2p_lending',
+            preg_match('/\b(payment gateway|xendit|midtrans|doku|faspay|oy!|duitku|tripay|settlement|merchant payout)\b/i', $haystack) === 1 => 'payment_gateway',
+            preg_match('/\b(marketplace|tokopedia|shopee|lazada|blibli|bukalapak|tiktok shop|e-?commerce)\b/i', $haystack) === 1 => 'marketplace',
+            default => match ($fallbackType) {
+                FinancialAccountType::EWallet => 'ewallet',
+                FinancialAccountType::Investment => 'investment',
+                FinancialAccountType::Card => 'card',
+                default => 'bank',
+            },
+        };
     }
 }
