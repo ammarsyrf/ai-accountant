@@ -7,6 +7,8 @@ namespace App\Http\Controllers\Web\Reconciliation;
 use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
 use App\Domains\Reconciliation\Models\ReconciliationMatch;
 use App\Domains\Reconciliation\Services\ReconciliationService;
+use App\Domains\Transactions\Models\Category;
+use App\Domains\Transactions\Models\FinancialAccount;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Reconciliation\ReconciliationMatchResource;
 use App\Models\User;
@@ -59,8 +61,32 @@ final class ReconciliationWorkspaceController extends Controller
 
         $matches = $reviewQueue->concat($resolvedPaginator->items())->values();
 
+        $accounts = FinancialAccount::query()
+            ->forOwner($user)
+            ->orderBy('name')
+            ->get(['id', 'name', 'account_type'])
+            ->map(static fn (FinancialAccount $a): array => [
+                'id' => $a->id,
+                'name' => $a->name,
+                'account_type' => $a->account_type->value,
+            ])
+            ->values();
+
+        $categories = Category::query()
+            ->forOwner($user)
+            ->orderBy('name')
+            ->get(['id', 'name', 'category_type'])
+            ->map(static fn (Category $c): array => [
+                'id' => $c->id,
+                'name' => $c->name,
+                'category_type' => $c->category_type->value,
+            ])
+            ->values();
+
         return Inertia::render('Reconciliation/Index', [
             'matches' => ReconciliationMatchResource::collection($matches)->resolve($request),
+            'accounts' => $accounts,
+            'categories' => $categories,
             'pagination' => [
                 'current_page' => $resolvedPaginator->currentPage(),
                 'last_page' => $resolvedPaginator->lastPage(),

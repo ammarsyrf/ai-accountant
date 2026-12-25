@@ -124,6 +124,34 @@ final class TransactionWorkspaceController extends Controller
         return back()->with('status', 'Transaction recorded.');
     }
 
+    public function updateTransaction(
+        Request $request,
+        Transaction $transaction,
+        TransactionService $transactions,
+    ): RedirectResponse {
+        /** @var User $user */
+        $user = $request->user();
+        Gate::forUser($user)->authorize('update', $transaction);
+
+        $validated = $request->validate([
+            'transaction_date' => ['sometimes', 'date'],
+            'amount' => ['sometimes', 'numeric', 'gt:0'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'financial_account_id' => ['nullable', 'integer'],
+            'category_id' => ['nullable', 'integer'],
+            'external_reference' => ['nullable', 'string', 'max:191'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $transactions->updateUnposted($user, $transaction, $validated);
+        } catch (\Throwable $e) {
+            return back()->withErrors(['transaction' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Transaksi berhasil diperbarui.');
+    }
+
     public function postTransaction(
         Request $request,
         Transaction $transaction,

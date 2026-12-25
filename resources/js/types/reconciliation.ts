@@ -7,9 +7,24 @@ export interface ReconciliationTransactionSummaryDto {
     description: string | null;
     status: string;
     external_reference: string | null;
+    notes?: string | null;
+    financial_account_id?: number | null;
+    category_id?: number | null;
     merchant_name: string | null;
     account_name: string | null;
     category_name: string | null;
+}
+
+export interface ReconciliationOptionAccount {
+    id: number;
+    name: string;
+    account_type: string;
+}
+
+export interface ReconciliationOptionCategory {
+    id: number;
+    name: string;
+    category_type: string;
 }
 
 export interface ReconciliationMatchItemDto {

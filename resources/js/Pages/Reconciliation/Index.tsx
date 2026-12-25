@@ -1,7 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
-import type { ReconciliationMatchItemDto } from '@/types/reconciliation';
+import type {
+    ReconciliationMatchItemDto,
+    ReconciliationOptionAccount,
+    ReconciliationOptionCategory,
+    ReconciliationTransactionSummaryDto,
+} from '@/types/reconciliation';
 
 export interface PaginationMeta {
     current_page: number;
@@ -14,6 +19,8 @@ export interface PaginationMeta {
 
 export interface ReconciliationPageProps {
     matches: ReconciliationMatchItemDto[];
+    accounts?: ReconciliationOptionAccount[];
+    categories?: ReconciliationOptionCategory[];
     pagination?: PaginationMeta;
 }
 
@@ -63,10 +70,71 @@ function translateReason(reason: string | null): string | null {
     return REASON_TRANSLATIONS[reason] ?? reason;
 }
 
-export default function Index({ matches, pagination }: ReconciliationPageProps) {
+export default function Index({ matches, accounts = [], categories = [], pagination }: ReconciliationPageProps) {
     const [activeTab, setActiveTab] = useState<'all' | 'review' | 'resolved'>('all');
     const [search, setSearch] = useState('');
     const [selectedId, setSelectedId] = useState<number | null>(null);
+    const [inspectedMatch, setInspectedMatch] = useState<ReconciliationMatchItemDto | null>(null);
+    const [editTx, setEditTx] = useState<ReconciliationTransactionSummaryDto | null>(null);
+    const [editForm, setEditForm] = useState({
+        transaction_date: '',
+        amount: '',
+        description: '',
+        financial_account_id: '',
+        category_id: '',
+        external_reference: '',
+        notes: '',
+    });
+    const [savingEdit, setSavingEdit] = useState(false);
+
+    const openInspector = (match: ReconciliationMatchItemDto) => {
+        setInspectedMatch(match);
+        const tx = match.matched_transaction ?? match.source_transaction ?? null;
+        setEditTx(tx);
+        if (tx) {
+            setEditForm({
+                transaction_date: tx.transaction_date ?? '',
+                amount: tx.amount ?? '',
+                description: tx.description ?? '',
+                financial_account_id: tx.financial_account_id ? String(tx.financial_account_id) : '',
+                category_id: tx.category_id ? String(tx.category_id) : '',
+                external_reference: tx.external_reference ?? '',
+                notes: tx.notes ?? '',
+            });
+        }
+    };
+
+    const closeInspector = () => {
+        setInspectedMatch(null);
+        setEditTx(null);
+    };
+
+    const submitEditTransaction = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!editTx) return;
+        setSavingEdit(true);
+        router.put(
+            `/transactions/${editTx.id}`,
+            {
+                transaction_date: editForm.transaction_date || undefined,
+                amount: editForm.amount || undefined,
+                description: editForm.description || null,
+                financial_account_id: editForm.financial_account_id ? Number(editForm.financial_account_id) : null,
+                category_id: editForm.category_id ? Number(editForm.category_id) : null,
+                external_reference: editForm.external_reference || null,
+                notes: editForm.notes || null,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    closeInspector();
+                },
+                onFinish: () => {
+                    setSavingEdit(false);
+                },
+            },
+        );
+    };
 
     const approveMatch = (match: ReconciliationMatchItemDto) => {
         const targetId = match.matched_transaction_id ?? match.candidate_transaction_ids[0];
@@ -478,12 +546,20 @@ export default function Index({ matches, pagination }: ReconciliationPageProps) 
                                                                 {selectedReview.matched_transaction.external_reference || '—'}
                                                             </dd>
                                                         </div>
-                                                        <div className="st-border border-t pt-2.5">
-                                                            <Link
-                                                                href={`/transactions?transaction=${selectedReview.matched_transaction.id}`}
+                                                        <div className="st-border flex flex-wrap items-center gap-4 border-t pt-2.5">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openInspector(selectedReview)}
                                                                 className="st-text-primary inline-flex items-center gap-1 text-label-md font-semibold hover:underline"
                                                             >
-                                                                <span>Lihat transaksi #{selectedReview.matched_transaction.id}</span>
+                                                                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                                                                <span>Edit detail transaksi #{selectedReview.matched_transaction.id}</span>
+                                                            </button>
+                                                            <Link
+                                                                href={`/transactions?transaction=${selectedReview.matched_transaction.id}`}
+                                                                className="inline-flex items-center gap-1 text-label-md ui-muted hover:underline"
+                                                            >
+                                                                <span>Lihat transaksi</span>
                                                                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
                                                             </Link>
                                                         </div>
@@ -555,40 +631,60 @@ export default function Index({ matches, pagination }: ReconciliationPageProps) 
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
-                                        {filteredResolved.map((match) => (
-                                            <tr key={match.id} className="st-border transition-colors hover:bg-[var(--st-surface-low)]">
-                                                <td className="px-4 py-3 text-body-sm ui-muted tabular-nums whitespace-nowrap">
-                                                    {formatDateId(match.extraction_item?.transaction_date ?? null)}
-                                                </td>
-                                                <td className="px-4 py-3 text-title-md font-title whitespace-nowrap">
-                                                    {MATCH_LABELS[match.match_type] ?? match.match_type}
-                                                </td>
-                                                <td className="px-4 py-3 text-body-sm ui-muted">
-                                                    {match.extraction_item?.merchant ?? '—'}
-                                                </td>
-                                                <td className="px-4 py-3 font-mono text-mono-sm ui-muted tabular-nums whitespace-nowrap">
-                                                    {match.matched_transaction_id ? `Transaksi #${match.matched_transaction_id}` : '—'}
-                                                </td>
-                                                <td className="px-4 py-3 font-mono text-mono-sm tabular-nums whitespace-nowrap">
-                                                    {match.extraction_item
-                                                        ? formatCurrency(match.extraction_item.currency, match.extraction_item.amount)
-                                                        : '—'}
-                                                </td>
-                                                <td className="px-4 py-3 font-mono text-mono-sm ui-muted tabular-nums whitespace-nowrap">
-                                                    {formatConfidence(match.confidence)}
-                                                </td>
-                                                <td className="px-4 py-3 text-right whitespace-nowrap">
-                                                    <span className={`${match.status === 'rejected' ? 'st-badge-error' : 'st-badge-success'} inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-label-sm font-label`}>
-                                                        <span
-                                                            className="h-1.5 w-1.5 rounded-full shrink-0"
-                                                            style={{ backgroundColor: match.status === 'rejected' ? 'var(--st-error)' : 'var(--st-success)' }}
-                                                            aria-hidden="true"
-                                                        />
-                                                        {MATCH_STATUS_LABELS[match.status] ?? match.status}
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                        ))}
+                                        {filteredResolved.map((match) => {
+                                            const rowAmount = match.extraction_item?.amount ?? match.matched_transaction?.amount ?? match.source_transaction?.amount ?? null;
+                                            const rowCurrency = match.extraction_item?.currency ?? match.matched_transaction?.currency_code ?? match.source_transaction?.currency_code ?? 'IDR';
+                                            const rowLabel = match.extraction_item?.merchant
+                                                ?? match.matched_transaction?.merchant_name
+                                                ?? match.matched_transaction?.description
+                                                ?? match.extraction_item?.description
+                                                ?? match.extraction_item?.source_subject
+                                                ?? '—';
+
+                                            return (
+                                                <tr
+                                                    key={match.id}
+                                                    tabIndex={0}
+                                                    onClick={() => openInspector(match)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter' || e.key === ' ') {
+                                                            e.preventDefault();
+                                                            openInspector(match);
+                                                        }
+                                                    }}
+                                                    className="st-border cursor-pointer transition-colors hover:bg-[var(--st-surface-low)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--st-primary)]"
+                                                >
+                                                    <td className="px-4 py-3 text-body-sm ui-muted tabular-nums whitespace-nowrap">
+                                                        {formatDateId(getMatchDate(match))}
+                                                    </td>
+                                                    <td className="px-4 py-3 text-title-md font-title whitespace-nowrap">
+                                                        {MATCH_LABELS[match.match_type] ?? match.match_type}
+                                                    </td>
+                                                    <td className="max-w-[260px] truncate px-4 py-3 text-body-sm" title={rowLabel}>
+                                                        {rowLabel}
+                                                    </td>
+                                                    <td className="px-4 py-3 font-mono text-mono-sm ui-muted tabular-nums whitespace-nowrap">
+                                                        {match.matched_transaction_id ? `Transaksi #${match.matched_transaction_id}` : '—'}
+                                                    </td>
+                                                    <td className="px-4 py-3 font-mono text-mono-sm tabular-nums whitespace-nowrap">
+                                                        {rowAmount !== null ? formatCurrency(rowCurrency, rowAmount) : '—'}
+                                                    </td>
+                                                    <td className="px-4 py-3 font-mono text-mono-sm ui-muted tabular-nums whitespace-nowrap">
+                                                        {formatConfidence(match.confidence)}
+                                                    </td>
+                                                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                                                        <span className={`${match.status === 'rejected' ? 'st-badge-error' : 'st-badge-success'} inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-label-sm font-label`}>
+                                                            <span
+                                                                className="h-1.5 w-1.5 rounded-full shrink-0"
+                                                                style={{ backgroundColor: match.status === 'rejected' ? 'var(--st-error)' : 'var(--st-success)' }}
+                                                                aria-hidden="true"
+                                                            />
+                                                            {MATCH_STATUS_LABELS[match.status] ?? match.status}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
                                     </tbody>
                                 </table>
 
@@ -629,6 +725,226 @@ export default function Index({ matches, pagination }: ReconciliationPageProps) 
                     </section>
                 )}
             </div>
+
+            {/* Detail & Edit Drawer Modal */}
+            {inspectedMatch && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="inspector-title"
+                    className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[1px]"
+                    onClick={closeInspector}
+                >
+                    <div
+                        className="flex h-full w-full max-w-[640px] flex-col border-l border-[var(--st-outline-variant)] bg-[var(--st-surface-lowest)] shadow-xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <header className="st-border flex items-start justify-between gap-4 border-b px-5 py-4">
+                            <div className="min-w-0">
+                                <h2 id="inspector-title" className="truncate font-headline text-headline-md">
+                                    {getMatchTitle(inspectedMatch)}
+                                </h2>
+                                <p className="mt-0.5 text-body-sm ui-muted">
+                                    {MATCH_LABELS[inspectedMatch.match_type] ?? inspectedMatch.match_type}
+                                    {inspectedMatch.matched_transaction_id ? ` • Transaksi #${inspectedMatch.matched_transaction_id}` : ''}
+                                    {` • Kecocokan ${formatConfidence(inspectedMatch.confidence)}`}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={closeInspector}
+                                aria-label="Tutup detail"
+                                className="ui-btn-secondary h-9 w-9 min-h-9 shrink-0 px-0"
+                            >
+                                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+                            </button>
+                        </header>
+
+                        <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+                            {/* Source email / extraction evidence */}
+                            {inspectedMatch.extraction_item && (
+                                <section className="ui-card-subtle space-y-3 p-4">
+                                    <h3 className="text-label-md font-label">Bukti email / ekstraksi</h3>
+                                    <dl className="grid grid-cols-1 gap-2.5 text-body-sm sm:grid-cols-2">
+                                        <div>
+                                            <dt className="text-label-sm ui-muted">Merchant</dt>
+                                            <dd className="mt-0.5 font-medium">{inspectedMatch.extraction_item.merchant || '—'}</dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-label-sm ui-muted">Nominal</dt>
+                                            <dd className="mt-0.5 font-mono font-semibold tabular-nums">
+                                                {formatCurrency(inspectedMatch.extraction_item.currency, inspectedMatch.extraction_item.amount)}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-label-sm ui-muted">Tanggal</dt>
+                                            <dd className="mt-0.5 font-mono tabular-nums">{formatDateId(inspectedMatch.extraction_item.transaction_date)}</dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-label-sm ui-muted">Metode / Kategori saran</dt>
+                                            <dd className="mt-0.5">
+                                                {[inspectedMatch.extraction_item.payment_method, inspectedMatch.extraction_item.suggested_category].filter(Boolean).join(' • ') || '—'}
+                                            </dd>
+                                        </div>
+                                        {inspectedMatch.extraction_item.source_subject && (
+                                            <div className="sm:col-span-2">
+                                                <dt className="text-label-sm ui-muted">Subjek Email</dt>
+                                                <dd className="mt-0.5 font-medium break-words">{inspectedMatch.extraction_item.source_subject}</dd>
+                                            </div>
+                                        )}
+                                        {inspectedMatch.extraction_item.source_sender && (
+                                            <div className="sm:col-span-2">
+                                                <dt className="text-label-sm ui-muted">Pengirim</dt>
+                                                <dd className="mt-0.5 break-all">{inspectedMatch.extraction_item.source_sender}</dd>
+                                            </div>
+                                        )}
+                                        {inspectedMatch.extraction_item.source_snippet && (
+                                            <div className="sm:col-span-2">
+                                                <dt className="text-label-sm ui-muted">Cuplikan Email</dt>
+                                                <dd className="mt-1 rounded border border-[var(--st-outline-variant)] bg-[var(--st-surface-lowest)] p-2.5 text-body-sm ui-muted break-words">
+                                                    {inspectedMatch.extraction_item.source_snippet}
+                                                </dd>
+                                            </div>
+                                        )}
+                                    </dl>
+                                </section>
+                            )}
+
+                            {/* Editable transaction form */}
+                            {editTx ? (
+                                <section className="space-y-4">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h3 className="text-title-md font-title">Edit Transaksi #{editTx.id}</h3>
+                                        <Link
+                                            href={`/transactions?transaction=${editTx.id}`}
+                                            className="st-text-primary inline-flex items-center gap-1 text-label-md font-semibold hover:underline"
+                                        >
+                                            <span>Buka di Transaksi</span>
+                                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+                                        </Link>
+                                    </div>
+
+                                    {editTx.status === 'posted' || editTx.status === 'reversed' ? (
+                                        <div className="st-badge-warning rounded-lg p-3 text-body-sm">
+                                            Transaksi berstatus <strong>{editTx.status}</strong> tidak dapat diedit langsung untuk menjaga integritas jurnal double-entry. Gunakan pembalikan (reversal) di halaman Transaksi.
+                                        </div>
+                                    ) : (
+                                        <form onSubmit={submitEditTransaction} className="space-y-4">
+                                            <div>
+                                                <label htmlFor="edit-description" className="ui-label">Deskripsi / Merchant</label>
+                                                <input
+                                                    id="edit-description"
+                                                    type="text"
+                                                    value={editForm.description}
+                                                    onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
+                                                    className="ui-input mt-1"
+                                                    placeholder="Contoh: Alfamart QRIS"
+                                                />
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                                <div>
+                                                    <label htmlFor="edit-amount" className="ui-label">Nominal ({editTx.currency_code})</label>
+                                                    <input
+                                                        id="edit-amount"
+                                                        type="number"
+                                                        step="0.01"
+                                                        min="0.01"
+                                                        required
+                                                        value={editForm.amount}
+                                                        onChange={(e) => setEditForm((f) => ({ ...f, amount: e.target.value }))}
+                                                        className="ui-input mt-1 font-mono tabular-nums"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label htmlFor="edit-date" className="ui-label">Tanggal</label>
+                                                    <input
+                                                        id="edit-date"
+                                                        type="date"
+                                                        required
+                                                        value={editForm.transaction_date}
+                                                        onChange={(e) => setEditForm((f) => ({ ...f, transaction_date: e.target.value }))}
+                                                        className="ui-input mt-1 font-mono tabular-nums"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                                <div>
+                                                    <label htmlFor="edit-account" className="ui-label">Rekening</label>
+                                                    <select
+                                                        id="edit-account"
+                                                        value={editForm.financial_account_id}
+                                                        onChange={(e) => setEditForm((f) => ({ ...f, financial_account_id: e.target.value }))}
+                                                        className="ui-select mt-1"
+                                                    >
+                                                        <option value="">Belum ditetapkan</option>
+                                                        {accounts.map((acc) => (
+                                                            <option key={acc.id} value={String(acc.id)}>
+                                                                {acc.name}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <div>
+                                                    <label htmlFor="edit-category" className="ui-label">Kategori</label>
+                                                    <select
+                                                        id="edit-category"
+                                                        value={editForm.category_id}
+                                                        onChange={(e) => setEditForm((f) => ({ ...f, category_id: e.target.value }))}
+                                                        className="ui-select mt-1"
+                                                    >
+                                                        <option value="">Tanpa kategori</option>
+                                                        {categories.map((cat) => (
+                                                            <option key={cat.id} value={String(cat.id)}>
+                                                                {cat.name}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <label htmlFor="edit-reference" className="ui-label">Referensi Eksternal</label>
+                                                <input
+                                                    id="edit-reference"
+                                                    type="text"
+                                                    value={editForm.external_reference}
+                                                    onChange={(e) => setEditForm((f) => ({ ...f, external_reference: e.target.value }))}
+                                                    className="ui-input mt-1 font-mono"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label htmlFor="edit-notes" className="ui-label">Catatan</label>
+                                                <textarea
+                                                    id="edit-notes"
+                                                    rows={3}
+                                                    value={editForm.notes}
+                                                    onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))}
+                                                    className="ui-input mt-1 min-h-20"
+                                                    placeholder="Catatan tambahan..."
+                                                />
+                                            </div>
+
+                                            <div className="st-border flex items-center justify-end gap-2 border-t pt-4">
+                                                <button type="button" onClick={closeInspector} className="ui-btn-secondary">
+                                                    Batal
+                                                </button>
+                                                <button type="submit" disabled={savingEdit} className="ui-btn-primary">
+                                                    {savingEdit ? 'Menyimpan...' : 'Simpan perubahan'}
+                                                </button>
+                                            </div>
+                                        </form>
+                                    )}
+                                </section>
+                            ) : (
+                                <p className="text-body-sm ui-muted">Tidak ada transaksi tertaut yang dapat diedit pada baris ini.</p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </AppLayout>
     );
 }

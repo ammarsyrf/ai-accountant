@@ -49,6 +49,7 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/transactions', [TransactionWorkspaceController::class, 'index'])->name('transactions.index');
     Route::post('/transactions/accounts', [TransactionWorkspaceController::class, 'storeAccount'])->name('transactions.accounts.store');
     Route::post('/transactions', [TransactionWorkspaceController::class, 'storeTransaction'])->name('transactions.store');
+    Route::put('/transactions/{transaction}', [TransactionWorkspaceController::class, 'updateTransaction'])->name('transactions.update');
     Route::post('/transactions/{transaction}/post', [TransactionWorkspaceController::class, 'postTransaction'])->name('transactions.post');
     Route::post('/transactions/{transaction}/reverse', [TransactionWorkspaceController::class, 'reverseTransaction'])->name('transactions.reverse');
 
