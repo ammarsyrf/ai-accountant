@@ -7,13 +7,14 @@ Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah 
 - **Folder Server**: `/home/zeneriem/ai-accountant` (bukan git repo; deploy via tarball SCP + `composer install --no-dev` + `php artisan optimize:clear`)
 - **Database Produksi**: `zeneriem_accountant` (`localhost`, PHP `8.5.14`, 28 migrasi sukses, `SenderRegistrySeeder` ter-seed)
 - **Google OAuth Client**: `AI-Accountant` (`ai-accountant-517317`) sudah terdaftar `https://ai-accountant.zenerie.my.id` (JS origin), `/auth/google/callback`, dan `/api/v1/integrations/oauth/gmail/callback`
-- **Belum Selesai di Produksi**: Cron job cPanel untuk `schedule:run` & `queue:work` belum dipasang.
+- **Belum Selesai di Produksi**: Review & publikasi Google OAuth consent screen (`In production`) untuk scope sensitif `gmail.readonly` dilakukan di Google Cloud Console oleh pemilik akun (URL Privacy & Terms sudah live).
 - **Status Git**: Working tree bersih dan sinkron dengan `origin/main` (semua perubahan yang sudah di-deploy telah di-commit).
 
 ---
 
 ## 2026-12-25
-- **Commit asisten & rekonsiliasi** — `FinancialAssistantService.php`, `ExpenseCommand.php`, `AssistantWorkspaceController.php`, `FloatingAiBuddy.tsx`, `Assistant/Index.tsx`, `routes/web.php`, `AssistantExpenseChatTest.php` (catat pengeluaran via chat), `ReconciliationService.php` (auto-link `payment_method`), `format.ts` (label `email_message`), `routes/console.php` (`withoutOverlapping(2)`). Verifikasi: `AssistantExpenseChatTest` + `EmailToCountedTransactionTest` **5 passed (57 assertions)**.
+- **Public-ready & OAuth UX** — Tambah halaman publik `/privacy` (`Legal/Privacy.tsx`) & `/terms` (`Legal/Terms.tsx`) + tautan footer di `AuthLayout.tsx` (kebutuhan verifikasi Google OAuth), perbaiki `IntegrationController::callback()` agar redirect ramah ke `/integrations` saat request browser (tidak dump JSON `Invalid OAuth state parameter.`), siapkan cron produksi `schedule:run` & `queue:work --stop-when-empty`. Verifikasi: Vitest **14/14 (15/15)**, `npm run build` exit `0`, `OAuthIntegrationTest` **2 passed (20 assertions)**.
+- **`22f2ebd`** — `FinancialAssistantService.php`, `ExpenseCommand.php`, `AssistantWorkspaceController.php`, `FloatingAiBuddy.tsx`, `Assistant/Index.tsx`, `routes/web.php`, `AssistantExpenseChatTest.php` (catat pengeluaran via chat), `ReconciliationService.php` (auto-link `payment_method`), `format.ts` (label `email_message`), `routes/console.php` (`withoutOverlapping(2)`). Verifikasi: `AssistantExpenseChatTest` + `EmailToCountedTransactionTest` **5 passed (57 assertions)**.
 - **`293094d`** — Tambah sapaan waktu sesuai `displayTimezone` (`Halo, selamat pagi/siang/sore/malam, <nama>`) di bagian atas Dashboard. Verifikasi: `Status.test.tsx` 1/1 passed, `npm run build` exit `0`.
 - **`63eba6a`** — Ubah kartu utama (hero) Dashboard dari **Kekayaan Bersih** menjadi **Pengeluaran Bulan Ini** (`xl:col-span-5`, bawah: `Pemasukan` & `Arus Kas Bersih`), pindahkan **Kekayaan Bersih** ke kartu kedua (`xl:col-span-4`, bawah: `Aset Ledger`, `Total Liabilitas`, `Total Nilai Bersih`). Verifikasi: `Status.test.tsx` 1/1 passed, `npm run build` exit `0`.
 - **`Status.tsx`** — Tambah sapaan waktu sesuai `displayTimezone` (`Halo, selamat pagi/siang/sore/malam, <nama>`) di bagian atas Dashboard. Verifikasi: `Status.test.tsx` 1/1 passed, `npm run build` exit `0`.

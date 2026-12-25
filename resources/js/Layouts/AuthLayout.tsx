@@ -37,11 +37,20 @@ export default function AuthLayout({ children, eyebrow = 'Personal Ledger • ID
                 </button>
             </header>
 
-            <main className="flex flex-1 flex-col items-center justify-center px-4 pb-12 pt-4 sm:px-6">
+            <main className="flex flex-1 flex-col items-center justify-center px-4 pb-8 pt-4 sm:px-6">
                 <div className="ui-card w-full max-w-[440px] rounded-xl p-6 sm:p-8">
                     {children}
                 </div>
             </main>
+
+            <footer className="mx-auto flex w-full max-w-[1040px] flex-wrap items-center justify-center gap-5 px-4 pb-6 text-body-sm ui-muted">
+                <a href="/privacy" className="inline-flex min-h-10 items-center hover:underline">
+                    Kebijakan Privasi
+                </a>
+                <a href="/terms" className="inline-flex min-h-10 items-center hover:underline">
+                    Ketentuan Layanan
+                </a>
+            </footer>
         </div>
     );
 }

@@ -20,6 +20,10 @@ use App\Http\Controllers\Web\Settings\ProfileController;
 use App\Http\Controllers\Web\Transactions\TransactionWorkspaceController;
 use App\Http\Controllers\Web\Wealth\WealthWorkspaceController;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+
+Route::get('/privacy', static fn () => Inertia::render('Legal/Privacy'))->name('legal.privacy');
+Route::get('/terms', static fn () => Inertia::render('Legal/Terms'))->name('legal.terms');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');

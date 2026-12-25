@@ -92,6 +92,10 @@ final class IntegrationController extends Controller
         $user = $request->user();
 
         if ($request->filled('error')) {
+            if (! $request->expectsJson()) {
+                return redirect()->route('integrations.index')->with('status', 'Otorisasi Gmail dibatalkan atau ditolak.');
+            }
+
             throw new IntegrationException('OAuth authorization was denied or failed.');
         }
 
@@ -104,11 +108,19 @@ final class IntegrationController extends Controller
             || $incomingState === ''
             || ! hash_equals($stored['state'], $incomingState)
         ) {
+            if (! $request->expectsJson()) {
+                return redirect()->route('integrations.index')->with('status', 'Sesi otorisasi Gmail sudah berakhir atau pernah digunakan. Silakan coba lagi dari halaman Koneksi Email jika belum terhubung.');
+            }
+
             throw new IntegrationException('Invalid OAuth state parameter.');
         }
 
         $code = $request->string('code')->toString();
         if ($code === '') {
+            if (! $request->expectsJson()) {
+                return redirect()->route('integrations.index')->with('status', 'Kode otorisasi Gmail tidak ditemukan. Silakan ulangi koneksi.');
+            }
+
             throw new IntegrationException('Missing OAuth authorization code.');
         }
 
