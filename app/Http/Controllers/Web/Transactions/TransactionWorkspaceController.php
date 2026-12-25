@@ -21,6 +21,7 @@ use App\Http\Resources\Transactions\CategoryResource;
 use App\Http\Resources\Transactions\FinancialAccountResource;
 use App\Http\Resources\Transactions\TransactionResource;
 use App\Models\User;
+use App\Support\Security\SensitiveDataRedactor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -97,6 +98,32 @@ final class TransactionWorkspaceController extends Controller
         ]);
 
         return back()->with('status', "Account {$account->name} created.");
+    }
+
+    public function updateAccount(Request $request, FinancialAccount $financialAccount): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        abort_unless($financialAccount->isOwnedBy($user), 403);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'institution' => ['nullable', 'string', 'max:120'],
+            'account_number' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $financialAccount->name = trim($validated['name']);
+        $financialAccount->institution = isset($validated['institution']) && trim((string) $validated['institution']) !== ''
+            ? trim((string) $validated['institution'])
+            : null;
+
+        if (array_key_exists('account_number', $validated) && trim((string) ($validated['account_number'] ?? '')) !== '') {
+            $financialAccount->account_number_masked = SensitiveDataRedactor::maskAccountNumber((string) $validated['account_number']);
+        }
+
+        $financialAccount->save();
+
+        return back()->with('status', 'Rekening berhasil diperbarui.');
     }
 
     public function storeTransaction(StoreTransactionRequest $request, TransactionService $service): RedirectResponse

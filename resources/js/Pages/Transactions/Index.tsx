@@ -41,6 +41,9 @@ export default function Index({
     todayUtc,
 }: TransactionsPageProps) {
     const [reversingId, setReversingId] = useState<number | null>(null);
+    const [editingAccountId, setEditingAccountId] = useState<number | null>(null);
+    const [accountEditForm, setAccountEditForm] = useState({ name: '', institution: '', account_number: '' });
+    const [savingAccountEdit, setSavingAccountEdit] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [savingEdit, setSavingEdit] = useState(false);
     const [editForm, setEditForm] = useState({
@@ -462,19 +465,95 @@ export default function Index({
                             <ul className="mt-4 divide-y divide-stone-200 dark:divide-zinc-800">
                                 {financialAccounts.map((acc) => (
                                     <li key={acc.id} className="py-3 first:pt-0 last:pb-0">
-                                        <div className="flex items-baseline justify-between gap-2">
-                                            <div className="min-w-0">
-                                                <p className="truncate text-sm font-semibold">{acc.name}</p>
-                                                <p className="text-xs ui-muted">
-                                                    {labelAccountType(acc.account_type)}
-                                                    {acc.institution ? ` · ${acc.institution}` : ''}
-                                                    {acc.account_number_masked ? ` · ${acc.account_number_masked}` : ''}
-                                                </p>
+                                        {editingAccountId === acc.id ? (
+                                            <form
+                                                onSubmit={(e) => {
+                                                    e.preventDefault();
+                                                    setSavingAccountEdit(true);
+                                                    router.put(
+                                                        `/transactions/accounts/${acc.id}`,
+                                                        {
+                                                            name: accountEditForm.name,
+                                                            institution: accountEditForm.institution || null,
+                                                            account_number: accountEditForm.account_number || null,
+                                                        },
+                                                        {
+                                                            preserveScroll: true,
+                                                            onSuccess: () => setEditingAccountId(null),
+                                                            onFinish: () => setSavingAccountEdit(false),
+                                                        },
+                                                    );
+                                                }}
+                                                className="space-y-2"
+                                            >
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    aria-label="Nama rekening"
+                                                    value={accountEditForm.name}
+                                                    onChange={(e) => setAccountEditForm((f) => ({ ...f, name: e.target.value }))}
+                                                    placeholder="Nama rekening"
+                                                    className="ui-input min-h-9 py-1 text-xs"
+                                                />
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    <input
+                                                        type="text"
+                                                        aria-label="Institusi"
+                                                        value={accountEditForm.institution}
+                                                        onChange={(e) => setAccountEditForm((f) => ({ ...f, institution: e.target.value }))}
+                                                        placeholder="Bank / E-Wallet"
+                                                        className="ui-input min-h-9 py-1 text-xs"
+                                                    />
+                                                    <input
+                                                        type="text"
+                                                        aria-label="Nomor rekening"
+                                                        value={accountEditForm.account_number}
+                                                        onChange={(e) => setAccountEditForm((f) => ({ ...f, account_number: e.target.value }))}
+                                                        placeholder="No. rekening (opsional)"
+                                                        className="ui-input min-h-9 py-1 font-mono text-xs"
+                                                    />
+                                                </div>
+                                                <div className="flex justify-end gap-1.5">
+                                                    <button type="button" onClick={() => setEditingAccountId(null)} className="ui-btn-secondary min-h-8 px-2.5 py-1 text-xs">
+                                                        Batal
+                                                    </button>
+                                                    <button type="submit" disabled={savingAccountEdit} className="ui-btn-primary min-h-8 px-2.5 py-1 text-xs">
+                                                        {savingAccountEdit ? 'Menyimpan...' : 'Simpan'}
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        ) : (
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0">
+                                                    <p className="truncate text-sm font-semibold">{acc.name}</p>
+                                                    <p className="text-xs ui-muted">
+                                                        {labelAccountType(acc.account_type)}
+                                                        {acc.institution ? ` · ${acc.institution}` : ''}
+                                                        {acc.account_number_masked ? ` · ${acc.account_number_masked}` : ''}
+                                                    </p>
+                                                </div>
+                                                <div className="flex shrink-0 items-center gap-2">
+                                                    <span className="text-sm font-semibold tabular-nums">
+                                                        {acc.currency_code} {acc.ledger_balance}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setAccountEditForm({
+                                                                name: acc.name,
+                                                                institution: acc.institution ?? '',
+                                                                account_number: '',
+                                                            });
+                                                            setEditingAccountId(acc.id);
+                                                        }}
+                                                        aria-label={`Edit rekening ${acc.name}`}
+                                                        className="text-xs font-medium st-text-primary hover:underline"
+                                                    >
+                                                        Edit
+                                                    </button>
+                                                </div>
                                             </div>
-                                            <span className="shrink-0 text-sm font-semibold tabular-nums">
-                                                {acc.currency_code} {acc.ledger_balance}
-                                            </span>
-                                        </div>
+                                        )}
                                     </li>
                                 ))}
                             </ul>
