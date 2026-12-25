@@ -6,9 +6,12 @@ namespace App\Http\Controllers\Web\Reconciliation;
 
 use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
 use App\Domains\Reconciliation\Models\ReconciliationMatch;
+use App\Domains\Reconciliation\Services\AnomalyDetectionService;
+use App\Domains\Reconciliation\Services\InternalTransferMatcher;
 use App\Domains\Reconciliation\Services\ReconciliationService;
 use App\Domains\Transactions\Models\Category;
 use App\Domains\Transactions\Models\FinancialAccount;
+use App\Domains\Transactions\Models\Transaction;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Reconciliation\ReconciliationMatchResource;
 use App\Models\User;
@@ -87,6 +90,8 @@ final class ReconciliationWorkspaceController extends Controller
             'matches' => ReconciliationMatchResource::collection($matches)->resolve($request),
             'accounts' => $accounts,
             'categories' => $categories,
+            'anomalies' => app(AnomalyDetectionService::class)->detectForOwner($user),
+            'transferCandidates' => app(InternalTransferMatcher::class)->findCandidates($user),
             'pagination' => [
                 'current_page' => $resolvedPaginator->currentPage(),
                 'last_page' => $resolvedPaginator->lastPage(),
@@ -139,5 +144,26 @@ final class ReconciliationWorkspaceController extends Controller
         $reconciliation->rejectMatch($user, $reconciliationMatch, $request);
 
         return back()->with('status', 'Duplicate candidate rejected.');
+    }
+
+    public function linkTransfer(
+        Request $request,
+        InternalTransferMatcher $matcher,
+    ): RedirectResponse {
+        /** @var User $user */
+        $user = $request->user();
+        $validated = $request->validate([
+            'outgoing_id' => ['required', 'integer'],
+            'incoming_id' => ['required', 'integer'],
+        ]);
+
+        $outgoing = Transaction::query()->forOwner($user)->findOrFail((int) $validated['outgoing_id']);
+        $incoming = Transaction::query()->forOwner($user)->findOrFail((int) $validated['incoming_id']);
+
+        $linked = $matcher->linkUnpostedPair($user, $outgoing, $incoming);
+
+        return $linked
+            ? back()->with('status', 'Pasangan transfer internal berhasil ditautkan.')
+            : back()->withErrors(['reconciliation' => 'Pasangan transfer tidak dapat ditautkan (pastikan 2 akun berbeda & belum posted).']);
     }
 }

@@ -17,10 +17,28 @@ export interface PaginationMeta {
     to: number | null;
 }
 
+export interface AnomalyItemDto {
+    type: string;
+    severity: string;
+    message: string;
+    transaction_ids: number[];
+    amount?: string;
+}
+
+export interface TransferCandidateDto {
+    outgoing_id: number;
+    incoming_id: number;
+    amount: string;
+    currency: string;
+    day_diff: number;
+}
+
 export interface ReconciliationPageProps {
     matches: ReconciliationMatchItemDto[];
     accounts?: ReconciliationOptionAccount[];
     categories?: ReconciliationOptionCategory[];
+    anomalies?: AnomalyItemDto[];
+    transferCandidates?: TransferCandidateDto[];
     pagination?: PaginationMeta;
 }
 
@@ -70,7 +88,14 @@ function translateReason(reason: string | null): string | null {
     return REASON_TRANSLATIONS[reason] ?? reason;
 }
 
-export default function Index({ matches, accounts = [], categories = [], pagination }: ReconciliationPageProps) {
+export default function Index({
+    matches,
+    accounts = [],
+    categories = [],
+    anomalies = [],
+    transferCandidates = [],
+    pagination,
+}: ReconciliationPageProps) {
     const [activeTab, setActiveTab] = useState<'all' | 'review' | 'resolved'>('all');
     const [search, setSearch] = useState('');
     const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -220,6 +245,48 @@ export default function Index({ matches, accounts = [], categories = [], paginat
             <h1 className="sr-only">Rekonsiliasi dan antrean tinjauan</h1>
 
             <div className="flex flex-col gap-6">
+                {anomalies.length > 0 && (
+                    <section aria-labelledby="anomalies-heading" className="ui-card p-5">
+                        <h2 id="anomalies-heading" className="text-title-md font-title">
+                            Deteksi anomali ({anomalies.length})
+                        </h2>
+                        <ul className="mt-3 space-y-2 text-body-sm">
+                            {anomalies.map((a, idx) => (
+                                <li key={`${a.type}-${idx}`} className="ui-card-subtle flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                                    <span>{a.message}</span>
+                                    <span className="rounded bg-stone-100 px-2 py-0.5 text-[11px] font-medium uppercase dark:bg-zinc-800">
+                                        {a.severity} · {a.type}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
+
+                {transferCandidates.length > 0 && (
+                    <section aria-labelledby="transfers-heading" className="ui-card p-5">
+                        <h2 id="transfers-heading" className="text-title-md font-title">
+                            Kandidat transfer internal ({transferCandidates.length})
+                        </h2>
+                        <div className="mt-3 space-y-2">
+                            {transferCandidates.map((tc) => (
+                                <div key={`${tc.outgoing_id}-${tc.incoming_id}`} className="ui-card-subtle flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-body-sm">
+                                    <span className="tabular-nums">
+                                        Tx #{tc.outgoing_id} → Tx #{tc.incoming_id} · {formatCurrency(tc.currency, tc.amount)} ({tc.day_diff} hari)
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => router.post('/reconciliation/transfers/link', { outgoing_id: tc.outgoing_id, incoming_id: tc.incoming_id }, { preserveScroll: true })}
+                                        className="ui-btn-primary text-xs"
+                                    >
+                                        Tautkan transfer
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+                )}
+
                 {/* Summary Cards */}
                 <section aria-label="Ringkasan Rekonsiliasi" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <article className="ui-card flex flex-col justify-between gap-2 p-4">

@@ -80,6 +80,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/reconciliation/matches/{reconciliationMatch}/approve', [ReconciliationWorkspaceController::class, 'approve'])->name('reconciliation.approve');
     Route::post('/reconciliation/matches/{reconciliationMatch}/create-new', [ReconciliationWorkspaceController::class, 'createNew'])->name('reconciliation.create-new');
     Route::post('/reconciliation/matches/{reconciliationMatch}/reject', [ReconciliationWorkspaceController::class, 'reject'])->name('reconciliation.reject');
+    Route::post('/reconciliation/transfers/link', [ReconciliationWorkspaceController::class, 'linkTransfer'])->name('reconciliation.transfers.link');
 
     Route::get('/imports', [ImportWorkspaceController::class, 'index'])->name('imports.index');
     Route::post('/imports', [ImportWorkspaceController::class, 'store'])->name('imports.store');
@@ -95,6 +96,8 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/planning/rules', [\App\Http\Controllers\Web\Planning\UserRuleController::class, 'store'])->name('planning.rules.store');
     Route::put('/planning/rules/{ruleId}', [\App\Http\Controllers\Web\Planning\UserRuleController::class, 'update'])->name('planning.rules.update');
     Route::delete('/planning/rules/{ruleId}', [\App\Http\Controllers\Web\Planning\UserRuleController::class, 'destroy'])->name('planning.rules.destroy');
+    Route::post('/planning/bills/detect', [PlanningWorkspaceController::class, 'detectBills'])->name('planning.bills.detect');
+    Route::patch('/planning/bills/{billId}', [PlanningWorkspaceController::class, 'updateBillStatus'])->name('planning.bills.update');
 
     Route::get('/assistant', [AssistantWorkspaceController::class, 'index'])->name('assistant.index');
     Route::post('/assistant/ask', [AssistantWorkspaceController::class, 'ask'])->name('assistant.ask');

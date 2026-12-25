@@ -10,6 +10,8 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 
 /**
  * Owner-only private Telegram webhook foundation.
@@ -41,6 +43,15 @@ final class TelegramWebhookController extends Controller
             return response()->json(['ok' => true, 'reply' => null]);
         }
 
+        // Idempotency guard for Telegram webhook retries.
+        $updateId = $request->input('update_id');
+        if ($updateId !== null && $updateId !== '') {
+            $cacheKey = "tg_upd:{$ownerUserId}:{$updateId}";
+            if (! Cache::add($cacheKey, true, now()->addHours(24))) {
+                return response()->json(['ok' => true, 'duplicate' => true, 'reply' => null]);
+            }
+        }
+
         $owner = User::query()->find($ownerUserId);
         if (! $owner instanceof User) {
             return response()->json(['ok' => false, 'message' => 'Owner account not found.'], 404);
@@ -53,6 +64,14 @@ final class TelegramWebhookController extends Controller
 
         $result = $assistant->ask($owner, $conversation, $text);
         $reply = (string) ($result['assistant_message']->content ?? 'Permintaan diterima.');
+
+        $botToken = (string) config('services.telegram.bot_token', '');
+        if ($botToken !== '') {
+            Http::timeout(10)->post("https://api.telegram.org/bot{$botToken}/sendMessage", [
+                'chat_id' => $incomingChatId,
+                'text' => mb_substr($reply, 0, 4000),
+            ]);
+        }
 
         return response()->json([
             'ok' => true,

@@ -7,11 +7,13 @@ namespace App\Http\Controllers\Web\Planning;
 use App\Domains\Planning\Models\Budget;
 use App\Domains\Planning\Models\FinancialGoal;
 use App\Domains\Planning\Services\PlanningService;
+use App\Domains\Planning\Services\RecurringBillService;
 use App\Domains\Transactions\Models\Category;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -30,6 +32,39 @@ final class PlanningWorkspaceController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
+        $recurringBills = DB::table('recurring_bills')
+            ->where('user_id', $user->id)
+            ->orderBy('next_due_date')
+            ->get(['id', 'merchant_name', 'category_id', 'average_amount', 'currency', 'interval_days', 'next_due_date', 'status'])
+            ->map(static fn (object $b): array => [
+                'id' => (int) $b->id,
+                'merchant_name' => (string) $b->merchant_name,
+                'category_id' => $b->category_id !== null ? (int) $b->category_id : null,
+                'average_amount' => (string) $b->average_amount,
+                'currency' => (string) $b->currency,
+                'interval_days' => (int) $b->interval_days,
+                'next_due_date' => $b->next_due_date !== null ? (string) $b->next_due_date : null,
+                'status' => (string) $b->status,
+            ])
+            ->values()
+            ->all();
+
+        $userRules = DB::table('user_rules')
+            ->where('user_id', $user->id)
+            ->orderBy('priority')
+            ->orderBy('id')
+            ->get(['id', 'match_type', 'pattern', 'category_id', 'priority', 'is_active'])
+            ->map(static fn (object $r): array => [
+                'id' => (int) $r->id,
+                'match_type' => (string) $r->match_type,
+                'pattern' => (string) $r->pattern,
+                'category_id' => (int) $r->category_id,
+                'priority' => (int) $r->priority,
+                'is_active' => (bool) $r->is_active,
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('Planning/Index', [
             'budgets' => $planning->listBudgetsWithProgress($user),
             'goals' => $planning->listGoalsWithProgress($user),
@@ -37,6 +72,8 @@ final class PlanningWorkspaceController extends Controller
                 'id' => $c->id,
                 'name' => $c->name,
             ])->values()->all(),
+            'recurringBills' => $recurringBills,
+            'userRules' => $userRules,
         ]);
     }
 
@@ -76,5 +113,34 @@ final class PlanningWorkspaceController extends Controller
         $planning->createGoal($user, $validated, $request);
 
         return back()->with('status', 'Financial goal created.');
+    }
+
+    public function detectBills(Request $request, RecurringBillService $bills): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $count = $bills->detectAndSync($user);
+
+        return back()->with('status', "Terdeteksi {$count} tagihan rutin.");
+    }
+
+    public function updateBillStatus(Request $request, int $billId): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $bill = DB::table('recurring_bills')->where('id', $billId)->first();
+        abort_if($bill === null, 404);
+        abort_unless((int) $bill->user_id === $user->id, 403);
+
+        $validated = $request->validate([
+            'status' => ['required', Rule::in(['suggested', 'active', 'unpaid', 'paid', 'overdue'])],
+        ]);
+
+        DB::table('recurring_bills')->where('id', $billId)->update([
+            'status' => $validated['status'],
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('status', 'Status tagihan diperbarui.');
     }
 }

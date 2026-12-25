@@ -1,12 +1,34 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import type { BudgetItemDto, FinancialGoalItemDto } from '@/types/planning';
+
+export interface RecurringBillDto {
+    id: number;
+    merchant_name: string;
+    category_id: number | null;
+    average_amount: string;
+    currency: string;
+    interval_days: number;
+    next_due_date: string | null;
+    status: string;
+}
+
+export interface UserRuleDto {
+    id: number;
+    match_type: string;
+    pattern: string;
+    category_id: number;
+    priority: number;
+    is_active: boolean;
+}
 
 export interface PlanningPageProps {
     budgets: BudgetItemDto[];
     goals: FinancialGoalItemDto[];
     categories: Array<{ id: number; name: string }>;
+    recurringBills?: RecurringBillDto[];
+    userRules?: UserRuleDto[];
 }
 
 const formatRp = (raw: string | number) => {
@@ -15,10 +37,25 @@ const formatRp = (raw: string | number) => {
     return `Rp ${Math.abs(num).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 };
 
-export default function Index({ budgets, goals, categories }: PlanningPageProps) {
+export default function Index({ budgets, goals, categories, recurringBills = [], userRules = [] }: PlanningPageProps) {
     const [showBudgetForm, setShowBudgetForm] = useState(budgets.length === 0);
     const [showGoalForm, setShowGoalForm] = useState(goals.length === 0);
     const [filter, setFilter] = useState<'all' | 'safe' | 'warn'>('all');
+
+    const ruleForm = useForm({
+        match_type: 'merchant',
+        pattern: '',
+        category_id: categories[0]?.id ? String(categories[0].id) : '',
+        priority: '10',
+    });
+
+    const submitRule = (e: React.FormEvent) => {
+        e.preventDefault();
+        ruleForm.post('/planning/rules', {
+            preserveScroll: true,
+            onSuccess: () => ruleForm.reset('pattern'),
+        });
+    };
 
     const budgetForm = useForm({
         name: '',
@@ -390,6 +427,129 @@ export default function Index({ budgets, goals, categories }: PlanningPageProps)
                                     </article>
                                 );
                             })}
+                        </div>
+                    )}
+                </section>
+
+                {/* Recurring Bills Section */}
+                <section aria-labelledby="bills-heading" className="ui-card flex flex-col gap-4 p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 id="bills-heading" className="text-title-lg font-title">
+                                Tagihan rutin ({recurringBills.length})
+                            </h2>
+                            <p className="text-body-sm ui-muted">Terdeteksi dari pola transaksi; invoice belum dibayar tidak dianggap lunas.</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => router.post('/planning/bills/detect', {}, { preserveScroll: true })}
+                            className="ui-btn-secondary min-h-9 px-3 text-label-md"
+                        >
+                            Deteksi ulang
+                        </button>
+                    </div>
+                    {recurringBills.length === 0 ? (
+                        <p className="text-body-md ui-muted">Belum ada tagihan rutin terdeteksi.</p>
+                    ) : (
+                        <div className="divide-y divide-stone-200 dark:divide-zinc-800">
+                            {recurringBills.map((bill) => (
+                                <div key={bill.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-body-sm">
+                                    <div>
+                                        <p className="font-semibold">{bill.merchant_name}</p>
+                                        <p className="text-xs ui-muted tabular-nums">
+                                            {formatRp(bill.average_amount)} / ~{bill.interval_days} hari
+                                            {bill.next_due_date ? ` · Jatuh tempo: ${bill.next_due_date}` : ''}
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="rounded bg-stone-100 px-2 py-0.5 text-[11px] font-medium uppercase dark:bg-zinc-800">
+                                            {bill.status}
+                                        </span>
+                                        {bill.status !== 'paid' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => router.patch(`/planning/bills/${bill.id}`, { status: 'paid' }, { preserveScroll: true })}
+                                                className="ui-btn-primary text-xs"
+                                            >
+                                                Tandai lunas
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </section>
+
+                {/* User Rules CRUD Section */}
+                <section aria-labelledby="rules-heading" className="ui-card flex flex-col gap-4 p-6">
+                    <div>
+                        <h2 id="rules-heading" className="text-title-lg font-title">
+                            Aturan kategori otomatis ({userRules.length})
+                        </h2>
+                        <p className="text-body-sm ui-muted">Prioritas lebih tinggi daripada regex bawaan; tidak mengubah jurnal yang sudah posted.</p>
+                    </div>
+                    <form onSubmit={submitRule} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                        <select
+                            aria-label="Jenis kecocokan"
+                            value={ruleForm.data.match_type}
+                            onChange={(e) => ruleForm.setData('match_type', e.target.value)}
+                            className="ui-select"
+                        >
+                            <option value="merchant">Merchant</option>
+                            <option value="description">Deskripsi</option>
+                            <option value="any">Keduanya</option>
+                        </select>
+                        <input
+                            type="text"
+                            placeholder="Kata kunci (mis. kopi kenangan)"
+                            value={ruleForm.data.pattern}
+                            onChange={(e) => ruleForm.setData('pattern', e.target.value)}
+                            required
+                            className="ui-input"
+                        />
+                        <select
+                            aria-label="Kategori tujuan"
+                            value={ruleForm.data.category_id}
+                            onChange={(e) => ruleForm.setData('category_id', e.target.value)}
+                            required
+                            className="ui-select"
+                        >
+                            {categories.map((c) => (
+                                <option key={c.id} value={String(c.id)}>{c.name}</option>
+                            ))}
+                        </select>
+                        <button type="submit" disabled={ruleForm.processing} className="ui-btn-primary text-xs">
+                            Tambah aturan
+                        </button>
+                    </form>
+                    {userRules.length === 0 ? (
+                        <p className="text-body-md ui-muted">Belum ada aturan kategori pribadi.</p>
+                    ) : (
+                        <div className="divide-y divide-stone-200 dark:divide-zinc-800">
+                            {userRules.map((rule) => (
+                                <div key={rule.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-body-sm">
+                                    <span>
+                                        <strong>{rule.pattern}</strong> ({rule.match_type}) → {categories.find((c) => c.id === rule.category_id)?.name ?? `#${rule.category_id}`}
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => router.put(`/planning/rules/${rule.id}`, { is_active: !rule.is_active }, { preserveScroll: true })}
+                                            className="ui-btn-secondary text-xs"
+                                        >
+                                            {rule.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => router.delete(`/planning/rules/${rule.id}`, { preserveScroll: true })}
+                                            className="ui-btn-secondary text-xs"
+                                        >
+                                            Hapus
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     )}
                 </section>
