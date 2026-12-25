@@ -38,7 +38,7 @@ final class GojekReceiptParser extends AbstractTemplateParser
             merchant: $merchant,
             occurredAt: $email->receivedAt?->toDateString() ?? now('Asia/Jakarta')->toDateString(),
             last4: null,
-            direction: 'debit',
+            direction: $this->detectDirection($haystack),
             reference: $ref,
             description: $merchant,
             confidence: 0.92,

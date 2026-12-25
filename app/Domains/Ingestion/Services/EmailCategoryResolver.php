@@ -10,6 +10,7 @@ use App\Domains\Accounting\Services\AccountingBootstrapper;
 use App\Domains\Transactions\Enums\TransactionType;
 use App\Domains\Transactions\Models\Category;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 final class EmailCategoryResolver
 {
@@ -51,6 +52,14 @@ final class EmailCategoryResolver
             return $this->find($owner, 'Other Income', 'income');
         }
 
+        // User-defined rules take highest priority over static keyword regexes (owner-scoped).
+        if ($haystack !== '') {
+            $userRuleCategoryId = $this->matchUserRule($owner, $merchant ?? '', $description ?? '');
+            if ($userRuleCategoryId !== null) {
+                return $userRuleCategoryId;
+            }
+        }
+
         $name = $suggested;
         if ($name === null || $name === '') {
             $name = 'General Expenses';
@@ -63,6 +72,51 @@ final class EmailCategoryResolver
         }
 
         return $this->find($owner, $name, 'expense');
+    }
+
+    private function matchUserRule(User $owner, string $merchant, string $description): ?int
+    {
+        $rules = DB::table('user_rules')
+            ->where('user_id', $owner->id)
+            ->where('is_active', true)
+            ->orderBy('priority')
+            ->orderBy('id')
+            ->get(['match_type', 'pattern', 'category_id']);
+
+        if ($rules->isEmpty()) {
+            return null;
+        }
+
+        $merchantLower = mb_strtolower($merchant);
+        $descLower = mb_strtolower($description);
+        $combined = trim($merchantLower.' '.$descLower);
+
+        foreach ($rules as $rule) {
+            $pattern = mb_strtolower(trim((string) $rule->pattern));
+            if ($pattern === '') {
+                continue;
+            }
+
+            $target = match ((string) $rule->match_type) {
+                'description' => $descLower,
+                'merchant' => $merchantLower,
+                default => $combined,
+            };
+
+            if ($target !== '' && str_contains($target, $pattern)) {
+                $existsForOwner = Category::query()
+                    ->forOwner($owner)
+                    ->whereKey((int) $rule->category_id)
+                    ->where('is_active', true)
+                    ->exists();
+
+                if ($existsForOwner) {
+                    return (int) $rule->category_id;
+                }
+            }
+        }
+
+        return null;
     }
 
     private function find(User $owner, string $name, string $type): int

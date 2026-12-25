@@ -25,12 +25,14 @@ final readonly class ParsedTransaction
         public float $confidence = 1.0,
         public ?string $transactionType = null,
         public ?string $suggestedCategory = null,
+        public ?string $feeAmount = null,
+        public ?string $paymentStatus = null,
     ) {}
 
     public function toExtractionResponse(string $parserClass, int $parserVersion): AiExtractionResponse
     {
         $transactionType = $this->transactionType ?? ($this->direction === 'credit' ? 'income' : 'expense');
-        $paymentStatus = match ($this->direction) {
+        $paymentStatus = $this->paymentStatus ?? match ($this->direction) {
             'credit' => 'refunded',
             default => 'paid',
         };
@@ -40,6 +42,7 @@ final readonly class ParsedTransaction
             model: $this->parserLabel($parserClass, $parserVersion),
             rawPayload: [
                 'transaction_type' => $transactionType,
+                'direction' => $this->direction,
                 'merchant' => $this->merchant,
                 'transaction_date' => $this->occurredAt,
                 'amount' => $this->amount,
@@ -49,7 +52,7 @@ final readonly class ParsedTransaction
                 'payment_method' => $this->last4 !== null ? 'card -'.$this->last4 : $this->paymentMethod,
                 'reference' => $this->reference,
                 'tax_amount' => null,
-                'fee_amount' => null,
+                'fee_amount' => $this->feeAmount,
                 'suggested_category' => $this->suggestedCategory,
                 'confidence' => round($this->confidence, 4),
             ],

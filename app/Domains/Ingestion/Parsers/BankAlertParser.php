@@ -34,7 +34,7 @@ final class BankAlertParser extends AbstractTemplateParser
     public function supports(NormalizedEmail $email): bool
     {
         $subjectLower = strtolower($email->subject);
-        if (preg_match('/limit baru|optimalisasi|pemeliharaan|promo|diskon|newsletter|weekly|reminder|staycation|penutupan/i', $subjectLower) === 1) {
+        if (preg_match('/limit baru|optimalisasi|pemeliharaan|promo|diskon|newsletter|weekly|reminder|staycation|penutupan|tagihan tersedia|jatuh tempo|belum dibayar|invoice issued|tagihan bulan/i', $subjectLower) === 1) {
             return false;
         }
 

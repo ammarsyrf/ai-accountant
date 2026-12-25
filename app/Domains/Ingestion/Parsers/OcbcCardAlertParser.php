@@ -39,7 +39,7 @@ final class OcbcCardAlertParser extends AbstractTemplateParser
             merchant: $merchant,
             occurredAt: $this->parseDate($haystack, $email->receivedAt) ?? $email->receivedAt->toDateString(),
             last4: $last4,
-            direction: 'debit',
+            direction: $this->detectDirection($haystack),
             reference: $ref,
             description: $merchant ?? 'OCBC Card Transaction',
             confidence: 0.95,

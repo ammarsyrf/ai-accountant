@@ -49,11 +49,32 @@ final class BcaJournalParser extends AbstractTemplateParser
         }
 
         $type = 'expense';
+        $direction = 'debit';
+        $paymentStatus = str_contains($status, 'pending') || str_contains($status, 'proses') || str_contains($status, 'tertahan')
+            ? 'pending'
+            : 'paid';
         $category = null;
         $merchant = null;
         $lj = strtolower($jenis);
+        $feeAmount = $this->amount($f['Biaya Admin'] ?? $f['Biaya'] ?? '');
 
-        if ($lj === 'pembayaran qris') {
+        $rail = '';
+        $railSource = strtoupper(($f['Layanan Transfer'] ?? '').' '.($f['Jenis Transfer'] ?? '').' '.$jenis);
+        if (str_contains($railSource, 'BI-FAST') || str_contains($railSource, 'BIFAST')) {
+            $rail = 'BI-FAST ';
+        } elseif (str_contains($railSource, 'RTGS')) {
+            $rail = 'RTGS ';
+        } elseif (str_contains($railSource, 'SKN')) {
+            $rail = 'SKN ';
+        }
+
+        if (str_contains($lj, 'reversal') || str_contains($lj, 'refund') || str_contains($lj, 'pengembalian') || str_contains($status, 'reversal')) {
+            $type = 'refund';
+            $direction = 'credit';
+            $paymentStatus = 'refunded';
+            $merchant = $this->title($f['Pembayaran Ke'] ?? $f['Nama Penerima'] ?? $f['Nama Perusahaan/Produk'] ?? '');
+            $desc = 'Refund '.($merchant !== '' ? $merchant : 'BCA');
+        } elseif ($lj === 'pembayaran qris') {
             $merchant = $this->title($f['Pembayaran Ke'] ?? '');
             $desc = 'QRIS '.$merchant;
         } elseif ($lj === 'transaksi poket') {
@@ -74,9 +95,14 @@ final class BcaJournalParser extends AbstractTemplateParser
             $merchant = $this->title($product !== '' ? $product : 'Virtual Account');
             $note = $f['Keterangan'] ?? '';
             $desc = 'Bayar '.$merchant.(str_starts_with(strtolower($note), 'kirim ke') ? ' ('.$note.')' : '');
+        } elseif (str_contains($lj, 'transfer masuk') || str_contains($lj, 'dana masuk') || str_contains($lj, 'uang masuk')) {
+            $type = 'income';
+            $direction = 'credit';
+            $merchant = $this->title($f['Nama'] ?? $f['Nama Penerima'] ?? '');
+            $desc = 'Transfer '.$rail.'masuk'.($merchant !== '' ? ' dari '.$merchant : '');
         } elseif (str_starts_with($lj, 'transfer ke')) {
             $merchant = $this->title($f['Nama Penerima'] ?? '');
-            $desc = 'Transfer ke '.$merchant;
+            $desc = 'Transfer '.$rail.'ke '.$merchant;
             $category = 'Transfer & Top Up';
         } else {
             $desc = $jenis !== '' ? $jenis : 'Transaksi BCA';
@@ -92,13 +118,15 @@ final class BcaJournalParser extends AbstractTemplateParser
             currency: 'IDR',
             merchant: $merchant !== '' ? $merchant : null,
             occurredAt: $this->date($f['Tanggal Transaksi'] ?? '') ?? $email->receivedAt->setTimezone('Asia/Jakarta')->toDateString(),
-            direction: 'debit',
+            direction: $direction,
             reference: $reference,
             description: mb_substr(trim($desc), 0, 200),
             paymentMethod: 'BCA',
             confidence: 0.97,
             transactionType: $type,
             suggestedCategory: $category,
+            feeAmount: $feeAmount,
+            paymentStatus: $paymentStatus,
         );
     }
 
