@@ -10,6 +10,7 @@ use App\Domains\Identity\Services\AuditLogger;
 use App\Domains\Integrations\Connectors\GmailOAuthConnector;
 use App\Domains\Integrations\Enums\IntegrationProvider;
 use App\Domains\Integrations\Exceptions\IntegrationException;
+use App\Domains\Integrations\Services\GmailWatchService;
 use App\Domains\Integrations\Services\IntegrationService;
 use App\Domains\Transactions\Services\TransactionBootstrapper;
 use App\Http\Controllers\Controller;
@@ -58,6 +59,7 @@ final class GoogleAuthController extends Controller
         Request $request,
         GmailOAuthConnector $connector,
         IntegrationService $integrations,
+        GmailWatchService $watchService,
         AccountingBootstrapper $accounting,
         TransactionBootstrapper $transactions,
         AuditLogger $audit,
@@ -141,7 +143,14 @@ final class GoogleAuthController extends Controller
             request: $request,
         );
 
-        // Kick off the 30-day backfill immediately so the user's first
+        // Register Gmail Pub/Sub watch immediately so new users receive realtime push emails.
+        try {
+            $watchService->register($account);
+        } catch (\Throwable) {
+            // A watch failure must not block login; the daily renewal command will retry.
+        }
+
+        // Kick off the 90-day backfill immediately so the user's first
         // transactions appear without them having to press anything (FR-04/06).
         try {
             $integrations->queueSync($user, $account, $request);
