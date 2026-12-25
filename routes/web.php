@@ -19,8 +19,17 @@ use App\Http\Controllers\Web\Reports\ReportsWorkspaceController;
 use App\Http\Controllers\Web\Settings\ProfileController;
 use App\Http\Controllers\Web\Transactions\TransactionWorkspaceController;
 use App\Http\Controllers\Web\Wealth\WealthWorkspaceController;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+
+Route::get('/', static function () {
+    if (Auth::check()) {
+        return app()->call([app(FoundationStatusController::class), '__invoke']);
+    }
+
+    return Inertia::render('Landing');
+})->name('foundation.status');
 
 Route::get('/privacy', static fn () => Inertia::render('Legal/Privacy'))->name('legal.privacy');
 Route::get('/terms', static fn () => Inertia::render('Legal/Terms'))->name('legal.terms');
@@ -37,8 +46,6 @@ Route::middleware('guest')->group(function (): void {
 });
 
 Route::middleware('auth')->group(function (): void {
-    Route::get('/', FoundationStatusController::class)->name('foundation.status');
-
     Route::get('/transactions', [TransactionWorkspaceController::class, 'index'])->name('transactions.index');
     Route::post('/transactions/accounts', [TransactionWorkspaceController::class, 'storeAccount'])->name('transactions.accounts.store');
     Route::post('/transactions', [TransactionWorkspaceController::class, 'storeTransaction'])->name('transactions.store');
