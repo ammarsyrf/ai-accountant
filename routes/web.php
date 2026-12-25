@@ -63,6 +63,8 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/integrations', [IntegrationWorkspaceController::class, 'index'])->name('integrations.index');
     Route::post('/integrations/{connectedAccount}/sync', [IntegrationWorkspaceController::class, 'sync'])->name('integrations.sync');
     Route::post('/integrations/{connectedAccount}/disconnect', [IntegrationWorkspaceController::class, 'disconnect'])->name('integrations.disconnect');
+    Route::post('/integrations/senders/{senderRegistry}/trust', [IntegrationWorkspaceController::class, 'trustSender'])->name('integrations.senders.trust');
+    Route::post('/integrations/senders/{senderRegistry}/reject', [IntegrationWorkspaceController::class, 'rejectSender'])->name('integrations.senders.reject');
 
     Route::get('/ingestion', [IngestionWorkspaceController::class, 'index'])->name('ingestion.index');
 

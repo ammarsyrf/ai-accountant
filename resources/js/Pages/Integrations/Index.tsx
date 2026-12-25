@@ -3,6 +3,18 @@ import AppLayout from '@/Layouts/AppLayout';
 import type { SharedInertiaProps } from '@/types/identity';
 import type { ConnectedAccountItem, SyncRunItem } from '@/types/integrations';
 
+export interface SenderProviderItem {
+    id: number;
+    slug: string;
+    name: string;
+    kind: string;
+    from_patterns: string[];
+    trust_status: 'discovered' | 'verified' | 'trusted' | 'suspicious' | 'rejected' | string;
+    is_active: boolean;
+    trust_verified_at: string | null;
+    trust_notes: string | null;
+}
+
 export interface IntegrationsPageProps {
     integrations: ConnectedAccountItem[];
     recentSyncRuns: SyncRunItem[];
@@ -10,6 +22,8 @@ export interface IntegrationsPageProps {
         gmail: boolean;
         outlook: boolean;
     };
+    canManageProviders?: boolean;
+    senderProviders?: SenderProviderItem[];
 }
 
 function formatWib(iso: string | null): string {
@@ -32,6 +46,8 @@ export default function Index({
     integrations,
     recentSyncRuns,
     providersConfigured,
+    canManageProviders = false,
+    senderProviders = [],
 }: IntegrationsPageProps) {
     const { props } = usePage<SharedInertiaProps>();
     const errors = (props.errors ?? {}) as Record<string, string | undefined>;
@@ -42,6 +58,14 @@ export default function Index({
 
     const disconnectAccount = (id: number) => {
         router.post(`/integrations/${id}/disconnect`, {}, { preserveScroll: true });
+    };
+
+    const trustSender = (id: number) => {
+        router.post(`/integrations/senders/${id}/trust`, {}, { preserveScroll: true });
+    };
+
+    const rejectSender = (id: number) => {
+        router.post(`/integrations/senders/${id}/reject`, {}, { preserveScroll: true });
     };
 
     return (
@@ -144,6 +168,57 @@ export default function Index({
                     </div>
                 )}
             </section>
+
+            {canManageProviders && (
+                <section aria-labelledby="providers-heading" className="ui-card mt-6 overflow-hidden">
+                    <div className="border-b border-stone-200 px-5 py-3.5 dark:border-zinc-800">
+                        <h2 id="providers-heading" className="text-base font-semibold">
+                            Persetujuan provider pengirim ({senderProviders.length})
+                        </h2>
+                        <p className="mt-0.5 text-xs ui-muted">
+                            Provider baru (`discovered` / `suspicious`) tidak membuat rekening atau transaksi terhitung sebelum disetujui.
+                        </p>
+                    </div>
+                    {senderProviders.length === 0 ? (
+                        <div className="px-5 py-6 text-sm ui-muted">Belum ada provider pengirim terdaftar.</div>
+                    ) : (
+                        <div className="divide-y divide-stone-200 dark:divide-zinc-800">
+                            {senderProviders.map((sp) => (
+                                <div key={sp.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                                    <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <p className="text-sm font-semibold">{sp.name}</p>
+                                            <span className="rounded bg-stone-100 px-2 py-0.5 text-[11px] font-medium uppercase text-stone-700 dark:bg-zinc-800 dark:text-zinc-300">
+                                                {sp.trust_status}
+                                            </span>
+                                            <span className="text-xs ui-muted">{sp.kind}</span>
+                                        </div>
+                                        <p className="mt-0.5 break-all text-xs ui-muted">
+                                            Domain: {sp.from_patterns.join(', ') || '—'}
+                                            {sp.trust_verified_at ? ` · Diverifikasi: ${formatWib(sp.trust_verified_at)}` : ''}
+                                        </p>
+                                        {sp.trust_notes && (
+                                            <p className="mt-0.5 text-xs ui-muted">{sp.trust_notes}</p>
+                                        )}
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-2">
+                                        {sp.trust_status !== 'trusted' && sp.trust_status !== 'rejected' && (
+                                            <button type="button" onClick={() => trustSender(sp.id)} className="ui-btn-primary text-xs">
+                                                Setujui
+                                            </button>
+                                        )}
+                                        {sp.trust_status !== 'rejected' && (
+                                            <button type="button" onClick={() => rejectSender(sp.id)} className="ui-btn-secondary text-xs">
+                                                Tolak
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </section>
+            )}
 
             <section aria-labelledby="sync-runs-heading" className="ui-card mt-6 overflow-hidden">
                 <div className="border-b border-stone-200 px-5 py-3.5 dark:border-zinc-800">
