@@ -85,6 +85,14 @@ final class EmailTransactionProcessor
                     }
                 }
 
+                if ($result->validation_status === ExtractionValidationStatus::Failed) {
+                    $message->forceFill([
+                        'processing_status' => SourceMessageStatus::Failed,
+                    ])->save();
+
+                    continue;
+                }
+
                 $message->forceFill([
                     'processing_status' => SourceMessageStatus::Processed,
                 ])->save();

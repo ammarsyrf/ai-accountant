@@ -224,17 +224,19 @@ final class AiExtractionPipelineService
 
             return $this->persistValidatedResponse($owner, $documentId, $sourceMessageId, $response, $request);
         } catch (AiProviderException $e) {
-            $this->budgetGuard->recordUsage(
-                owner: $owner,
-                provider: $this->provider->provider(),
-                model: (string) config('ai.gemini.model', 'gemini-3.5-flash-lite'),
-                feature: $feature,
-                promptTokens: 0,
-                completionTokens: 0,
-                totalTokens: 0,
-                status: 'error',
-                errorCode: $e->errorCode,
-            );
+            if ($e->errorCode !== 'QUOTA_EXCEEDED') {
+                $this->budgetGuard->recordUsage(
+                    owner: $owner,
+                    provider: $this->provider->provider(),
+                    model: (string) config('ai.gemini.model', 'gemini-3.5-flash-lite'),
+                    feature: $feature,
+                    promptTokens: 0,
+                    completionTokens: 0,
+                    totalTokens: 0,
+                    status: 'error',
+                    errorCode: $e->errorCode,
+                );
+            }
 
             $result = ExtractionResult::query()->create([
                 'user_id' => $owner->id,

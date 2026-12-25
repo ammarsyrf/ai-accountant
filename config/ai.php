@@ -20,7 +20,7 @@ return [
     ],
 
     'budget' => [
-        'daily_request_limit' => (int) env('AI_DAILY_REQUEST_LIMIT', 100),
+        'daily_request_limit' => (int) env('AI_DAILY_REQUEST_LIMIT', 500),
         'daily_token_limit' => (int) env('AI_DAILY_TOKEN_LIMIT', 250000),
     ],
 

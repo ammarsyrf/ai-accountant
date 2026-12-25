@@ -20,12 +20,16 @@ final class AiBudgetGuard
 
         $query = AiUsageLog::query()
             ->forOwner($owner)
-            ->where('created_at', '>=', $startOfDay);
+            ->where('created_at', '>=', $startOfDay)
+            ->where(static function ($q): void {
+                $q->whereNull('error_code')
+                    ->orWhere('error_code', '!=', 'QUOTA_EXCEEDED');
+            });
 
         return [
             'requests' => (clone $query)->count(),
             'tokens' => (int) (clone $query)->sum('total_tokens'),
-            'daily_request_limit' => (int) config('ai.budget.daily_request_limit', 100),
+            'daily_request_limit' => (int) config('ai.budget.daily_request_limit', 500),
             'daily_token_limit' => (int) config('ai.budget.daily_token_limit', 250000),
         ];
     }
