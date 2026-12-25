@@ -164,13 +164,15 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
             $parts[] = 'from:'.$domain;
         }
 
+        // Universal discovery: include transaction/receipt subjects from any unknown provider worldwide
+        // without downloading unrelated personal mail.
+        $universalClause = 'subject:(receipt OR invoice OR payment OR transaction OR transaksi OR pembayaran OR transfer OR mutasi OR statement OR tagihan OR struk OR deposit OR withdrawal OR dividend OR dividen OR refund)';
+
         if ($parts === []) {
-            // Fail closed: with no registered senders the query matches nothing
-            // rather than exposing the whole mailbox.
-            return 'from:invalid.invalid';
+            return $universalClause;
         }
 
-        return '('.implode(' OR ', $parts).')';
+        return '('.implode(' OR ', $parts).' OR '.$universalClause.')';
     }
 
     /**

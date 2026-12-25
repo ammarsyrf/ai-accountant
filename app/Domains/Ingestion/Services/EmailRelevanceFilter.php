@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace App\Domains\Ingestion\Services;
 
 use App\Domains\Ingestion\DTOs\FetchedEmailMessage;
+use App\Domains\Ingestion\Models\SenderRegistry;
 
 final class EmailRelevanceFilter
 {
+    private const FINANCIAL_ACTIVITY_PATTERN = '/\b(receipt|invoice|payment|transaction|transaksi|pembayaran|transfer|mutasi|e-?statement|statement|tagihan|struk|debit|kredit|credit note|top ?up|redemption|dividend|dividen|deposit|withdrawal|bukti transaksi|order confirmation|refund|bill|payout|settlement)\b/i';
+
+    private const CURRENCY_AMOUNT_PATTERN = '/(?:(?:IDR|USD|EUR|GBP|SGD|JPY|AUD|MYR|THB|HKD|CAD|CHF|CNY|KRW|Rp\.?|US\$|\$|€|£|¥)\s*[\d][\d.,]*|[\d][\d.,]*\s*(?:IDR|USD|EUR|GBP|SGD|JPY|AUD|MYR|THB|HKD|CAD|CHF|CNY|KRW))/i';
+
     public function isRelevant(FetchedEmailMessage $message): bool
     {
         $senderDomain = $this->extractSenderDomain((string) ($message->sender ?? ''));
@@ -15,9 +20,13 @@ final class EmailRelevanceFilter
             return false;
         }
 
-        /** @var list<string> $domains */
-        $domains = config('ingestion.provider_domains', []);
-        foreach ($domains as $domain) {
+        // Fast-path: known providers in SenderRegistry (adaptive knowledge base) or config.
+        $knownDomains = array_unique(array_merge(
+            SenderRegistry::activeFromPatterns(),
+            config('ingestion.provider_domains', []),
+        ));
+
+        foreach ($knownDomains as $domain) {
             $domain = strtolower(trim((string) $domain));
             if ($domain === '') {
                 continue;
@@ -28,7 +37,25 @@ final class EmailRelevanceFilter
             }
         }
 
-        return false;
+        // Universal fallback: accept any previously unseen provider worldwide when the message
+        // carries BOTH a real financial activity signal AND an explicit currency + amount.
+        return $this->hasUniversalTransactionEvidence($message);
+    }
+
+    private function hasUniversalTransactionEvidence(FetchedEmailMessage $message): bool
+    {
+        $text = trim(implode("\n", array_filter([
+            $message->subject,
+            $message->snippet,
+            $message->body,
+        ], static fn (?string $part): bool => $part !== null && trim($part) !== '')));
+
+        if ($text === '') {
+            return false;
+        }
+
+        return preg_match(self::FINANCIAL_ACTIVITY_PATTERN, $text) === 1
+            && preg_match(self::CURRENCY_AMOUNT_PATTERN, $text) === 1;
     }
 
     private function extractSenderDomain(string $sender): ?string
