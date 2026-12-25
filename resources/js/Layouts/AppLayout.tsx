@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import BrandLogo from '@/Components/BrandLogo';
 import FloatingAiBuddy from '@/Components/FloatingAiBuddy';
 import TransactionIcon from '@/Components/TransactionIcon';
+import { normalizeLocale, t } from '@/lib/i18n';
 import { useHideAmounts } from '@/lib/privacy';
 import { useTheme } from '@/lib/theme';
 import type { SharedInertiaProps } from '@/types/identity';
@@ -15,25 +16,30 @@ interface AppLayoutProps {
 }
 
 const NAV_ITEMS = [
-    { href: '/', label: 'Dashboard', icon: 'dashboard' },
-    { href: '/transactions', label: 'Transaksi & Jurnal', icon: 'receipt_long' },
-    { href: '/accounting', label: 'Akun & COA', icon: 'account_balance_wallet' },
-    { href: '/reconciliation', label: 'Inbox & Review', icon: 'inbox' },
-    { href: '/imports', label: 'Impor Mutasi', icon: 'upload_file' },
-    { href: '/planning', label: 'Anggaran', icon: 'pie_chart' },
-    { href: '/wealth', label: 'Kekayaan', icon: 'monitoring' },
-    { href: '/reports', label: 'Laporan', icon: 'summarize' },
-    { href: '/integrations', label: 'Koneksi Email', icon: 'sync' },
-    { href: '/ingestion', label: 'Kotak Masuk Email', icon: 'mail' },
-    { href: '/documents', label: 'Dokumen', icon: 'description' },
-    { href: '/ai', label: 'Ekstraksi AI', icon: 'auto_awesome' },
-    { href: '/assistant', label: 'Asisten AI', icon: 'chat' },
-    { href: '/settings/profile', label: 'Pengaturan', icon: 'settings' },
+    { href: '/', key: 'nav.dashboard', icon: 'dashboard' },
+    { href: '/transactions', key: 'nav.transactions', icon: 'receipt_long' },
+    { href: '/accounting', key: 'nav.accounts', icon: 'account_balance_wallet' },
+    { href: '/reconciliation', key: 'nav.reconciliation', icon: 'inbox' },
+    { href: '/imports', key: 'nav.imports', icon: 'upload_file' },
+    { href: '/planning', key: 'nav.planning', icon: 'pie_chart' },
+    { href: '/wealth', key: 'nav.wealth', icon: 'monitoring' },
+    { href: '/reports', key: 'nav.reports', icon: 'summarize' },
+    { href: '/integrations', key: 'nav.integrations', icon: 'sync' },
+    { href: '/ingestion', key: 'nav.ingestion', icon: 'mail' },
+    { href: '/documents', key: 'nav.documents', icon: 'description' },
+    { href: '/ai', key: 'nav.ai', icon: 'auto_awesome' },
+    { href: '/assistant', key: 'nav.assistant', icon: 'chat' },
+    { href: '/settings/profile', key: 'nav.settings', icon: 'settings' },
 ];
 
 export default function AppLayout({ title, subtitle, periodLabel, children }: AppLayoutProps) {
     const { url, props } = usePage<SharedInertiaProps>();
     const user = props.auth?.user;
+    const activeLocale = normalizeLocale(user?.locale);
+    const switchLocale = (nextLocale: 'id' | 'en') => {
+        if (nextLocale === activeLocale) return;
+        router.post('/settings/locale', { locale: nextLocale }, { preserveScroll: true });
+    };
     const flashStatus = props.flash?.status;
     const quickAccounts = props.quickAddAccounts ?? [];
     const emailHealth = props.emailHealth;
@@ -158,7 +164,7 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                                 key={item.href}
                                 href={item.href}
                                 onClick={onNavigate}
-                                title={collapsed ? item.label : undefined}
+                                title={collapsed ? t(item.key, activeLocale) : undefined}
                                 aria-current={active ? 'page' : undefined}
                                 className={`group relative flex min-h-10 items-center rounded-xl text-[14px] font-medium transition-all ${
                                     collapsed ? 'justify-center px-0 py-1.5' : 'justify-between gap-2 px-2.5 py-1.5'
@@ -180,7 +186,7 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                                             {item.icon}
                                         </span>
                                     </span>
-                                    {!collapsed && <span className="truncate">{item.label}</span>}
+                                    {!collapsed && <span className="truncate">{t(item.key, activeLocale)}</span>}
                                 </span>
                                 {showBadge && !collapsed && (
                                     <span className="st-badge-warning inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-label-sm font-label tabular-nums">
@@ -202,6 +208,27 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
 
             {/* Footer Status & Controls */}
             <div className={`st-border flex flex-col gap-2.5 border-t pt-4 ${collapsed ? 'items-center px-0' : 'px-2'}`}>
+                {!collapsed && (
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-medium">
+                        <span className="ui-muted">Bahasa</span>
+                        <div className="flex items-center gap-1">
+                            <button
+                                type="button"
+                                onClick={() => switchLocale('id')}
+                                className={`rounded px-2 py-0.5 ${activeLocale === 'id' ? 'bg-teal-700 text-white' : 'bg-stone-100 text-stone-700 dark:bg-zinc-800 dark:text-zinc-300'}`}
+                            >
+                                ID
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => switchLocale('en')}
+                                className={`rounded px-2 py-0.5 ${activeLocale === 'en' ? 'bg-teal-700 text-white' : 'bg-stone-100 text-stone-700 dark:bg-zinc-800 dark:text-zinc-300'}`}
+                            >
+                                EN
+                            </button>
+                        </div>
+                    </div>
+                )}
                 <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between gap-2'}`}>
                     <div className="flex items-center gap-2" title={emailConnected ? 'Gmail Auto-sync aktif' : 'Cek koneksi email'}>
                         <span

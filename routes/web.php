@@ -124,6 +124,19 @@ Route::middleware('auth')->group(function (): void {
 
         return back()->with('status', __('messages.locale_updated', [], $validated['locale']));
     })->name('settings.locale');
+    Route::post('/settings/currency', static function (\Illuminate\Http\Request $request) {
+        $allowed = config('ai.supported_currencies', ['IDR', 'USD', 'SGD', 'EUR']);
+        $validated = $request->validate(['base_currency' => ['required', 'string', 'size:3']]);
+        $currency = strtoupper($validated['base_currency']);
+        abort_unless(in_array($currency, $allowed, true), 422, 'Unsupported currency.');
+
+        $user = $request->user();
+        $prefs = is_array($user->preferences) ? $user->preferences : [];
+        $prefs['base_currency'] = $currency;
+        $user->forceFill(['preferences' => $prefs])->save();
+
+        return back()->with('status', "Mata uang dasar diperbarui ke {$currency}.");
+    })->name('settings.currency');
 
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 });

@@ -57,6 +57,7 @@ export default function Index({
     accounts,
     periods,
     journals,
+    fxRates = [],
     accountTypes,
     todayUtc,
 }: AccountingPageProps) {
@@ -662,6 +663,31 @@ export default function Index({
                         <input name="rate_date" type="date" defaultValue={todayUtc} className="ui-input" required />
                         <button type="submit" className="ui-btn-primary text-xs">Simpan kurs</button>
                     </form>
+
+                    {fxRates.length > 0 && (
+                        <div className="mt-4 overflow-x-auto">
+                            <table className="w-full text-left text-xs">
+                                <thead className="border-b border-stone-200 dark:border-zinc-800">
+                                    <tr>
+                                        <th className="py-2 pr-3">Pasangan</th>
+                                        <th className="py-2 pr-3">Kurs</th>
+                                        <th className="py-2 pr-3">Tanggal Efektif</th>
+                                        <th className="py-2">Sumber</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-stone-200 dark:divide-zinc-800">
+                                    {fxRates.map((r) => (
+                                        <tr key={r.id}>
+                                            <td className="py-2 pr-3 font-medium">{r.base_currency}/{r.quote_currency}</td>
+                                            <td className="py-2 pr-3 tabular-nums">{r.rate}</td>
+                                            <td className="py-2 pr-3 tabular-nums">{r.rate_date}</td>
+                                            <td className="py-2 ui-muted">{r.source}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
                 </section>
             </div>
         </AppLayout>

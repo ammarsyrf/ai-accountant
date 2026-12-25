@@ -198,10 +198,16 @@ final class InvestmentPortfolioService
             $costBasis = bcadd(bcmul((string) $row->units, (string) $row->avg_cost, 6), '0', 2);
             $marketValue = null;
             $unrealized = null;
+            $totalReturn = null;
 
             if ($row->latest_price !== null) {
                 $marketValue = bcadd(bcmul((string) $row->units, (string) $row->latest_price, 6), '0', 2);
                 $unrealized = bcsub($marketValue, $costBasis, 2);
+                $totalReturn = bcadd(
+                    bcadd((string) $row->realized_gain_loss, $unrealized, 2),
+                    (string) $row->total_dividends,
+                    2,
+                );
             }
 
             $out[] = [
@@ -222,9 +228,54 @@ final class InvestmentPortfolioService
                 'realized_gain_loss' => (string) $row->realized_gain_loss,
                 'total_dividends' => (string) $row->total_dividends,
                 'total_fees' => (string) $row->total_fees,
+                'total_return' => $totalReturn,
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function transactionHistoryForOwner(User $owner, int $limit = 50): array
+    {
+        $rows = DB::table('investment_transactions')
+            ->join('investment_holdings', 'investment_holdings.id', '=', 'investment_transactions.holding_id')
+            ->where('investment_transactions.user_id', $owner->id)
+            ->orderByDesc('investment_transactions.transaction_date')
+            ->orderByDesc('investment_transactions.id')
+            ->limit($limit)
+            ->get([
+                'investment_transactions.id',
+                'investment_transactions.holding_id',
+                'investment_holdings.symbol',
+                'investment_transactions.transaction_type',
+                'investment_transactions.transaction_date',
+                'investment_transactions.units',
+                'investment_transactions.unit_price',
+                'investment_transactions.gross_amount',
+                'investment_transactions.fee_amount',
+                'investment_transactions.realized_gain_loss',
+                'investment_transactions.currency_code',
+                'investment_transactions.source_reference',
+                'investment_transactions.notes',
+            ]);
+
+        return $rows->map(static fn (object $r): array => [
+            'id' => (int) $r->id,
+            'holding_id' => (int) $r->holding_id,
+            'symbol' => (string) $r->symbol,
+            'transaction_type' => (string) $r->transaction_type,
+            'transaction_date' => (string) $r->transaction_date,
+            'units' => (string) $r->units,
+            'unit_price' => (string) $r->unit_price,
+            'gross_amount' => (string) $r->gross_amount,
+            'fee_amount' => (string) $r->fee_amount,
+            'realized_gain_loss' => (string) $r->realized_gain_loss,
+            'currency_code' => (string) $r->currency_code,
+            'source_reference' => $r->source_reference !== null ? (string) $r->source_reference : null,
+            'notes' => $r->notes !== null ? (string) $r->notes : null,
+        ])->values()->all();
     }
 }

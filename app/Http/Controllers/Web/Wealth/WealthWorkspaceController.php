@@ -36,12 +36,15 @@ final class WealthWorkspaceController extends Controller
         $assets = Asset::query()->forOwner($user)->with('valuations')->orderBy('name')->get();
         $liabilities = Liability::query()->forOwner($user)->with('snapshots')->orderBy('name')->get();
 
+        $portfolioService = app(InvestmentPortfolioService::class);
+
         return Inertia::render('Wealth/Index', [
             'summary' => $netWorth->calculateAsOf($user),
             'history' => $netWorth->history($user),
             'assets' => AssetResource::collection($assets)->resolve($request),
             'liabilities' => LiabilityResource::collection($liabilities)->resolve($request),
-            'investmentPortfolio' => app(InvestmentPortfolioService::class)->portfolioForOwner($user),
+            'investmentPortfolio' => $portfolioService->portfolioForOwner($user),
+            'investmentTransactions' => $portfolioService->transactionHistoryForOwner($user),
             'assetTypes' => array_map(static fn (AssetType $t): string => $t->value, AssetType::cases()),
             'liabilityTypes' => array_map(static fn (LiabilityType $t): string => $t->value, LiabilityType::cases()),
             'valuationMethods' => array_map(static fn (ValuationMethod $m): string => $m->value, ValuationMethod::cases()),

@@ -28,6 +28,23 @@ export interface InvestmentHoldingDto {
     realized_gain_loss: string;
     total_dividends: string;
     total_fees: string;
+    total_return?: string | null;
+}
+
+export interface InvestmentTransactionDto {
+    id: number;
+    holding_id: number;
+    symbol: string;
+    transaction_type: string;
+    transaction_date: string;
+    units: string;
+    unit_price: string;
+    gross_amount: string;
+    fee_amount: string;
+    realized_gain_loss: string;
+    currency_code: string;
+    source_reference: string | null;
+    notes: string | null;
 }
 
 export interface WealthPageProps {
@@ -36,6 +53,7 @@ export interface WealthPageProps {
     assets: AssetItem[];
     liabilities: LiabilityItem[];
     investmentPortfolio?: InvestmentHoldingDto[];
+    investmentTransactions?: InvestmentTransactionDto[];
     assetTypes: AssetType[];
     liabilityTypes: LiabilityType[];
     valuationMethods: ValuationMethod[];
@@ -48,6 +66,7 @@ export default function Index({
     assets,
     liabilities,
     investmentPortfolio = [],
+    investmentTransactions = [],
     assetTypes,
     liabilityTypes,
     valuationMethods,
@@ -652,6 +671,26 @@ export default function Index({
                                 ))}
                             </tbody>
                         </table>
+                    </div>
+                )}
+
+                {investmentTransactions.length > 0 && (
+                    <div className="mt-5 border-t border-stone-200 pt-4 dark:border-zinc-800">
+                        <h3 className="text-xs font-semibold uppercase tracking-wide ui-muted">
+                            Riwayat Transaksi Investasi ({investmentTransactions.length})
+                        </h3>
+                        <ul className="mt-2 divide-y divide-stone-200 text-xs dark:divide-zinc-800">
+                            {investmentTransactions.map((tx) => (
+                                <li key={tx.id} className="flex flex-wrap items-center justify-between gap-2 py-2 tabular-nums">
+                                    <span>
+                                        {tx.transaction_date} · <strong>{tx.symbol}</strong> ({tx.transaction_type}) · {tx.units} unit
+                                    </span>
+                                    <span>
+                                        {tx.currency_code} {tx.gross_amount} (fee {tx.fee_amount})
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
                     </div>
                 )}
             </section>
