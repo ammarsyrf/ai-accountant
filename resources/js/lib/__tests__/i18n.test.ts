@@ -49,4 +49,30 @@ describe('i18n helpers', () => {
             expect(t(key, 'en').trim().length).toBeGreaterThan(0);
         }
     });
+
+    it('reports real t() adoption across core application pages', () => {
+        const sources = import.meta.glob(
+            [
+                '../../Layouts/AppLayout.tsx',
+                '../../Pages/Reports/Index.tsx',
+                '../../Pages/Documents/Index.tsx',
+                '../../Pages/Imports/Index.tsx',
+                '../../Pages/Planning/Index.tsx',
+                '../../Pages/Wealth/Index.tsx',
+                '../../Pages/Accounting/Index.tsx',
+            ],
+            { query: '?raw', import: 'default', eager: true },
+        ) as Record<string, string>;
+
+        const paths = Object.keys(sources);
+        expect(paths.length).toBe(7);
+
+        for (const [path, content] of Object.entries(sources)) {
+            expect(content, `${path} should import t from @/lib/i18n`).toContain("from '@/lib/i18n'");
+            expect(content, `${path} should call t(...)`).toMatch(/\bt\(['"][a-z0-9_.]+['"]/i);
+        }
+
+        expect(t('fx.partial_warning', 'id')).not.toBe('fx.partial_warning');
+        expect(t('fx.partial_warning', 'en')).not.toBe('fx.partial_warning');
+    });
 });

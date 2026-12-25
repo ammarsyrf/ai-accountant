@@ -8,6 +8,7 @@ use App\Domains\Accounting\Enums\AccountType;
 use App\Domains\Accounting\Enums\JournalStatus;
 use App\Domains\Accounting\Models\ChartOfAccount;
 use App\Domains\Accounting\Models\JournalLine;
+use App\Domains\Accounting\Services\FxRateService;
 use App\Domains\Transactions\Enums\TransactionStatus;
 use App\Domains\Transactions\Enums\TransactionType;
 use App\Domains\Transactions\Models\FinancialAccount;
@@ -21,6 +22,7 @@ final class FinancialReportService
 {
     public function __construct(
         private readonly NetWorthService $netWorthService,
+        private readonly FxRateService $fx,
     ) {}
 
     /**
@@ -264,11 +266,15 @@ final class FinancialReportService
      *     to_date: string,
      *     currency: string,
      *     total_expenses: string,
+     *     is_complete: bool,
+     *     missing_count: int,
+     *     unconverted_by_currency: array<string, string>,
      *     categories: list<array{category_name: string, total: string, count: int}>
      * }
      */
     public function expenseAnalytics(User $owner, string $fromDate, string $toDate): array
     {
+        $baseCurrency = $this->fx->resolveBaseCurrency($owner);
         $rows = Transaction::query()
             ->with('category')
             ->forOwner($owner)
@@ -277,34 +283,39 @@ final class FinancialReportService
             ->whereBetween('transaction_date', [$fromDate, $toDate])
             ->get();
 
-        $grouped = [];
-        $total = MoneyDecimal::zero();
+        $groupedItems = [];
+        $allItems = [];
 
         foreach ($rows as $txn) {
             $key = $txn->category?->name ?? 'Uncategorized';
-            if (! isset($grouped[$key])) {
-                $grouped[$key] = ['amount' => MoneyDecimal::zero(), 'count' => 0];
-            }
-            $amt = MoneyDecimal::of((string) ($txn->base_amount ?? $txn->amount ?? '0.00'));
-            $grouped[$key]['amount'] = $grouped[$key]['amount']->plus($amt);
-            $grouped[$key]['count']++;
-            $total = $total->plus($amt);
+            $item = [
+                'amount' => (string) ($txn->amount ?? '0.00'),
+                'currency_code' => (string) ($txn->currency_code ?: $baseCurrency),
+                'date' => $txn->transaction_date?->toDateString() ?? $toDate,
+            ];
+            $groupedItems[$key][] = $item;
+            $allItems[] = $item;
         }
 
+        $totalAgg = $this->fx->aggregateToBase($allItems, $baseCurrency);
         $categories = [];
-        foreach ($grouped as $name => $info) {
+        foreach ($groupedItems as $name => $items) {
+            $catAgg = $this->fx->aggregateToBase($items, $baseCurrency);
             $categories[] = [
                 'category_name' => $name,
-                'total' => $info['amount']->toDatabaseString(),
-                'count' => $info['count'],
+                'total' => $catAgg['converted_total'],
+                'count' => count($items),
             ];
         }
 
         return [
             'from_date' => $fromDate,
             'to_date' => $toDate,
-            'currency' => (string) config('accountant.base_currency', 'IDR'),
-            'total_expenses' => $total->toDatabaseString(),
+            'currency' => $baseCurrency,
+            'total_expenses' => $totalAgg['converted_total'],
+            'is_complete' => $totalAgg['is_complete'],
+            'missing_count' => $totalAgg['missing_count'],
+            'unconverted_by_currency' => $totalAgg['unconverted_by_currency'],
             'categories' => $categories,
         ];
     }
@@ -317,20 +328,35 @@ final class FinancialReportService
      */
     public function dailySpending(User $owner, string $fromDate, string $toDate): array
     {
+        $baseCurrency = $this->fx->resolveBaseCurrency($owner);
         $rows = Transaction::query()
-            ->selectRaw('transactions.transaction_date as spent_on, SUM(COALESCE(transactions.base_amount, transactions.amount)) as total')
             ->forOwner($owner)
             ->where('transaction_type', TransactionType::Expense)
             ->counted()
             ->whereBetween('transaction_date', [$fromDate, $toDate])
-            ->groupBy('transactions.transaction_date')
-            ->orderBy('transactions.transaction_date')
-            ->get();
+            ->orderBy('transaction_date')
+            ->get(['transaction_date', 'amount', 'currency_code']);
 
-        return $rows->map(static fn ($row): array => [
-            'date' => substr((string) $row->spent_on, 0, 10),
-            'total' => MoneyDecimal::of((string) $row->total)->toDatabaseString(),
-        ])->values()->all();
+        $byDate = [];
+        foreach ($rows as $txn) {
+            $date = $txn->transaction_date?->toDateString() ?? $toDate;
+            $byDate[$date][] = [
+                'amount' => (string) ($txn->amount ?? '0.00'),
+                'currency_code' => (string) ($txn->currency_code ?: $baseCurrency),
+                'date' => $date,
+            ];
+        }
+
+        $series = [];
+        foreach ($byDate as $date => $items) {
+            $agg = $this->fx->aggregateToBase($items, $baseCurrency);
+            $series[] = [
+                'date' => $date,
+                'total' => $agg['converted_total'],
+            ];
+        }
+
+        return $series;
     }
 
     /**

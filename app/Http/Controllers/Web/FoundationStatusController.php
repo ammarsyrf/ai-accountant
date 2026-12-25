@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Web;
 
+use App\Domains\Accounting\Services\FxRateService;
 use App\Domains\Identity\Models\AuditLog;
 use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
 use App\Domains\Reconciliation\Models\ReconciliationMatch;
@@ -27,9 +28,11 @@ final class FoundationStatusController extends Controller
         Request $request,
         FinancialReportService $reports,
         NetWorthService $netWorth,
+        FxRateService $fx,
     ): Response {
         /** @var User $user */
         $user = $request->user();
+        $baseCurrency = $fx->resolveBaseCurrency($user);
 
         $period = (string) $request->query('period', 'month');
         $today = now('Asia/Jakarta')->copy();
@@ -67,18 +70,22 @@ final class FoundationStatusController extends Controller
             ->whereBetween('transaction_date', [$fromDate, $toDate])
             ->get();
 
-        $merchantTotals = [];
+        $merchantItems = [];
         $merchantCounts = [];
         foreach ($postedExpenses as $txn) {
             $name = $txn->merchant?->name ?? $txn->description;
-            if (! isset($merchantTotals[$name])) {
-                $merchantTotals[$name] = MoneyDecimal::zero();
-                $merchantCounts[$name] = 0;
-            }
-            $merchantTotals[$name] = $merchantTotals[$name]->plus(
-                MoneyDecimal::of((string) ($txn->base_amount ?? $txn->amount ?? '0.00')),
-            );
-            $merchantCounts[$name]++;
+            $merchantItems[$name][] = [
+                'amount' => (string) ($txn->amount ?? '0.00'),
+                'currency_code' => (string) ($txn->currency_code ?: $baseCurrency),
+                'date' => $txn->transaction_date?->toDateString() ?? $toDate,
+            ];
+            $merchantCounts[$name] = ($merchantCounts[$name] ?? 0) + 1;
+        }
+
+        $merchantTotals = [];
+        foreach ($merchantItems as $name => $items) {
+            $agg = $fx->aggregateToBase($items, $baseCurrency);
+            $merchantTotals[$name] = MoneyDecimal::of($agg['converted_total']);
         }
 
         uasort($merchantTotals, static fn (MoneyDecimal $a, MoneyDecimal $b): int => $b->compareTo($a));
@@ -118,40 +125,74 @@ final class FoundationStatusController extends Controller
             ->values()
             ->all();
 
-        $periodIncome = Transaction::query()
+        $periodTxns = Transaction::query()
             ->forOwner($user)
             ->counted()
-            ->whereIn('transaction_type', [TransactionType::Income, TransactionType::Refund])
+            ->whereIn('transaction_type', [
+                TransactionType::Income,
+                TransactionType::Refund,
+                TransactionType::Expense,
+                TransactionType::Fee,
+            ])
             ->whereBetween('transaction_date', [$fromDate, $toDate])
-            ->sum('amount');
+            ->get(['transaction_type', 'amount', 'currency_code', 'transaction_date']);
 
-        $periodExpenses = Transaction::query()
-            ->forOwner($user)
-            ->counted()
-            ->whereIn('transaction_type', [TransactionType::Expense, TransactionType::Fee])
-            ->whereBetween('transaction_date', [$fromDate, $toDate])
-            ->sum('amount');
+        $periodIncomeItems = [];
+        $periodExpenseItems = [];
+        foreach ($periodTxns as $txn) {
+            $item = [
+                'amount' => (string) $txn->amount,
+                'currency_code' => (string) ($txn->currency_code ?: $baseCurrency),
+                'date' => $txn->transaction_date?->toDateString() ?? $toDate,
+            ];
+            if (in_array($txn->transaction_type, [TransactionType::Income, TransactionType::Refund], true)) {
+                $periodIncomeItems[] = $item;
+            } else {
+                $periodExpenseItems[] = $item;
+            }
+        }
+
+        $periodIncomeAgg = $fx->aggregateToBase($periodIncomeItems, $baseCurrency);
+        $periodExpenseAgg = $fx->aggregateToBase($periodExpenseItems, $baseCurrency);
+        $periodFxMissing = $fx->mergeMissing([$periodIncomeAgg, $periodExpenseAgg]);
+        $periodIncome = $periodIncomeAgg['converted_total'];
+        $periodExpenses = $periodExpenseAgg['converted_total'];
 
         $sixMonthCashflow = [];
         for ($i = 5; $i >= 0; $i--) {
             $mStart = $today->copy()->startOfMonth()->subMonths($i);
             $mEnd = $mStart->copy()->endOfMonth();
-            $mIncome = (string) Transaction::query()
+            $mTxns = Transaction::query()
                 ->forOwner($user)
                 ->counted()
-                ->whereIn('transaction_type', [TransactionType::Income, TransactionType::Refund])
+                ->whereIn('transaction_type', [
+                    TransactionType::Income,
+                    TransactionType::Refund,
+                    TransactionType::Expense,
+                    TransactionType::Fee,
+                ])
                 ->whereBetween('transaction_date', [$mStart->toDateString(), $mEnd->toDateString()])
-                ->sum('amount');
-            $mExpense = (string) Transaction::query()
-                ->forOwner($user)
-                ->counted()
-                ->whereIn('transaction_type', [TransactionType::Expense, TransactionType::Fee])
-                ->whereBetween('transaction_date', [$mStart->toDateString(), $mEnd->toDateString()])
-                ->sum('amount');
+                ->get(['transaction_type', 'amount', 'currency_code', 'transaction_date']);
+
+            $mIncomeItems = [];
+            $mExpenseItems = [];
+            foreach ($mTxns as $txn) {
+                $item = [
+                    'amount' => (string) $txn->amount,
+                    'currency_code' => (string) ($txn->currency_code ?: $baseCurrency),
+                    'date' => $txn->transaction_date?->toDateString() ?? $mEnd->toDateString(),
+                ];
+                if (in_array($txn->transaction_type, [TransactionType::Income, TransactionType::Refund], true)) {
+                    $mIncomeItems[] = $item;
+                } else {
+                    $mExpenseItems[] = $item;
+                }
+            }
+
             $sixMonthCashflow[] = [
                 'label' => $mStart->locale('id')->translatedFormat('M'),
-                'income' => $mIncome,
-                'expense' => $mExpense,
+                'income' => $fx->aggregateToBase($mIncomeItems, $baseCurrency)['converted_total'],
+                'expense' => $fx->aggregateToBase($mExpenseItems, $baseCurrency)['converted_total'],
                 'is_current' => $i === 0,
             ];
         }
@@ -176,7 +217,8 @@ final class FoundationStatusController extends Controller
         return Inertia::render('Foundation/Status', [
             'appName' => (string) config('app.name', 'AI Accountant'),
             'milestone' => 'M14 V1 Release Candidate',
-            'baseCurrency' => (string) config('accountant.base_currency', 'IDR'),
+            'baseCurrency' => $baseCurrency,
+            'fxSummary' => $periodFxMissing,
             'storageTimezone' => (string) config('app.timezone', 'UTC'),
             'displayTimezone' => (string) ($user->timezone ?? config('accountant.display_timezone', 'Asia/Jakarta')),
             'queueDriver' => (string) config('queue.default', 'database'),

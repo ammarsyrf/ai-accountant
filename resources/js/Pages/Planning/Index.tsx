@@ -1,6 +1,8 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
+import { t } from '@/lib/i18n';
+import type { SharedInertiaProps } from '@/types/identity';
 import type { BudgetItemDto, FinancialGoalItemDto } from '@/types/planning';
 
 export interface RecurringBillDto {
@@ -38,6 +40,7 @@ const formatRp = (raw: string | number) => {
 };
 
 export default function Index({ budgets, goals, categories, recurringBills = [], userRules = [] }: PlanningPageProps) {
+    const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
     const [showBudgetForm, setShowBudgetForm] = useState(budgets.length === 0);
     const [showGoalForm, setShowGoalForm] = useState(goals.length === 0);
     const [filter, setFilter] = useState<'all' | 'safe' | 'warn'>('all');
@@ -109,8 +112,8 @@ export default function Index({ budgets, goals, categories, recurringBills = [],
     });
 
     return (
-        <AppLayout title="Anggaran & Target" subtitle="Pantau realisasi anggaran per kategori dan target tabungan">
-            <Head title="Anggaran & Target" />
+        <AppLayout title={t('planning.title', activeLocale)} subtitle={t('planning.subtitle', activeLocale)}>
+            <Head title={t('planning.title', activeLocale)} />
 
             <h1 className="sr-only">Anggaran dan target keuangan</h1>
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Planning\Services;
 
 use App\Domains\Accounting\Exceptions\LedgerException;
+use App\Domains\Accounting\Services\FxRateService;
 use App\Domains\Identity\Services\AuditLogger;
 use App\Domains\Planning\Models\Budget;
 use App\Domains\Planning\Models\FinancialGoal;
@@ -23,6 +24,7 @@ final class PlanningService
 {
     public function __construct(
         private readonly AuditLogger $audit,
+        private readonly FxRateService $fx,
     ) {}
 
     /**
@@ -146,8 +148,18 @@ final class PlanningService
             $query->where('category_id', $budget->category_id);
         }
 
-        $spentSum = (string) ($query->selectRaw('COALESCE(SUM(COALESCE(base_amount, amount)), 0) as total_spent')->value('total_spent') ?? '0.00');
-        $spent = MoneyDecimal::of($spentSum);
+        $matchingTransactions = $query->get(['amount', 'currency_code', 'transaction_date']);
+        $budgetCurrency = strtoupper((string) ($budget->currency_code ?: $this->fx->resolveBaseCurrency($owner)));
+        $agg = $this->fx->aggregateToBase(
+            $matchingTransactions->map(static fn (Transaction $txn): array => [
+                'amount' => (string) $txn->amount,
+                'currency_code' => (string) ($txn->currency_code ?: $budgetCurrency),
+                'date' => $txn->transaction_date?->toDateString() ?? $budget->end_date->toDateString(),
+            ])->values()->all(),
+            $budgetCurrency,
+        );
+
+        $spent = MoneyDecimal::of($agg['converted_total']);
         $limit = MoneyDecimal::of((string) $budget->amount_limit);
         $remaining = $limit->minus($spent);
 
@@ -173,7 +185,10 @@ final class PlanningService
             'alert_threshold_percent' => $budget->alert_threshold_percent,
             'is_over_budget' => $isOver,
             'is_near_limit' => $isNear,
-            'currency_code' => $budget->currency_code,
+            'currency_code' => $budgetCurrency,
+            'fx_is_complete' => $agg['is_complete'],
+            'fx_missing_count' => $agg['missing_count'],
+            'unconverted_by_currency' => $agg['unconverted_by_currency'],
             'is_active' => $budget->is_active,
         ];
     }

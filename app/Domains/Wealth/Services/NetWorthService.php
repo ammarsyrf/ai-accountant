@@ -7,6 +7,7 @@ namespace App\Domains\Wealth\Services;
 use App\Domains\Accounting\Enums\JournalStatus;
 use App\Domains\Accounting\Models\JournalEntry;
 use App\Domains\Accounting\Models\JournalLine;
+use App\Domains\Accounting\Services\FxRateService;
 use App\Domains\Transactions\Enums\FinancialAccountType;
 use App\Domains\Transactions\Models\FinancialAccount;
 use App\Domains\Wealth\Enums\LiabilityStatus;
@@ -21,6 +22,10 @@ use Carbon\CarbonInterface;
 
 final class NetWorthService
 {
+    public function __construct(
+        private readonly FxRateService $fx,
+    ) {}
+
     /**
      * @return array{
      *     as_of_date: string,
@@ -30,11 +35,15 @@ final class NetWorthService
      *     total_assets: string,
      *     total_liabilities: string,
      *     net_worth: string,
+     *     is_complete: bool,
+     *     missing_count: int,
+     *     unconverted_by_currency: array<string, string>,
      * }
      */
     public function calculateAsOf(User $owner, ?CarbonInterface $asOfDate = null): array
     {
         $dateString = ($asOfDate ?? now()->utc())->toDateString();
+        $baseCurrency = $this->fx->resolveBaseCurrency($owner);
 
         // Sum distinct ChartOfAccount balances linked to liquid FinancialAccounts to avoid double-counting.
         $liquidCoaIds = FinancialAccount::query()
@@ -61,7 +70,7 @@ final class NetWorthService
                 ->minus(MoneyDecimal::of((string) ($row->total_credit ?? '0.00')));
         }
 
-        $trackedAssetsTotal = MoneyDecimal::zero();
+        $assetItems = [];
         $assets = Asset::query()
             ->forOwner($owner)
             ->where('is_active', true)
@@ -74,16 +83,19 @@ final class NetWorthService
                 ->whereDate('valuation_date', '<=', $dateString)
                 ->orderByDesc('valuation_date')
                 ->orderByDesc('id')
-                ->value('value');
+                ->first(['value', 'currency_code', 'valuation_date']);
 
-            $assetValue = $latestValuation !== null
-                ? MoneyDecimal::of((string) $latestValuation)
-                : MoneyDecimal::of((string) $asset->acquisition_cost);
-
-            $trackedAssetsTotal = $trackedAssetsTotal->plus($assetValue);
+            $assetItems[] = [
+                'amount' => $latestValuation !== null ? (string) $latestValuation->value : (string) $asset->acquisition_cost,
+                'currency_code' => (string) ($latestValuation?->currency_code ?? $asset->currency_code ?? $baseCurrency),
+                'date' => $latestValuation !== null ? substr((string) $latestValuation->valuation_date, 0, 10) : $dateString,
+            ];
         }
 
-        $totalLiabilities = MoneyDecimal::zero();
+        $assetAgg = $this->fx->aggregateToBase($assetItems, $baseCurrency);
+        $trackedAssetsTotal = MoneyDecimal::of($assetAgg['converted_total']);
+
+        $liabilityItems = [];
         $liabilities = Liability::query()
             ->forOwner($owner)
             ->where('status', '!=', LiabilityStatus::Closed->value)
@@ -96,26 +108,33 @@ final class NetWorthService
                 ->whereDate('snapshot_date', '<=', $dateString)
                 ->orderByDesc('snapshot_date')
                 ->orderByDesc('id')
-                ->value('outstanding_amount');
+                ->first(['outstanding_amount', 'currency_code', 'snapshot_date']);
 
-            $outstanding = $latestSnapshot !== null
-                ? MoneyDecimal::of((string) $latestSnapshot)
-                : MoneyDecimal::of((string) $liability->original_amount);
-
-            $totalLiabilities = $totalLiabilities->plus($outstanding);
+            $liabilityItems[] = [
+                'amount' => $latestSnapshot !== null ? (string) $latestSnapshot->outstanding_amount : (string) $liability->original_amount,
+                'currency_code' => (string) ($latestSnapshot?->currency_code ?? $liability->currency_code ?? $baseCurrency),
+                'date' => $latestSnapshot !== null ? substr((string) $latestSnapshot->snapshot_date, 0, 10) : $dateString,
+            ];
         }
+
+        $liabilityAgg = $this->fx->aggregateToBase($liabilityItems, $baseCurrency);
+        $totalLiabilities = MoneyDecimal::of($liabilityAgg['converted_total']);
+        $missingFx = $this->fx->mergeMissing([$assetAgg, $liabilityAgg]);
 
         $totalAssets = $liquidTotal->plus($trackedAssetsTotal);
         $netWorth = $totalAssets->minus($totalLiabilities);
 
         return [
             'as_of_date' => $dateString,
-            'currency_code' => (string) config('accountant.base_currency', 'IDR'),
+            'currency_code' => $baseCurrency,
             'liquid_accounts' => $liquidTotal->toDatabaseString(),
             'tracked_assets' => $trackedAssetsTotal->toDatabaseString(),
             'total_assets' => $totalAssets->toDatabaseString(),
             'total_liabilities' => $totalLiabilities->toDatabaseString(),
             'net_worth' => $netWorth->toDatabaseString(),
+            'is_complete' => $missingFx['is_complete'],
+            'missing_count' => $missingFx['missing_count'],
+            'unconverted_by_currency' => $missingFx['unconverted_by_currency'],
         ];
     }
 

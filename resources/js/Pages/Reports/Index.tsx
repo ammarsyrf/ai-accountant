@@ -8,7 +8,17 @@ import type { DashboardReportDto, ExpenseAnalyticsDto } from '@/types/reports';
 export interface ReportsPageProps {
     report: DashboardReportDto;
     expenses: ExpenseAnalyticsDto;
-    transactionSummary: { income: string; expenses: string; net: string; count: number; unposted_count: number };
+    transactionSummary: {
+        base_currency?: string;
+        income: string;
+        expenses: string;
+        net: string;
+        count: number;
+        unposted_count: number;
+        is_complete?: boolean;
+        missing_count?: number;
+        unconverted_by_currency?: Record<string, string>;
+    };
 }
 
 export default function Index({ report, expenses, transactionSummary }: ReportsPageProps) {
@@ -49,15 +59,31 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                             style={{ backgroundColor: report.balance_sheet.is_balanced ? 'var(--st-success)' : 'var(--st-error)' }}
                             aria-hidden="true"
                         />
-                        {report.balance_sheet.is_balanced ? 'Seimbang' : 'Tidak seimbang'}
+                        {report.balance_sheet.is_balanced ? t('reports.balanced', activeLocale) : t('reports.unbalanced', activeLocale)}
                     </span>
                 </div>
+
+                {transactionSummary.is_complete === false && (
+                    <div
+                        className="flex flex-wrap items-center gap-2 rounded-lg border px-4 py-2.5 text-body-sm"
+                        style={{ borderColor: 'var(--st-warning)', color: 'var(--st-warning)' }}
+                        role="status"
+                    >
+                        <span className="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">warning</span>
+                        <span>
+                            {t('fx.partial_warning', activeLocale)}{' '}
+                            {Object.entries(transactionSummary.unconverted_by_currency ?? {})
+                                .map(([cur, amt]) => `${cur} ${amt}`)
+                                .join(', ')}
+                        </span>
+                    </div>
+                )}
 
                 {/* Period Filter Toolbar */}
                 <form onSubmit={applyFilter} className="ui-card flex flex-wrap items-end justify-between gap-4 p-4">
                     <div className="flex flex-wrap items-end gap-3">
                         <div>
-                            <label htmlFor="report-from" className="ui-label text-label-md">Dari tanggal</label>
+                            <label htmlFor="report-from" className="ui-label text-label-md">{t('reports.from_date', activeLocale)}</label>
                             <input
                                 id="report-from"
                                 type="date"
@@ -67,7 +93,7 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                             />
                         </div>
                         <div>
-                            <label htmlFor="report-to" className="ui-label text-label-md">Sampai tanggal (per)</label>
+                            <label htmlFor="report-to" className="ui-label text-label-md">{t('reports.to_date', activeLocale)}</label>
                             <input
                                 id="report-to"
                                 type="date"
@@ -77,28 +103,28 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                             />
                         </div>
                         <button type="submit" className="ui-btn-primary min-h-9 text-label-md">
-                            Perbarui periode
+                            {t('reports.update_period', activeLocale)}
                         </button>
                     </div>
 
                     <Link href="/transactions" className="st-text-primary inline-flex min-h-9 items-center text-label-md font-label hover:underline">
-                        Lihat transaksi →
+                        {t('reports.view_transactions', activeLocale)}
                     </Link>
                 </form>
 
                 {/* Top 3 Transaction Activity Summary Cards (Stitch 09 parity) */}
                 <section aria-labelledby="activity-heading" className="flex flex-col gap-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 id="activity-heading" className="text-title-lg font-title">Aktivitas transaksi</h2>
+                        <h2 id="activity-heading" className="text-title-lg font-title">{t('reports.activity_title', activeLocale)}</h2>
                         <span className="text-body-sm ui-muted">
-                            {transactionSummary.count} transaksi dihitung • Transfer internal dikecualikan
+                            {transactionSummary.count} • {t('reports.transfers_excluded', activeLocale)}
                         </span>
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                         <article className="ui-card flex flex-col justify-between gap-2 p-5">
                             <div className="flex items-center justify-between gap-2">
-                                <span className="text-label-md font-label ui-muted">Total Pemasukan</span>
+                                <span className="text-label-md font-label ui-muted">{t('reports.total_income', activeLocale)}</span>
                                 <span className="material-symbols-outlined text-[20px] st-text-success" aria-hidden="true">arrow_downward</span>
                             </div>
                             <p className="font-headline text-headline-lg st-text-success tabular-nums">
@@ -109,7 +135,7 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
 
                         <article className="ui-card flex flex-col justify-between gap-2 p-5">
                             <div className="flex items-center justify-between gap-2">
-                                <span className="text-label-md font-label ui-muted">Total Pengeluaran</span>
+                                <span className="text-label-md font-label ui-muted">{t('reports.total_expenses', activeLocale)}</span>
                                 <span className="material-symbols-outlined text-[20px] st-text-error" aria-hidden="true">arrow_upward</span>
                             </div>
                             <p className="font-headline text-headline-lg st-text-error tabular-nums">

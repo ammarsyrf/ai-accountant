@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Accounting\Services;
 
+use App\Models\User;
 use App\Support\Money\MoneyDecimal;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -14,6 +15,17 @@ use InvalidArgumentException;
  */
 final class FxRateService
 {
+    public function resolveBaseCurrency(?User $owner = null): string
+    {
+        $prefs = $owner !== null && is_array($owner->preferences) ? $owner->preferences : [];
+        $preferred = is_string($prefs['base_currency'] ?? null) ? strtoupper(trim($prefs['base_currency'])) : '';
+        if (strlen($preferred) === 3) {
+            return $preferred;
+        }
+
+        return strtoupper(trim((string) config('accountant.base_currency', 'IDR')));
+    }
+
     public function recordRate(
         string $baseCurrency,
         string $quoteCurrency,
@@ -140,6 +152,31 @@ final class FxRateService
             'base_currency' => $base,
             'converted_total' => $total,
             'converted_count' => $convertedCount,
+            'missing_count' => $missingCount,
+            'is_complete' => $missingCount === 0,
+            'unconverted_by_currency' => $unconverted,
+        ];
+    }
+
+    /**
+     * Merge unconverted currency buckets from multiple aggregateToBase() results.
+     *
+     * @param  list<array{missing_count: int, unconverted_by_currency: array<string, string>}>  $summaries
+     * @return array{missing_count: int, is_complete: bool, unconverted_by_currency: array<string, string>}
+     */
+    public function mergeMissing(array $summaries): array
+    {
+        $missingCount = 0;
+        $unconverted = [];
+
+        foreach ($summaries as $summary) {
+            $missingCount += $summary['missing_count'];
+            foreach ($summary['unconverted_by_currency'] as $currency => $amount) {
+                $unconverted[$currency] = bcadd($unconverted[$currency] ?? '0.00', $amount, 2);
+            }
+        }
+
+        return [
             'missing_count' => $missingCount,
             'is_complete' => $missingCount === 0,
             'unconverted_by_currency' => $unconverted,
