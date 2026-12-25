@@ -7,7 +7,7 @@ use App\Domains\Integrations\Enums\IntegrationProvider;
 use App\Domains\Integrations\Jobs\SyncConnectedAccountJob;
 use App\Domains\Integrations\Models\ConnectedAccount;
 use App\Models\User;
-use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Bus;
 
 it('fails closed when webhook token is missing or invalid', function (): void {
     config()->set('services.gmail.pubsub_webhook_token', null);
@@ -17,8 +17,8 @@ it('fails closed when webhook token is missing or invalid', function (): void {
     $this->postJson('/api/v1/integrations/gmail/webhook?token=wrong', [])->assertStatus(403);
 });
 
-it('queues a sync run for matching active gmail accounts and ignores others', function (): void {
-    Queue::fake();
+it('processes sync immediately for matching active gmail accounts and ignores others', function (): void {
+    Bus::fake([SyncConnectedAccountJob::class]);
     config()->set('services.gmail.pubsub_webhook_token', 'secret-token');
 
     $user = User::factory()->create();
@@ -40,9 +40,9 @@ it('queues a sync run for matching active gmail accounts and ignores others', fu
     ])
         ->assertOk()
         ->assertJsonPath('ok', true)
-        ->assertJsonPath('queued', 1);
+        ->assertJsonPath('processed', 1);
 
-    Queue::assertPushed(SyncConnectedAccountJob::class, 1);
+    Bus::assertDispatchedSync(SyncConnectedAccountJob::class, 1);
 
     $unknown = base64_encode((string) json_encode([
         'emailAddress' => 'other@example.test',
@@ -54,7 +54,7 @@ it('queues a sync run for matching active gmail accounts and ignores others', fu
     ])
         ->assertOk()
         ->assertJsonPath('ok', true)
-        ->assertJsonPath('queued', 0);
+        ->assertJsonPath('processed', 0);
 
-    Queue::assertPushed(SyncConnectedAccountJob::class, 1);
+    Bus::assertDispatchedSync(SyncConnectedAccountJob::class, 1);
 });

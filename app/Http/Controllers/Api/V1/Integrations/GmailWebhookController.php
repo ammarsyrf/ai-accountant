@@ -6,15 +6,17 @@ namespace App\Http\Controllers\Api\V1\Integrations;
 
 use App\Domains\Integrations\Enums\ConnectionStatus;
 use App\Domains\Integrations\Enums\IntegrationProvider;
+use App\Domains\Integrations\Enums\SyncRunStatus;
+use App\Domains\Integrations\Jobs\SyncConnectedAccountJob;
 use App\Domains\Integrations\Models\ConnectedAccount;
-use App\Domains\Integrations\Services\IntegrationService;
+use App\Domains\Integrations\Models\SyncRun;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 final class GmailWebhookController extends Controller
 {
-    public function __invoke(Request $request, IntegrationService $integrations): JsonResponse
+    public function __invoke(Request $request): JsonResponse
     {
         $configuredToken = config('services.gmail.pubsub_webhook_token');
         if (! is_string($configuredToken) || trim($configuredToken) === '') {
@@ -34,12 +36,12 @@ final class GmailWebhookController extends Controller
 
         $encodedData = $request->input('message.data');
         if (! is_string($encodedData) || $encodedData === '') {
-            return response()->json(['ok' => true, 'queued' => 0]);
+            return response()->json(['ok' => true, 'processed' => 0]);
         }
 
         $decoded = base64_decode($encodedData, true);
         if ($decoded === false) {
-            return response()->json(['ok' => true, 'queued' => 0]);
+            return response()->json(['ok' => true, 'processed' => 0]);
         }
 
         $payload = json_decode($decoded, true);
@@ -48,27 +50,33 @@ final class GmailWebhookController extends Controller
             : '';
 
         if ($email === '') {
-            return response()->json(['ok' => true, 'queued' => 0]);
+            return response()->json(['ok' => true, 'processed' => 0]);
         }
 
         $accounts = ConnectedAccount::query()
-            ->with('owner')
             ->where('provider', IntegrationProvider::Gmail)
             ->where('status', ConnectionStatus::Active)
             ->whereRaw('LOWER(email_address) = ?', [$email])
             ->get();
 
-        $queued = 0;
+        $correlationId = $request->attributes->get('correlation_id');
+        $processed = 0;
+
         foreach ($accounts as $account) {
-            if ($account->owner !== null) {
-                $integrations->queueSync($account->owner, $account, $request);
-                $queued++;
-            }
+            $syncRun = SyncRun::query()->create([
+                'connected_account_id' => $account->id,
+                'status' => SyncRunStatus::Queued,
+                'correlation_id' => is_string($correlationId) ? $correlationId : null,
+            ]);
+
+            // Process inline so shared hosting does not delay push emails waiting for cron queue:work.
+            SyncConnectedAccountJob::dispatchSync($syncRun->id);
+            $processed++;
         }
 
         return response()->json([
             'ok' => true,
-            'queued' => $queued,
+            'processed' => $processed,
         ]);
     }
 }
