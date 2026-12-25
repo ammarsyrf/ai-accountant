@@ -6,8 +6,8 @@ Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah 
 - **URL**: `https://ai-accountant.zenerie.my.id`
 - **Folder Server**: `/home/zeneriem/ai-accountant` (bukan git repo; deploy via tarball SCP + `composer install --no-dev` + `php artisan optimize:clear`)
 - **Database Produksi**: `zeneriem_accountant` (`localhost`, PHP `8.5.14`, 28 migrasi sukses, `SenderRegistrySeeder` ter-seed)
-- **Google OAuth Client**: `AI-Accountant` (`ai-accountant-517317`) sudah terdaftar `https://ai-accountant.zenerie.my.id` (JS origin), `/auth/google/callback`, dan `/api/v1/integrations/oauth/gmail/callback`
-- **Belum Selesai di Produksi**: Review & publikasi Google OAuth consent screen (`In production`) untuk scope sensitif `gmail.readonly` dilakukan di Google Cloud Console oleh pemilik akun (URL Privacy & Terms sudah live).
+- **Google OAuth Client**: `AI-Accountant` (`ai-accountant-517317`) sudah terdaftar `https://ai-accountant.zenerie.my.id` (JS origin), `/auth/google/callback`, dan `/api/v1/integrations/oauth/gmail/callback`. Branding (`home`, `/privacy`, `/terms`) sudah tersimpan dan status Audience sudah **`In production`**.
+- **Belum Selesai di Produksi**: Verifikasi branding & scope sensitif `gmail.readonly` (video demo + pengajuan di Data Access / Verification Center Google Cloud Console) agar peringatan *unverified app* dan batas `100 user cap` hilang.
 - **Status Git**: Working tree bersih dan sinkron dengan `origin/main` (semua perubahan yang sudah di-deploy telah di-commit).
 
 ---
