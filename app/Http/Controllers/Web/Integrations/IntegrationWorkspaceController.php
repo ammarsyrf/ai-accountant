@@ -6,13 +6,20 @@ namespace App\Http\Controllers\Web\Integrations;
 
 use App\Domains\Identity\Enums\UserRole;
 use App\Domains\Identity\Services\AuditLogger;
+use App\Domains\Ingestion\Enums\SourceMessageStatus;
 use App\Domains\Ingestion\Models\SenderRegistry;
+use App\Domains\Ingestion\Models\SourceMessage;
+use App\Domains\Ingestion\Services\EmailIngestionService;
 use App\Domains\Integrations\Enums\ConnectionStatus;
 use App\Domains\Integrations\Enums\SyncRunStatus;
 use App\Domains\Integrations\Jobs\SyncConnectedAccountJob;
 use App\Domains\Integrations\Models\ConnectedAccount;
+use App\Domains\Integrations\Models\SyncCursor;
 use App\Domains\Integrations\Models\SyncRun;
 use App\Domains\Integrations\Services\IntegrationService;
+use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
+use App\Domains\Reconciliation\Models\ReconciliationMatch;
+use App\Domains\Transactions\Models\Transaction;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Integrations\ConnectedAccountResource;
 use App\Http\Resources\Integrations\SyncRunResource;
@@ -41,6 +48,31 @@ final class IntegrationWorkspaceController extends Controller
             ? collect()
             : SyncRun::query()->whereIn('connected_account_id', $accountIds)->latest('id')->limit(15)->get();
 
+        $needsReviewCount = ReconciliationMatch::query()
+            ->where('user_id', $user->id)
+            ->where('status', ReconciliationMatchStatus::NeedsReview)
+            ->count();
+        $totalTransactions = Transaction::query()
+            ->forOwner($user)
+            ->count();
+
+        $accountDiagnostics = [];
+        foreach ($accountIds as $accountId) {
+            $statusCounts = SourceMessage::query()
+                ->where('connected_account_id', $accountId)
+                ->selectRaw('processing_status, COUNT(*) as total')
+                ->groupBy('processing_status')
+                ->pluck('total', 'processing_status');
+
+            $accountDiagnostics[$accountId] = [
+                'messages_processed' => (int) ($statusCounts[SourceMessageStatus::Processed->value] ?? 0),
+                'messages_queued' => (int) ($statusCounts[SourceMessageStatus::Queued->value] ?? 0),
+                'messages_failed' => (int) ($statusCounts[SourceMessageStatus::Failed->value] ?? 0),
+                'needs_review' => $needsReviewCount,
+                'total_transactions' => $totalTransactions,
+            ];
+        }
+
         $canManageProviders = $this->canManageProviders($user);
         $senderProviders = $canManageProviders
             ? SenderRegistry::query()
@@ -64,6 +96,7 @@ final class IntegrationWorkspaceController extends Controller
         return Inertia::render('Integrations/Index', [
             'integrations' => ConnectedAccountResource::collection($accounts)->resolve($request),
             'recentSyncRuns' => SyncRunResource::collection($recentRuns)->resolve($request),
+            'accountDiagnostics' => $accountDiagnostics,
             'providersConfigured' => [
                 'gmail' => (string) config('services.gmail.client_id') !== '',
                 'outlook' => (string) config('services.outlook.client_id') !== '',
@@ -86,6 +119,19 @@ final class IntegrationWorkspaceController extends Controller
             return back()->with('status', "Akun {$connectedAccount->display_name} belum aktif.");
         }
 
+        $isFullRescan = $request->boolean('full_rescan');
+        if ($isFullRescan) {
+            SyncCursor::query()
+                ->where('connected_account_id', $connectedAccount->id)
+                ->where('cursor_key', EmailIngestionService::CURSOR_KEY)
+                ->delete();
+
+            SourceMessage::query()
+                ->where('connected_account_id', $connectedAccount->id)
+                ->where('processing_status', SourceMessageStatus::Failed)
+                ->update(['processing_status' => SourceMessageStatus::Queued]);
+        }
+
         $correlationId = $request->attributes->get('correlation_id');
         $syncRun = SyncRun::query()->create([
             'connected_account_id' => $connectedAccount->id,
@@ -97,12 +143,19 @@ final class IntegrationWorkspaceController extends Controller
         SyncConnectedAccountJob::dispatchSync($syncRun->id);
         $syncRun->refresh();
 
-        return back()->with(
-            'status',
-            $syncRun->status === SyncRunStatus::Completed
-                ? "Sinkronisasi {$connectedAccount->display_name} selesai ({$syncRun->items_scanned} dipindai, {$syncRun->items_processed} baru)."
-                : "Sinkronisasi {$connectedAccount->display_name} gagal: ".($syncRun->error_message ?? 'periksa log.'),
-        );
+        if ($syncRun->status !== SyncRunStatus::Completed) {
+            return back()->withErrors([
+                'integration' => "Sinkronisasi {$connectedAccount->display_name} gagal: ".($syncRun->error_message ?? 'periksa log.'),
+            ]);
+        }
+
+        $label = $isFullRescan ? 'Scan ulang 90 hari' : 'Sinkronisasi';
+        $detail = $syncRun->error_message ? " ({$syncRun->error_message})" : '';
+        $message = $syncRun->items_processed > 0
+            ? "{$label} {$connectedAccount->display_name} berhasil: {$syncRun->items_scanned} dipindai, {$syncRun->items_processed} email baru diproses.{$detail}"
+            : "{$label} {$connectedAccount->display_name} selesai: {$syncRun->items_scanned} dipindai, 0 email baru.{$detail}";
+
+        return back()->with('status', $message);
     }
 
     public function disconnect(

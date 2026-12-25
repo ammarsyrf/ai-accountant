@@ -27,3 +27,11 @@ export interface SyncRunItem {
     finished_at: string | null;
     created_at: string | null;
 }
+
+export interface AccountDiagnostics {
+    messages_processed: number;
+    messages_queued: number;
+    messages_failed: number;
+    needs_review: number;
+    total_transactions: number;
+}

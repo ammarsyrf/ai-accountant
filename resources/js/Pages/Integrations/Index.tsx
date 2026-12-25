@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
 import type { SharedInertiaProps } from '@/types/identity';
-import type { ConnectedAccountItem, SyncRunItem } from '@/types/integrations';
+import type { AccountDiagnostics, ConnectedAccountItem, SyncRunItem } from '@/types/integrations';
 
 export interface SenderProviderItem {
     id: number;
@@ -19,6 +20,7 @@ export interface SenderProviderItem {
 export interface IntegrationsPageProps {
     integrations: ConnectedAccountItem[];
     recentSyncRuns: SyncRunItem[];
+    accountDiagnostics?: Record<number, AccountDiagnostics>;
     providersConfigured: {
         gmail: boolean;
         outlook: boolean;
@@ -46,6 +48,7 @@ function formatWib(iso: string | null): string {
 export default function Index({
     integrations,
     recentSyncRuns,
+    accountDiagnostics = {},
     providersConfigured,
     canManageProviders = false,
     senderProviders = [],
@@ -53,9 +56,23 @@ export default function Index({
     const { props } = usePage<SharedInertiaProps>();
     const activeLocale = props?.auth?.user?.locale ?? 'id';
     const errors = (props.errors ?? {}) as Record<string, string | undefined>;
+    const flashStatus = props.flash?.status ?? null;
+    const [syncing, setSyncing] = useState<{ id: number; mode: 'sync' | 'full' } | null>(null);
+    const [dismissedNotice, setDismissedNotice] = useState<string | null>(null);
 
-    const triggerSync = (id: number) => {
-        router.post(`/integrations/${id}/sync`, {}, { preserveScroll: true });
+    const activeNotice = flashStatus && flashStatus !== dismissedNotice ? flashStatus : null;
+
+    const triggerSync = (id: number, fullRescan = false) => {
+        setDismissedNotice(null);
+        router.post(
+            `/integrations/${id}/sync`,
+            fullRescan ? { full_rescan: true } : {},
+            {
+                preserveScroll: true,
+                onStart: () => setSyncing({ id, mode: fullRescan ? 'full' : 'sync' }),
+                onFinish: () => setSyncing(null),
+            },
+        );
     };
 
     const disconnectAccount = (id: number) => {
@@ -79,6 +96,23 @@ export default function Index({
             {errors.integration && (
                 <div role="alert" className="ui-alert-error mb-4">
                     {errors.integration}
+                </div>
+            )}
+
+            {activeNotice && (
+                <div
+                    role="status"
+                    className="st-badge-success mb-4 flex items-start justify-between gap-3 rounded-lg px-4 py-3 text-sm font-medium"
+                >
+                    <span>{activeNotice}</span>
+                    <button
+                        type="button"
+                        onClick={() => setDismissedNotice(activeNotice)}
+                        aria-label="Tutup notifikasi"
+                        className="shrink-0 text-xs underline opacity-80 hover:opacity-100"
+                    >
+                        Tutup
+                    </button>
                 </div>
             )}
 
@@ -140,33 +174,84 @@ export default function Index({
                     </div>
                 ) : (
                     <div className="divide-y divide-stone-200 dark:divide-zinc-800">
-                        {integrations.map((acc) => (
-                            <div key={acc.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-                                <div>
-                                    <p className="text-sm font-semibold">
-                                        {acc.display_name} ({acc.provider})
-                                    </p>
-                                    <p className="text-xs ui-muted tabular-nums">
-                                        {acc.email_address ?? 'Tanpa email'} · Status: {acc.status}
-                                        {acc.last_synced_at ? ` · Terakhir sinkron: ${formatWib(acc.last_synced_at)}` : ''}
-                                    </p>
-                                </div>
+                        {integrations.map((acc) => {
+                            const diag = accountDiagnostics[acc.id];
+                            const isSyncingAccount = syncing?.id === acc.id;
 
-                                <div className="flex flex-wrap items-center gap-2">
-                                    {acc.status === 'active' && (
-                                        <button type="button" onClick={() => triggerSync(acc.id)} className="ui-btn-primary text-xs">
-                                            Sinkronkan
-                                        </button>
-                                    )}
+                            return (
+                                <div key={acc.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-semibold">
+                                            {acc.display_name} ({acc.provider})
+                                        </p>
+                                        <p className="text-xs ui-muted tabular-nums">
+                                            {acc.email_address ?? 'Tanpa email'} · Status: {acc.status}
+                                            {acc.last_synced_at ? ` · Terakhir sinkron: ${formatWib(acc.last_synced_at)}` : ''}
+                                        </p>
+                                        {diag && (
+                                            <div className="mt-2 flex flex-wrap gap-2 text-[11px] tabular-nums">
+                                                <span className="rounded bg-stone-100 px-2 py-0.5 text-stone-700 dark:bg-zinc-800 dark:text-zinc-300">
+                                                    Diproses: {diag.messages_processed}
+                                                </span>
+                                                <span className="rounded bg-stone-100 px-2 py-0.5 text-stone-700 dark:bg-zinc-800 dark:text-zinc-300">
+                                                    Antre: {diag.messages_queued}
+                                                </span>
+                                                <span
+                                                    className={
+                                                        diag.messages_failed > 0
+                                                            ? 'rounded bg-rose-100 px-2 py-0.5 font-medium text-rose-800 dark:bg-rose-950/60 dark:text-rose-200'
+                                                            : 'rounded bg-stone-100 px-2 py-0.5 text-stone-700 dark:bg-zinc-800 dark:text-zinc-300'
+                                                    }
+                                                >
+                                                    Gagal: {diag.messages_failed}
+                                                </span>
+                                                <span
+                                                    className={
+                                                        diag.needs_review > 0
+                                                            ? 'rounded bg-amber-100 px-2 py-0.5 font-medium text-amber-900 dark:bg-amber-950/60 dark:text-amber-200'
+                                                            : 'rounded bg-stone-100 px-2 py-0.5 text-stone-700 dark:bg-zinc-800 dark:text-zinc-300'
+                                                    }
+                                                >
+                                                    Perlu ditinjau: {diag.needs_review}
+                                                </span>
+                                                <span className="rounded bg-teal-50 px-2 py-0.5 text-teal-900 dark:bg-teal-950/50 dark:text-teal-200">
+                                                    Transaksi: {diag.total_transactions}
+                                                </span>
+                                            </div>
+                                        )}
+                                    </div>
 
-                                    {acc.status !== 'disconnected' && (
-                                        <button type="button" onClick={() => disconnectAccount(acc.id)} className="ui-btn-secondary text-xs">
-                                            Putuskan
-                                        </button>
-                                    )}
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {acc.status === 'active' && (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    disabled={isSyncingAccount}
+                                                    onClick={() => triggerSync(acc.id, false)}
+                                                    className="ui-btn-primary text-xs disabled:opacity-60"
+                                                >
+                                                    {isSyncingAccount && syncing.mode === 'sync' ? 'Menyinkronkan...' : 'Sinkronkan'}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={isSyncingAccount}
+                                                    onClick={() => triggerSync(acc.id, true)}
+                                                    className="ui-btn-secondary text-xs disabled:opacity-60"
+                                                >
+                                                    {isSyncingAccount && syncing.mode === 'full' ? 'Memindai 90 hari...' : 'Scan ulang 90 hari'}
+                                                </button>
+                                            </>
+                                        )}
+
+                                        {acc.status !== 'disconnected' && (
+                                            <button type="button" onClick={() => disconnectAccount(acc.id)} className="ui-btn-secondary text-xs">
+                                                Putuskan
+                                            </button>
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
             </section>
@@ -252,7 +337,18 @@ export default function Index({
                                         <td className="px-5 py-3 ui-muted tabular-nums">{run.connected_account_id}</td>
                                         <td className="px-5 py-3">{run.status}</td>
                                         <td className="px-5 py-3 ui-muted tabular-nums">
-                                            {run.items_scanned} / {run.items_processed}
+                                            <div>{run.items_scanned} / {run.items_processed}</div>
+                                            {run.error_message && (
+                                                <div
+                                                    className={
+                                                        run.status === 'failed' || run.error_code === 'PROCESSING_FAILED'
+                                                            ? 'mt-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-300'
+                                                            : 'mt-0.5 text-[11px] ui-muted'
+                                                    }
+                                                >
+                                                    {run.error_message}
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="px-5 py-3 ui-muted tabular-nums">{run.correlation_id ?? 'n/a'}</td>
                                     </tr>

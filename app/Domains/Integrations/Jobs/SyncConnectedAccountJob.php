@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Domains\Integrations\Jobs;
 
+use App\Domains\Ingestion\Enums\SourceMessageStatus;
+use App\Domains\Ingestion\Models\SourceMessage;
 use App\Domains\Ingestion\Services\EmailIngestionService;
 use App\Domains\Ingestion\Services\EmailTransactionProcessor;
 use App\Domains\Integrations\Enums\SyncRunStatus;
 use App\Domains\Integrations\Models\SyncRun;
 use App\Domains\Integrations\Services\OAuthTokenManager;
+use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
+use App\Domains\Reconciliation\Models\ReconciliationMatch;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -60,10 +64,40 @@ final class SyncConnectedAccountJob implements ShouldQueue
 
             $account->forceFill(['last_synced_at' => now()])->save();
 
+            $skippedCount = max(0, $stats['scanned'] - $stats['processed']);
+            $failedCount = SourceMessage::query()
+                ->where('connected_account_id', $account->id)
+                ->where('processing_status', SourceMessageStatus::Failed)
+                ->count();
+            $queuedCount = SourceMessage::query()
+                ->where('connected_account_id', $account->id)
+                ->where('processing_status', SourceMessageStatus::Queued)
+                ->count();
+            $needsReviewCount = ReconciliationMatch::query()
+                ->where('user_id', $account->user_id)
+                ->where('status', ReconciliationMatchStatus::NeedsReview)
+                ->count();
+
+            $notes = [];
+            if ($skippedCount > 0) {
+                $notes[] = "{$skippedCount} terfilter/sudah ada";
+            }
+            if ($failedCount > 0) {
+                $notes[] = "{$failedCount} gagal diproses";
+            }
+            if ($queuedCount > 0) {
+                $notes[] = "{$queuedCount} masih antre";
+            }
+            if ($needsReviewCount > 0) {
+                $notes[] = "{$needsReviewCount} perlu ditinjau";
+            }
+
             $syncRun->forceFill([
                 'status' => SyncRunStatus::Completed,
                 'items_scanned' => $stats['scanned'],
                 'items_processed' => $stats['processed'],
+                'error_code' => $failedCount > 0 ? 'PROCESSING_FAILED' : null,
+                'error_message' => $notes !== [] ? mb_substr(implode(' · ', $notes), 0, 1000) : null,
                 'finished_at' => now(),
             ])->save();
         } catch (Throwable $e) {
