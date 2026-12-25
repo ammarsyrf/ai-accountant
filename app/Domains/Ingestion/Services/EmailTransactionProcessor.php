@@ -9,6 +9,7 @@ use App\Domains\Ingestion\Enums\SourceMessageStatus;
 use App\Domains\Ingestion\Models\SourceMessage;
 use App\Domains\Integrations\Models\ConnectedAccount;
 use App\Domains\Reconciliation\Services\ReconciliationService;
+use App\Domains\Transactions\Models\Transaction;
 use App\Models\User;
 use Throwable;
 
@@ -17,6 +18,7 @@ final class EmailTransactionProcessor
     public function __construct(
         private readonly AiExtractionPipelineService $pipeline,
         private readonly ReconciliationService $reconciliation,
+        private readonly ?EmailAccountResolver $accountResolver = null,
     ) {}
 
     public function processQueuedForAccount(ConnectedAccount $account): int
@@ -25,6 +27,8 @@ final class EmailTransactionProcessor
         if (! $owner instanceof User) {
             return 0;
         }
+
+        $resolver = $this->accountResolver ?? app(EmailAccountResolver::class);
 
         $queued = SourceMessage::query()
             ->where('connected_account_id', $account->id)
@@ -37,8 +41,19 @@ final class EmailTransactionProcessor
         foreach ($queued as $message) {
             try {
                 $result = $this->pipeline->extractFromSourceMessage($owner, $message);
+                $detectedAccount = $result->items->isNotEmpty()
+                    ? $resolver->resolveForMessage($owner, $message)
+                    : null;
+
                 foreach ($result->items as $item) {
-                    $this->reconciliation->evaluateExtractionItem($owner, $item);
+                    $match = $this->reconciliation->evaluateExtractionItem($owner, $item);
+                    if ($detectedAccount !== null && $match->matched_transaction_id !== null) {
+                        Transaction::query()
+                            ->forOwner($owner)
+                            ->whereKey($match->matched_transaction_id)
+                            ->whereNull('financial_account_id')
+                            ->update(['financial_account_id' => $detectedAccount->id]);
+                    }
                 }
 
                 $message->forceFill([
