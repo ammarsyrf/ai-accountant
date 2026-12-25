@@ -209,24 +209,35 @@ final class DeduplicationService
             return false;
         }
 
-        if ($itemBalance !== null && $itemBalance !== '') {
+        $hasRefMatch = $itemRef !== '' && $candRef !== '' && $itemRef === $candRef;
+        $hasBalance = $itemBalance !== null && $itemBalance !== '';
+
+        // Without a reference number or balance_after anchor, two same-day identical
+        // purchases in one document cannot be proven duplicates — never drop silently.
+        if (! $hasRefMatch && ! $hasBalance) {
+            return false;
+        }
+
+        if ($hasBalance) {
             $linkedItemIds = TransactionSource::query()
                 ->where('transaction_id', $candidate->id)
                 ->where('source_type', 'extraction_item')
                 ->pluck('source_id')
                 ->all();
 
-            if ($linkedItemIds !== []) {
-                $existingBalances = ExtractionItem::query()
-                    ->whereIn('id', $linkedItemIds)
-                    ->get(['raw_item_json'])
-                    ->map(static fn (ExtractionItem $ei): mixed => $ei->raw_item_json['balance_after'] ?? null)
-                    ->filter(static fn ($b): bool => $b !== null && $b !== '')
-                    ->all();
+            if ($linkedItemIds === []) {
+                return false;
+            }
 
-                if ($existingBalances !== [] && ! in_array((string) $itemBalance, array_map('strval', $existingBalances), true)) {
-                    return false;
-                }
+            $existingBalances = ExtractionItem::query()
+                ->whereIn('id', $linkedItemIds)
+                ->get(['raw_item_json'])
+                ->map(static fn (ExtractionItem $ei): mixed => $ei->raw_item_json['balance_after'] ?? null)
+                ->filter(static fn ($b): bool => $b !== null && $b !== '')
+                ->all();
+
+            if ($existingBalances === [] || ! in_array((string) $itemBalance, array_map('strval', $existingBalances), true)) {
+                return false;
             }
         }
 

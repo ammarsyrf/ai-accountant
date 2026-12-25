@@ -302,3 +302,59 @@ it('isolates spoofed display names, discovered providers, and rejected senders w
         ->and($spoofRegistry?->fresh()?->trust_status)->toBe(SenderRegistry::TRUST_REJECTED)
         ->and(FinancialAccount::query()->forOwner($owner)->count())->toBe(0);
 });
+
+it('never silently collapses two identical same-source purchases lacking reference and balance_after', function (): void {
+    $owner = User::factory()->create();
+    $reconciliation = app(ReconciliationService::class);
+
+    $doc = Document::query()->create([
+        'user_id' => $owner->id,
+        'original_filename' => 'parking-no-ref.pdf',
+        'storage_disk' => 'documents',
+        'storage_path' => 'owner-1/parking-no-ref.pdf',
+        'mime_type' => 'application/pdf',
+        'file_size' => 1024,
+        'checksum_sha256' => hash('sha256', 'parking-no-ref-pdf'),
+        'document_type' => DocumentType::BankStatement,
+        'status' => DocumentStatus::Extracted,
+    ]);
+
+    $result = ExtractionResult::query()->create([
+        'user_id' => $owner->id,
+        'document_id' => $doc->id,
+        'provider' => 'gemini',
+        'model' => 'gemini-2.5-flash',
+        'validation_status' => ExtractionValidationStatus::Valid,
+        'processed_at' => now(),
+    ]);
+
+    $a = ExtractionItem::query()->create([
+        'extraction_result_id' => $result->id,
+        'user_id' => $owner->id,
+        'transaction_type' => 'expense',
+        'transaction_date' => '2026-12-20',
+        'amount' => '15000.00',
+        'currency' => 'IDR',
+        'description' => 'Parkir',
+        'reference' => null,
+        'confidence' => '0.9000',
+    ]);
+
+    $b = ExtractionItem::query()->create([
+        'extraction_result_id' => $result->id,
+        'user_id' => $owner->id,
+        'transaction_type' => 'expense',
+        'transaction_date' => '2026-12-20',
+        'amount' => '15000.00',
+        'currency' => 'IDR',
+        'description' => 'Parkir',
+        'reference' => null,
+        'confidence' => '0.9000',
+    ]);
+
+    $mA = $reconciliation->evaluateExtractionItem($owner, $a);
+    $mB = $reconciliation->evaluateExtractionItem($owner, $b);
+
+    expect($mA->match_type)->toBe(ReconciliationMatchType::NewCandidate)
+        ->and($mB->match_type)->not->toBe(ReconciliationMatchType::ExactDuplicate);
+});

@@ -27,10 +27,22 @@ return new class extends Migration
             }
         });
 
-        // Pre-existing registry entries were curated/seeded before trust separation existed.
-        // New dynamic discoveries always default to 'discovered'.
+        // Only promote the 9 curated seeded provider groups to 'trusted'.
+        // Any previously discovered or inactive records remain 'discovered' for explicit review.
         DB::table('sender_registry')
             ->where('trust_status', 'discovered')
+            ->where('is_active', true)
+            ->whereIn('slug', [
+                'ocbc',
+                'gopay',
+                'gojek',
+                'bca',
+                'jago',
+                'major-banks-id',
+                'ewallets-id',
+                'marketplaces-id',
+                'payment-gateways',
+            ])
             ->update(['trust_status' => 'trusted']);
     }
 
