@@ -50,4 +50,11 @@ return [
         'redirect' => env('MICROSOFT_REDIRECT_URI', 'http://localhost:8000/api/v1/integrations/oauth/outlook/callback'),
     ],
 
+    'telegram' => [
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
+        'owner_chat_id' => env('TELEGRAM_OWNER_CHAT_ID'),
+        'owner_user_id' => (int) env('TELEGRAM_OWNER_USER_ID', 0),
+    ],
+
 ];
