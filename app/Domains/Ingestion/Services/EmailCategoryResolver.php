@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domains\Ingestion\Services;
 
+use App\Domains\Accounting\Enums\AccountType;
+use App\Domains\Accounting\Models\ChartOfAccount;
+use App\Domains\Accounting\Services\AccountingBootstrapper;
 use App\Domains\Transactions\Enums\TransactionType;
 use App\Domains\Transactions\Models\Category;
 use App\Models\User;
@@ -64,9 +67,79 @@ final class EmailCategoryResolver
 
     private function find(User $owner, string $name, string $type): int
     {
-        return (int) Category::query()->firstOrCreate(
-            ['user_id' => $owner->id, 'name' => $name, 'category_type' => $type],
+        $cleanName = mb_substr(trim($name), 0, 128);
+        $category = Category::query()->firstOrCreate(
+            ['user_id' => $owner->id, 'name' => $cleanName, 'category_type' => $type],
             ['is_system' => false, 'is_active' => true],
-        )->id;
+        );
+
+        // Transfers move between asset accounts, not income/expense COA.
+        $isTransferLabel = in_array($cleanName, ['Pindah Poket', 'Transfer Internal'], true);
+        if ($category->chart_of_account_id === null && ! $isTransferLabel) {
+            $coaId = $this->resolveChartOfAccountId($owner, $cleanName, $type);
+            if ($coaId !== null) {
+                $category->forceFill(['chart_of_account_id' => $coaId])->save();
+            }
+        }
+
+        return (int) $category->id;
+    }
+
+    private function resolveChartOfAccountId(User $owner, string $name, string $categoryType): ?int
+    {
+        if (! ChartOfAccount::query()->forOwner($owner)->exists()) {
+            app(AccountingBootstrapper::class)->bootstrapOwner($owner);
+        }
+
+        $accountType = $categoryType === 'income' ? AccountType::Income : AccountType::Expense;
+
+        $existing = ChartOfAccount::query()
+            ->forOwner($owner)
+            ->where('account_type', $accountType)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+            ->first();
+
+        if ($existing instanceof ChartOfAccount) {
+            return $existing->id;
+        }
+
+        $parentCode = $accountType === AccountType::Income ? '4000' : '5000';
+        $rangeStart = $accountType === AccountType::Income ? 4400 : 5600;
+        $rangeEnd = $accountType === AccountType::Income ? 4899 : 5899;
+        $fallbackCode = $accountType === AccountType::Income ? '4900' : '5900';
+
+        $parent = ChartOfAccount::query()->forOwner($owner)->where('code', $parentCode)->first();
+        $usedCodes = ChartOfAccount::query()
+            ->forOwner($owner)
+            ->where('account_type', $accountType)
+            ->pluck('code')
+            ->all();
+
+        $nextCode = null;
+        for ($code = $rangeStart; $code <= $rangeEnd; $code++) {
+            $candidate = (string) $code;
+            if (! in_array($candidate, $usedCodes, true)) {
+                $nextCode = $candidate;
+                break;
+            }
+        }
+
+        if ($nextCode === null) {
+            $fallback = ChartOfAccount::query()->forOwner($owner)->where('code', $fallbackCode)->first();
+
+            return $fallback?->id;
+        }
+
+        return ChartOfAccount::query()->create([
+            'user_id' => $owner->id,
+            'parent_id' => $parent?->id,
+            'code' => $nextCode,
+            'name' => $name,
+            'account_type' => $accountType,
+            'normal_balance' => $accountType->defaultNormalBalance(),
+            'currency_code' => (string) config('accountant.base_currency', 'IDR'),
+            'is_system' => false,
+            'is_active' => true,
+        ])->id;
     }
 }
