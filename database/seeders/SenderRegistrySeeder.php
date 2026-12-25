@@ -101,7 +101,7 @@ final class SenderRegistrySeeder extends Seeder
                 'slug' => 'payment-gateways',
                 'name' => 'Payment Gateways & Investasi',
                 'kind' => 'bank',
-                'from_patterns' => ['stripe.com', 'paypal.com', 'xendit.co', 'midtrans.com', 'bibit.id', 'ajaib.co.id'],
+                'from_patterns' => ['stripe.com', 'paypal.com', 'xendit.co', 'midtrans.com', 'bibit.id', 'ajaib.co.id', 'stockbit.com', 'stockbit.co.id', 'pluang.com'],
                 'subject_patterns' => ['receipt', 'invoice', 'payment', 'transaksi'],
                 'parser_class' => null,
                 'parser_version' => 1,

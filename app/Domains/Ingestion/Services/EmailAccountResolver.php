@@ -33,6 +33,8 @@ final class EmailAccountResolver
         ['patterns' => ['kredivo.com'], 'name' => 'Kredivo', 'institution' => 'Kredivo', 'type' => FinancialAccountType::Card],
         ['patterns' => ['bibit.id'], 'name' => 'Bibit', 'institution' => 'Bibit', 'type' => FinancialAccountType::Investment],
         ['patterns' => ['ajaib.co.id'], 'name' => 'Ajaib', 'institution' => 'Ajaib', 'type' => FinancialAccountType::Investment],
+        ['patterns' => ['stockbit.com', 'stockbit.co.id'], 'name' => 'Stockbit', 'institution' => 'Stockbit', 'type' => FinancialAccountType::Investment],
+        ['patterns' => ['pluang.com'], 'name' => 'Pluang', 'institution' => 'Pluang', 'type' => FinancialAccountType::Investment],
     ];
 
     public function __construct(
