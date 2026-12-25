@@ -109,6 +109,7 @@ final class GoogleAuthController extends Controller
             $existing = User::query()->where('email', $email)->first();
             if ($existing instanceof User) {
                 $existing->forceFill(['last_login_at' => now()])->save();
+                $transactions->ensureDefaultCashAccount($existing);
 
                 return $existing;
             }

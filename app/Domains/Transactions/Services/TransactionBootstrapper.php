@@ -7,7 +7,9 @@ namespace App\Domains\Transactions\Services;
 use App\Domains\Accounting\Models\ChartOfAccount;
 use App\Domains\Accounting\Services\AccountingBootstrapper;
 use App\Domains\Transactions\Enums\CategoryType;
+use App\Domains\Transactions\Enums\FinancialAccountType;
 use App\Domains\Transactions\Models\Category;
+use App\Domains\Transactions\Models\FinancialAccount;
 use App\Models\User;
 
 final class TransactionBootstrapper
@@ -57,5 +59,58 @@ final class TransactionBootstrapper
                 ],
             );
         }
+
+        $this->ensureDefaultCashAccount($owner);
+    }
+
+    /**
+     * Guarantee every owner has a primary Cash account linked to COA 1110 without duplicating
+     * an existing custom cash account or altering custom categories.
+     */
+    public function ensureDefaultCashAccount(User $owner): void
+    {
+        $hasCash = FinancialAccount::query()
+            ->forOwner($owner)
+            ->where('account_type', FinancialAccountType::Cash)
+            ->exists();
+
+        if ($hasCash) {
+            return;
+        }
+
+        $cashCoaId = ChartOfAccount::query()
+            ->forOwner($owner)
+            ->where('code', FinancialAccountType::Cash->defaultCoaCode())
+            ->value('id');
+
+        if ($cashCoaId === null) {
+            $this->accountingBootstrapper->bootstrapOwner($owner);
+            $cashCoaId = ChartOfAccount::query()
+                ->forOwner($owner)
+                ->where('code', FinancialAccountType::Cash->defaultCoaCode())
+                ->value('id');
+        }
+
+        if ($cashCoaId === null) {
+            return;
+        }
+
+        $prefs = is_array($owner->preferences) ? $owner->preferences : [];
+        $currency = is_string($prefs['base_currency'] ?? null) && strlen(trim($prefs['base_currency'])) === 3
+            ? strtoupper(trim($prefs['base_currency']))
+            : strtoupper((string) config('accountant.base_currency', 'IDR'));
+
+        FinancialAccount::query()->create([
+            'user_id' => $owner->id,
+            'chart_of_account_id' => $cashCoaId,
+            'name' => 'Kas Tunai',
+            'institution' => null,
+            'account_type' => FinancialAccountType::Cash,
+            'account_number_masked' => null,
+            'currency_code' => $currency,
+            'opening_balance' => '0.00',
+            'opening_balance_date' => now()->toDateString(),
+            'is_active' => true,
+        ]);
     }
 }

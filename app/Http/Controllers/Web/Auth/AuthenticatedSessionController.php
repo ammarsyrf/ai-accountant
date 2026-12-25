@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Web\Auth;
 
 use App\Domains\Identity\Services\AuditLogger;
+use App\Domains\Transactions\Services\TransactionBootstrapper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Identity\LoginRequest;
 use App\Models\User;
@@ -35,7 +36,7 @@ final class AuthenticatedSessionController extends Controller
         ]);
     }
 
-    public function store(LoginRequest $request, AuditLogger $audit): RedirectResponse
+    public function store(LoginRequest $request, AuditLogger $audit, TransactionBootstrapper $transactions): RedirectResponse
     {
         $request->ensureIsNotRateLimited();
 
@@ -63,6 +64,7 @@ final class AuthenticatedSessionController extends Controller
         /** @var User $user */
         $user = $request->user();
         $user->forceFill(['last_login_at' => now()])->save();
+        $transactions->ensureDefaultCashAccount($user);
 
         $audit->record(
             action: 'auth.login',
