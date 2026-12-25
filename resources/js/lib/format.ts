@@ -30,6 +30,7 @@ const ACCOUNT_TYPE_LABELS: Record<string, string> = {
 
 const SOURCE_LABELS: Record<string, string> = {
     source_message: 'Email otomatis',
+    email_message: 'Email otomatis',
     extraction_item: 'Ekstraksi otomatis',
     document: 'Dokumen',
     import_row: 'Impor CSV',

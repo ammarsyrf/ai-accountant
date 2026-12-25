@@ -60,7 +60,7 @@ export default function Index({ conversations }: AssistantPageProps) {
         <AppLayout title="Asisten AI" subtitle="Tanya ringkasan pengeluaran, arus kas, dan kekayaan bersih">
             <Head title="Asisten Keuangan AI" />
 
-            <h1 className="sr-only">Asisten keuangan AI (baca-saja)</h1>
+            <h1 className="sr-only">Asisten keuangan AI</h1>
 
             <section aria-labelledby="ask-heading" className="ui-card p-6">
                 <h2 id="ask-heading" className="text-base font-semibold">
@@ -74,7 +74,7 @@ export default function Index({ conversations }: AssistantPageProps) {
                     <input
                         id="assistant-question"
                         type="text"
-                        placeholder="Berapa pengeluaran saya bulan ini dan kategori terbesar saya?"
+                        placeholder="Contoh: beli kopi 8k"
                         value={askForm.data.question}
                         onChange={(e) => askForm.setData('question', e.target.value)}
                         required

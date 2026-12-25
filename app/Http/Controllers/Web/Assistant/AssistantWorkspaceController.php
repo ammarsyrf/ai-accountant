@@ -10,6 +10,7 @@ use App\Domains\Assistant\Services\FinancialAssistantService;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -17,6 +18,27 @@ use Inertia\Response;
 
 final class AssistantWorkspaceController extends Controller
 {
+    public function chat(Request $request, FinancialAssistantService $assistant): JsonResponse
+    {
+        $user = $request->user();
+        Gate::forUser($user)->authorize('create', AiConversation::class);
+        $data = $request->validate([
+            'conversation_id' => ['nullable', 'integer'],
+            'question' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $conversation = isset($data['conversation_id'])
+            ? AiConversation::query()->forOwner($user)->findOrFail($data['conversation_id'])
+            : $assistant->createConversation($user, mb_substr($data['question'], 0, 80), $request);
+        $result = $assistant->ask($user, $conversation, $data['question'], request: $request);
+        $reply = $result['assistant_message'];
+
+        return response()->json([
+            'conversation_id' => $conversation->id,
+            'message' => ['id' => $reply->id, 'content' => $reply->content, 'citations' => $reply->citations ?? []],
+        ]);
+    }
+
     public function index(Request $request): Response
     {
         /** @var User $user */

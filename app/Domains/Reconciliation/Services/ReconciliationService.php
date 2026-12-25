@@ -13,6 +13,7 @@ use App\Domains\Reconciliation\Enums\ReconciliationMatchType;
 use App\Domains\Reconciliation\Models\ReconciliationMatch;
 use App\Domains\Transactions\Enums\TransactionStatus;
 use App\Domains\Transactions\Enums\TransactionType;
+use App\Domains\Transactions\Models\FinancialAccount;
 use App\Domains\Transactions\Models\Transaction;
 use App\Domains\Transactions\Services\TransactionService;
 use App\Models\User;
@@ -244,7 +245,7 @@ final class ReconciliationService
             'transaction_date' => $date,
             'description' => $item->description ?? ($item->merchant ? "Extracted: {$item->merchant}" : 'Extracted candidate'),
             'amount' => $amount,
-            'financial_account_id' => $financialAccountId,
+            'financial_account_id' => $this->resolveAccountId($owner, $item, $financialAccountId),
             'category_id' => $this->categories->resolve($owner, $type, $item->merchant, $item->suggested_category, $item->description),
             'merchant_name' => $item->merchant,
             'external_reference' => $item->reference,
@@ -256,5 +257,40 @@ final class ReconciliationService
         $this->deduplication->attachEvidence($txn, $item);
 
         return $txn;
+    }
+
+    /** Match payment_method hints (e.g. BCA, myBCA, Jago) to an existing owner account. */
+    private function resolveAccountId(User $owner, ExtractionItem $item, ?int $explicitId): ?int
+    {
+        if ($explicitId !== null) {
+            return $explicitId;
+        }
+
+        $hint = strtolower(trim((string) ($item->raw_item_json['payment_method'] ?? '')));
+        if ($hint === '') {
+            return null;
+        }
+
+        $needle = match (true) {
+            str_contains($hint, 'bca') => 'bca',
+            str_contains($hint, 'jago') => 'jago',
+            str_contains($hint, 'gopay') || str_contains($hint, 'go-pay') => 'gopay',
+            str_contains($hint, 'seabank') => 'seabank',
+            str_contains($hint, 'krom') => 'krom',
+            str_contains($hint, 'kredivo') || str_contains($hint, 'card') => 'kredivo',
+            str_contains($hint, 'bibit') => 'bibit',
+            str_contains($hint, 'ajaib') => 'ajaib',
+            default => $hint,
+        };
+
+        $accounts = FinancialAccount::query()->forOwner($owner)->get(['id', 'name', 'institution']);
+        foreach ($accounts as $account) {
+            $haystack = strtolower($account->name.' '.($account->institution ?? ''));
+            if (str_contains($haystack, $needle)) {
+                return $account->id;
+            }
+        }
+
+        return null;
     }
 }

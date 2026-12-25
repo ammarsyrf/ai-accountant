@@ -36,7 +36,7 @@ export default function FloatingAiBuddy() {
         {
             id: 'welcome',
             role: 'assistant',
-            content: 'Halo! Tanyakan ringkasan pengeluaran, arus kas, atau kekayaan bersih Anda. Asisten ini hanya membaca data buku besar.',
+            content: 'Halo! Tanyakan soal keuangan atau catat pengeluaran, misalnya: beli kopi 8k.',
         },
     ]);
 
@@ -89,22 +89,12 @@ export default function FloatingAiBuddy() {
         ]);
 
         try {
-            let activeConversationId = conversationId;
-            if (activeConversationId === null) {
-                const convRes = await axios.post('/api/v1/ai/conversations', {
-                    title: 'Obrolan Asisten AI',
-                });
-                activeConversationId = convRes.data?.data?.item?.id ?? null;
-                if (typeof activeConversationId !== 'number') {
-                    throw new Error('Conversation creation failed');
-                }
-                setConversationId(activeConversationId);
-            }
-
-            const msgRes = await axios.post(`/api/v1/ai/conversations/${activeConversationId}/messages`, {
+            const msgRes = await axios.post('/assistant/chat', {
+                conversation_id: conversationId,
                 question: trimmed,
             });
-            const reply = msgRes.data?.data?.message;
+            setConversationId(msgRes.data.conversation_id);
+            const reply = msgRes.data.message;
             setMessages((prev) => [
                 ...prev,
                 {
@@ -116,7 +106,7 @@ export default function FloatingAiBuddy() {
             ]);
         } catch (err: unknown) {
             const msg = axios.isAxiosError(err)
-                ? (err.response?.data?.message as string | undefined) ?? 'Gagal menghubungi Asisten AI.'
+                ? (err.response?.status === 401 ? 'Sesi login berakhir. Silakan login lagi.' : (err.response?.data?.message as string | undefined) ?? 'Gagal menghubungi Asisten AI.')
                 : 'Gagal menghubungi Asisten AI.';
             setErrorText(msg);
         } finally {
@@ -153,7 +143,7 @@ export default function FloatingAiBuddy() {
                             <span className="h-2 w-2 rounded-full bg-teal-700 dark:bg-teal-400" aria-hidden="true" />
                             <div>
                                 <p className="text-sm font-semibold text-stone-900 dark:text-zinc-50">Asisten AI</p>
-                                <p className="text-xs ui-muted">Baca-saja · berbasis buku besar</p>
+                                <p className="text-xs ui-muted">Tanya keuangan &amp; catat pengeluaran</p>
                             </div>
                         </div>
                         <div className="flex items-center gap-1">

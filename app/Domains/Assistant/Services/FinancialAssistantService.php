@@ -10,9 +10,13 @@ use App\Domains\AI\Services\AiBudgetGuard;
 use App\Domains\Assistant\Models\AiConversation;
 use App\Domains\Assistant\Models\AiMessage;
 use App\Domains\Identity\Services\AuditLogger;
+use App\Domains\Transactions\Enums\TransactionType;
+use App\Domains\Transactions\Models\Transaction;
+use App\Domains\Transactions\Services\TransactionService;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Gate;
 
 final class FinancialAssistantService
 {
@@ -20,6 +24,8 @@ final class FinancialAssistantService
         private readonly GroundedFinancialContextService $contextService,
         private readonly AiBudgetGuard $budgetGuard,
         private readonly AuditLogger $audit,
+        private readonly ExpenseCommand $expenseCommand,
+        private readonly TransactionService $transactions,
     ) {}
 
     public function createConversation(User $owner, string $title, ?Request $request = null): AiConversation
@@ -71,8 +77,30 @@ final class FinancialAssistantService
             'content' => $trimmedQuestion,
         ]);
 
-        $grounded = $this->contextService->gather($owner, $from, $to);
-        [$answerText, $modelUsed, $tokensUsed] = $this->generateAnswer($owner, $trimmedQuestion, $grounded['snapshot']);
+        $command = $this->expenseCommand->parse($trimmedQuestion);
+        if ($command !== null) {
+            Gate::forUser($owner)->authorize('create', Transaction::class);
+            $transaction = $this->transactions->createManual($owner, [
+                'transaction_type' => TransactionType::Expense,
+                'transaction_date' => now($owner->timezone ?: 'Asia/Jakarta')->toDateString(),
+                'description' => $command['description'],
+                'amount' => $command['amount'],
+                'auto_post' => false,
+            ]);
+            $answerText = 'Sudah dicatat: '.$transaction->description.' — Rp '.number_format((float) $transaction->amount, 0, ',', '.')
+                .' pada '.$transaction->transaction_date->toDateString().'. Akun pembayaran belum dipilih; transaksi belum diposting ke buku besar.';
+            $modelUsed = 'expense-command';
+            $tokensUsed = 0;
+            $grounded = ['citations' => []];
+        } elseif (preg_match('/^(?:catat\s+)?(?:beli|jajan|bayar)\b/iu', $trimmedQuestion)) {
+            $answerText = 'Belum bisa dicatat karena detailnya belum jelas. Coba satu transaksi dengan format: beli kopi 8k. Tanggal akan memakai hari ini.';
+            $modelUsed = 'expense-command-help';
+            $tokensUsed = 0;
+            $grounded = ['citations' => []];
+        } else {
+            $grounded = $this->contextService->gather($owner, $from, $to);
+            [$answerText, $modelUsed, $tokensUsed] = $this->generateAnswer($owner, $trimmedQuestion, $grounded['snapshot']);
+        }
 
         $assistantMessage = AiMessage::query()->create([
             'ai_conversation_id' => $conversation->id,

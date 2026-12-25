@@ -14,5 +14,5 @@ Artisan::command('inspire', function () {
 // anything (PRD FR-07). Polling is the fallback until Gmail Pub/Sub push lands.
 Schedule::command('accountant:sync-emails')
     ->everyMinute()
-    ->withoutOverlapping()
+    ->withoutOverlapping(2)
     ->runInBackground();

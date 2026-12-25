@@ -8,11 +8,14 @@ Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah 
 - **Database Produksi**: `zeneriem_accountant` (`localhost`, PHP `8.5.14`, 28 migrasi sukses, `SenderRegistrySeeder` ter-seed)
 - **Google OAuth Client**: `AI-Accountant` (`ai-accountant-517317`) sudah terdaftar `https://ai-accountant.zenerie.my.id` (JS origin), `/auth/google/callback`, dan `/api/v1/integrations/oauth/gmail/callback`
 - **Belum Selesai di Produksi**: Cron job cPanel untuk `schedule:run` & `queue:work` belum dipasang.
-- **Perubahan Lokal Belum Di-commit**: `FinancialAssistantService.php`, `ExpenseCommand.php`, `AssistantWorkspaceController.php`, `FloatingAiBuddy.tsx`, `Assistant/Index.tsx`, `ReconciliationService.php` (auto-link `payment_method`), `format.ts` (`email_message` label), `routes/console.php` (`withoutOverlapping(2)`), `routes/web.php`, `AssistantExpenseChatTest.php` (sudah ikut ter-upload saat deploy awal, belum di-commit ke git).
+- **Status Git**: Working tree bersih dan sinkron dengan `origin/main` (semua perubahan yang sudah di-deploy telah di-commit).
 
 ---
 
 ## 2026-12-25
+- **Commit asisten & rekonsiliasi** — `FinancialAssistantService.php`, `ExpenseCommand.php`, `AssistantWorkspaceController.php`, `FloatingAiBuddy.tsx`, `Assistant/Index.tsx`, `routes/web.php`, `AssistantExpenseChatTest.php` (catat pengeluaran via chat), `ReconciliationService.php` (auto-link `payment_method`), `format.ts` (label `email_message`), `routes/console.php` (`withoutOverlapping(2)`). Verifikasi: `AssistantExpenseChatTest` + `EmailToCountedTransactionTest` **5 passed (57 assertions)**.
+- **`293094d`** — Tambah sapaan waktu sesuai `displayTimezone` (`Halo, selamat pagi/siang/sore/malam, <nama>`) di bagian atas Dashboard. Verifikasi: `Status.test.tsx` 1/1 passed, `npm run build` exit `0`.
+- **`63eba6a`** — Ubah kartu utama (hero) Dashboard dari **Kekayaan Bersih** menjadi **Pengeluaran Bulan Ini** (`xl:col-span-5`, bawah: `Pemasukan` & `Arus Kas Bersih`), pindahkan **Kekayaan Bersih** ke kartu kedua (`xl:col-span-4`, bawah: `Aset Ledger`, `Total Liabilitas`, `Total Nilai Bersih`). Verifikasi: `Status.test.tsx` 1/1 passed, `npm run build` exit `0`.
 - **`Status.tsx`** — Tambah sapaan waktu sesuai `displayTimezone` (`Halo, selamat pagi/siang/sore/malam, <nama>`) di bagian atas Dashboard. Verifikasi: `Status.test.tsx` 1/1 passed, `npm run build` exit `0`.
 - **`63eba6a`** — Ubah kartu utama (hero) Dashboard dari **Kekayaan Bersih** menjadi **Pengeluaran Bulan Ini** (`xl:col-span-5`, bawah: `Pemasukan` & `Arus Kas Bersih`), pindahkan **Kekayaan Bersih** ke kartu kedua (`xl:col-span-4`, bawah: `Aset Ledger`, `Total Liabilitas`, `Total Nilai Bersih`). Verifikasi: `Status.test.tsx` 1/1 passed, `npm run build` exit `0`.
 - **`c50c548`** — Redesign halaman `/login` & `/register` jadi **Google-only** (`AuthLayout.tsx`, `Login.tsx`, `Register.tsx`, `GoogleAuthButton.tsx`), hapus panel gelap & blok metadata `DECIMAL(20,2) Ledger` / `Pemilik Tunggal Localhost`, tambah toggle **Terang/Gelap**, hapus eyebrow uppercase, selaraskan test (`Login.test.tsx`, `Assistant/__tests__/Index.test.tsx`).

@@ -80,6 +80,7 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/assistant', [AssistantWorkspaceController::class, 'index'])->name('assistant.index');
     Route::post('/assistant/ask', [AssistantWorkspaceController::class, 'ask'])->name('assistant.ask');
+    Route::post('/assistant/chat', [AssistantWorkspaceController::class, 'chat'])->name('assistant.chat');
 
     Route::get('/accounting', [AccountingOverviewController::class, 'index'])->name('accounting.index');
     Route::post('/accounting/accounts', [AccountingOverviewController::class, 'storeAccount'])->name('accounting.accounts.store');
