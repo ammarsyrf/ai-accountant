@@ -1,6 +1,5 @@
-import { Head, Link } from '@inertiajs/react';
-import BrandLogo from '@/Components/BrandLogo';
-import { useTheme } from '@/lib/theme';
+import { Head } from '@inertiajs/react';
+import PublicLayout from '@/Layouts/PublicLayout';
 
 interface PreviewRow {
     id: string;
@@ -299,212 +298,123 @@ function ProductPreview() {
 }
 
 export default function Landing() {
-    const [theme, toggleTheme] = useTheme();
-
     return (
-        <div className="app-canvas flex min-h-screen flex-col">
+        <PublicLayout>
             <Head title="AI Accountant: Pencatatan Keuangan Pribadi" />
 
-            {/* Quiet top navigation */}
-            <header className="st-border border-b">
-                <div className="mx-auto flex w-full max-w-[1200px] items-center justify-between gap-4 px-4 py-4 sm:px-6">
-                    <Link href="/" className="flex items-center gap-3">
-                        <BrandLogo size="md" />
-                        <div className="min-w-0">
-                            <p className="truncate font-display text-[16px] font-semibold leading-tight tracking-tight">
-                                AI Accountant
-                            </p>
-                            <p className="truncate text-[11px] text-[var(--st-on-surface-variant)]">
-                                Zenerie · Personal Ledger
-                            </p>
-                        </div>
-                    </Link>
+            {/* Asymmetric split hero with real product preview */}
+            <section
+                aria-labelledby="hero-title"
+                className="grid grid-cols-1 items-center gap-12 py-12 lg:grid-cols-12 lg:gap-12 lg:py-20"
+            >
+                <div className="lg:col-span-5">
+                    <h1
+                        id="hero-title"
+                        className="font-display text-[32px] font-semibold leading-[1.12] tracking-[-0.02em] text-[var(--st-on-surface)] sm:text-[44px]"
+                    >
+                        Catatan keuangan pribadi langsung dari email transaksi
+                    </h1>
+                    <p className="mt-5 max-w-[440px] text-[15px] leading-6 text-[var(--st-on-surface-variant)]">
+                        AI Accountant membaca notifikasi bank dan e-wallet terdaftar di Gmail secara baca-saja. Pengeluaran, pemasukan, dan transfer internal dirapikan otomatis dalam ringkasan bulanan IDR.
+                    </p>
 
-                    <nav aria-label="Navigasi utama" className="hidden items-center gap-6 text-[14px] md:flex">
+                    <div className="mt-8 flex flex-wrap items-center gap-3">
+                        <a
+                            href="/auth/google"
+                            className="ui-btn-primary min-h-11 px-5 text-[14px] font-medium"
+                        >
+                            <GoogleMark />
+                            <span>Masuk dengan Google</span>
+                        </a>
                         <a
                             href="#cara-kerja"
-                            className="text-[var(--st-on-surface-variant)] transition-colors hover:text-[var(--st-on-surface)]"
+                            className="inline-flex min-h-11 items-center rounded-[8px] px-4 text-[14px] font-medium text-[var(--st-on-surface)] transition-colors hover:bg-[var(--st-surface-low)]"
                         >
-                            Cara kerja
+                            Lihat cara kerja
                         </a>
-                        <a
-                            href="https://ai-accountant.zenerie.my.id/privacy"
-                            className="text-[var(--st-on-surface-variant)] transition-colors hover:text-[var(--st-on-surface)]"
-                        >
-                            Privasi
-                        </a>
-                        <a
-                            href="https://ai-accountant.zenerie.my.id/terms"
-                            className="text-[var(--st-on-surface-variant)] transition-colors hover:text-[var(--st-on-surface)]"
-                        >
-                            Ketentuan
-                        </a>
-                    </nav>
-
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={toggleTheme}
-                            aria-pressed={theme === 'dark'}
-                            aria-label={theme === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
-                            className="inline-flex min-h-10 items-center gap-2 rounded-[8px] border border-[var(--st-outline-variant)] bg-[var(--st-surface-lowest)] px-3 text-[13px] font-medium text-[var(--st-on-surface)] transition-colors hover:bg-[var(--st-surface-low)]"
-                        >
-                            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                                {theme === 'dark' ? 'light_mode' : 'dark_mode'}
-                            </span>
-                            <span className="hidden sm:inline">{theme === 'dark' ? 'Terang' : 'Gelap'}</span>
-                        </button>
-                        <Link
-                            href="/login"
-                            className="inline-flex min-h-10 items-center rounded-[8px] px-3 text-[14px] font-medium text-[var(--st-on-surface)] transition-colors hover:bg-[var(--st-surface-low)]"
-                        >
-                            Masuk
-                        </Link>
                     </div>
+
+                    <p className="mt-4 text-[12px] leading-5 text-[var(--st-on-surface-variant)]">
+                        Hanya memakai izin <code className="font-mono text-[12px]">gmail.readonly</code>. Tidak mengirim, mengubah, atau menghapus email Anda.
+                    </p>
                 </div>
-            </header>
 
-            <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 sm:px-6">
-                {/* Asymmetric split hero with real product preview */}
-                <section
-                    aria-labelledby="hero-title"
-                    className="grid grid-cols-1 items-center gap-12 py-12 lg:grid-cols-12 lg:gap-12 lg:py-20"
+                <div className="lg:col-span-7">
+                    <ProductPreview />
+                </div>
+            </section>
+
+            {/* Open 3-step editorial strip */}
+            <section
+                id="cara-kerja"
+                aria-labelledby="workflow-title"
+                className="st-border scroll-mt-20 border-t py-16"
+            >
+                <h2
+                    id="workflow-title"
+                    className="font-display text-[24px] font-semibold leading-8 tracking-[-0.015em] text-[var(--st-on-surface)] sm:text-[28px]"
                 >
-                    <div className="lg:col-span-5">
-                        <h1
-                            id="hero-title"
-                            className="font-display text-[32px] font-semibold leading-[1.12] tracking-[-0.02em] text-[var(--st-on-surface)] sm:text-[44px]"
-                        >
-                            Catatan keuangan pribadi langsung dari email transaksi
-                        </h1>
-                        <p className="mt-5 max-w-[440px] text-[15px] leading-6 text-[var(--st-on-surface-variant)]">
-                            AI Accountant membaca notifikasi bank dan e-wallet terdaftar di Gmail secara baca-saja. Pengeluaran, pemasukan, dan transfer internal dirapikan otomatis dalam ringkasan bulanan IDR.
-                        </p>
+                    Cara kerja dari email ke buku kas
+                </h2>
 
-                        <div className="mt-8 flex flex-wrap items-center gap-3">
-                            <a
-                                href="/auth/google"
-                                className="ui-btn-primary min-h-11 px-5 text-[14px] font-medium"
-                            >
-                                <GoogleMark />
-                                <span>Masuk dengan Google</span>
-                            </a>
-                            <a
-                                href="#cara-kerja"
-                                className="inline-flex min-h-11 items-center rounded-[8px] px-4 text-[14px] font-medium text-[var(--st-on-surface)] transition-colors hover:bg-[var(--st-surface-low)]"
-                            >
-                                Lihat cara kerja
-                            </a>
+                <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-3">
+                    {WORKFLOW_STEPS.map((item) => (
+                        <div
+                            key={item.step}
+                            className="border-t border-[var(--st-outline-variant)] pt-5"
+                        >
+                            <p className="font-mono text-[12px] font-medium text-[#0F748A] dark:text-[#67D0E8] tabular-nums">
+                                {item.step}
+                            </p>
+                            <h3 className="mt-3 font-title text-[17px] font-semibold leading-6 text-[var(--st-on-surface)]">
+                                {item.title}
+                            </h3>
+                            <p className="mt-2 text-[14px] leading-6 text-[var(--st-on-surface-variant)]">
+                                {item.description}
+                            </p>
                         </div>
-
-                        <p className="mt-4 text-[12px] leading-5 text-[var(--st-on-surface-variant)]">
-                            Hanya memakai izin <code className="font-mono text-[12px]">gmail.readonly</code>. Tidak mengirim, mengubah, atau menghapus email Anda.
-                        </p>
-                    </div>
-
-                    <div className="lg:col-span-7">
-                        <ProductPreview />
-                    </div>
-                </section>
-
-                {/* Open 3-step editorial strip */}
-                <section
-                    id="cara-kerja"
-                    aria-labelledby="workflow-title"
-                    className="st-border border-t py-16"
-                >
-                    <h2
-                        id="workflow-title"
-                        className="font-display text-[24px] font-semibold leading-8 tracking-[-0.015em] text-[var(--st-on-surface)] sm:text-[28px]"
-                    >
-                        Cara kerja dari email ke buku kas
-                    </h2>
-
-                    <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-3">
-                        {WORKFLOW_STEPS.map((item) => (
-                            <div
-                                key={item.step}
-                                className="border-t border-[var(--st-outline-variant)] pt-5"
-                            >
-                                <p className="font-mono text-[12px] font-medium text-[#0F748A] dark:text-[#67D0E8] tabular-nums">
-                                    {item.step}
-                                </p>
-                                <h3 className="mt-3 font-title text-[17px] font-semibold leading-6 text-[var(--st-on-surface)]">
-                                    {item.title}
-                                </h3>
-                                <p className="mt-2 text-[14px] leading-6 text-[var(--st-on-surface-variant)]">
-                                    {item.description}
-                                </p>
-                            </div>
-                        ))}
-                    </div>
-                </section>
-
-                {/* Google user data transparency + explicit policy links */}
-                <section
-                    aria-labelledby="privacy-note-title"
-                    className="st-border mb-16 grid grid-cols-1 gap-8 rounded-[16px] border bg-[var(--st-surface-low)] p-6 sm:p-8 lg:grid-cols-12 lg:items-center"
-                >
-                    <div className="lg:col-span-7">
-                        <h2
-                            id="privacy-note-title"
-                            className="font-display text-[20px] font-semibold leading-7 text-[var(--st-on-surface)]"
-                        >
-                            Penggunaan data akun Google
-                        </h2>
-                        <p className="mt-2 text-[14px] leading-6 text-[var(--st-on-surface-variant)]">
-                            Data profil Google dan email transaksi yang diakses hanya digunakan untuk menampilkan catatan keuangan pribadi Anda. Token OAuth dan konten sensitif email disimpan terenkripsi di server. Kami tidak menjual data pengguna atau memakainya untuk iklan. Akses dapat dicabut kapan saja melalui menu Koneksi Email atau pengaturan akun Google Anda.
-                        </p>
-                    </div>
-
-                    <div className="divide-y divide-[var(--st-outline-variant)] rounded-[12px] border border-[var(--st-outline-variant)] bg-[var(--st-surface-lowest)] lg:col-span-5">
-                        <a
-                            href="https://ai-accountant.zenerie.my.id/privacy"
-                            className="flex min-h-12 items-center justify-between gap-4 px-4 py-3 text-[14px] font-medium text-[var(--st-on-surface)] transition-colors hover:bg-[var(--st-surface-low)]"
-                        >
-                            <span>Kebijakan Privasi</span>
-                            <span className="material-symbols-outlined text-[18px] text-[var(--st-on-surface-variant)]" aria-hidden="true">
-                                arrow_forward
-                            </span>
-                        </a>
-                        <a
-                            href="https://ai-accountant.zenerie.my.id/terms"
-                            className="flex min-h-12 items-center justify-between gap-4 px-4 py-3 text-[14px] font-medium text-[var(--st-on-surface)] transition-colors hover:bg-[var(--st-surface-low)]"
-                        >
-                            <span>Ketentuan Layanan</span>
-                            <span className="material-symbols-outlined text-[18px] text-[var(--st-on-surface-variant)]" aria-hidden="true">
-                                arrow_forward
-                            </span>
-                        </a>
-                    </div>
-                </section>
-            </main>
-
-            <footer className="st-border border-t">
-                <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-4 px-4 py-6 text-[13px] text-[var(--st-on-surface-variant)] sm:px-6">
-                    <p>AI Accountant · Zenerie</p>
-                    <nav aria-label="Tautan hukum" className="flex flex-wrap items-center gap-6">
-                        <a
-                            href="https://ai-accountant.zenerie.my.id/privacy"
-                            className="inline-flex min-h-10 items-center transition-colors hover:text-[var(--st-on-surface)]"
-                        >
-                            Kebijakan Privasi
-                        </a>
-                        <a
-                            href="https://ai-accountant.zenerie.my.id/terms"
-                            className="inline-flex min-h-10 items-center transition-colors hover:text-[var(--st-on-surface)]"
-                        >
-                            Ketentuan Layanan
-                        </a>
-                        <Link
-                            href="/login"
-                            className="inline-flex min-h-10 items-center transition-colors hover:text-[var(--st-on-surface)]"
-                        >
-                            Masuk
-                        </Link>
-                    </nav>
+                    ))}
                 </div>
-            </footer>
-        </div>
+            </section>
+
+            {/* Google user data transparency + explicit policy links */}
+            <section
+                aria-labelledby="privacy-note-title"
+                className="st-border mb-16 grid grid-cols-1 gap-8 rounded-[16px] border bg-[var(--st-surface-low)] p-6 sm:p-8 lg:grid-cols-12 lg:items-center"
+            >
+                <div className="lg:col-span-7">
+                    <h2
+                        id="privacy-note-title"
+                        className="font-display text-[20px] font-semibold leading-7 text-[var(--st-on-surface)]"
+                    >
+                        Penggunaan data akun Google
+                    </h2>
+                    <p className="mt-2 text-[14px] leading-6 text-[var(--st-on-surface-variant)]">
+                        Data profil Google dan email transaksi yang diakses hanya digunakan untuk menampilkan catatan keuangan pribadi Anda. Token OAuth dan konten sensitif email disimpan terenkripsi di server. Kami tidak menjual data pengguna atau memakainya untuk iklan. Akses dapat dicabut kapan saja melalui menu Koneksi Email atau pengaturan akun Google Anda.
+                    </p>
+                </div>
+
+                <div className="divide-y divide-[var(--st-outline-variant)] rounded-[12px] border border-[var(--st-outline-variant)] bg-[var(--st-surface-lowest)] lg:col-span-5">
+                    <a
+                        href="https://ai-accountant.zenerie.my.id/privacy"
+                        className="flex min-h-12 items-center justify-between gap-4 px-4 py-3 text-[14px] font-medium text-[var(--st-on-surface)] transition-colors hover:bg-[var(--st-surface-low)]"
+                    >
+                        <span>Kebijakan Privasi</span>
+                        <span className="material-symbols-outlined text-[18px] text-[var(--st-on-surface-variant)]" aria-hidden="true">
+                            arrow_forward
+                        </span>
+                    </a>
+                    <a
+                        href="https://ai-accountant.zenerie.my.id/terms"
+                        className="flex min-h-12 items-center justify-between gap-4 px-4 py-3 text-[14px] font-medium text-[var(--st-on-surface)] transition-colors hover:bg-[var(--st-surface-low)]"
+                    >
+                        <span>Ketentuan Layanan</span>
+                        <span className="material-symbols-outlined text-[18px] text-[var(--st-on-surface-variant)]" aria-hidden="true">
+                            arrow_forward
+                        </span>
+                    </a>
+                </div>
+            </section>
+        </PublicLayout>
     );
 }
