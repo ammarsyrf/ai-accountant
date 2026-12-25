@@ -12,6 +12,22 @@ export interface IntegrationsPageProps {
     };
 }
 
+function formatWib(iso: string | null): string {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return `${d.toLocaleString('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+    })} WIB`;
+}
+
 export default function Index({
     integrations,
     recentSyncRuns,
@@ -106,7 +122,7 @@ export default function Index({
                                     </p>
                                     <p className="text-xs ui-muted tabular-nums">
                                         {acc.email_address ?? 'Tanpa email'} · Status: {acc.status}
-                                        {acc.last_synced_at ? ` · Terakhir sinkron: ${acc.last_synced_at}` : ''}
+                                        {acc.last_synced_at ? ` · Terakhir sinkron: ${formatWib(acc.last_synced_at)}` : ''}
                                     </p>
                                 </div>
 
