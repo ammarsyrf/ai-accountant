@@ -7,9 +7,7 @@ use App\Domains\Transactions\Enums\TransactionType;
 use App\Domains\Transactions\Services\FinancialAccountService;
 use App\Domains\Transactions\Services\TransactionService;
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 
 it('exposes anomalies and transfer candidates on /reconciliation and links internal transfers safely', function (): void {
     $owner = User::factory()->create();
@@ -86,41 +84,4 @@ it('detects recurring bills, updates status with owner isolation, and exposes pr
     $this->actingAs($owner)->get('/planning')->assertOk()->assertInertia(fn ($page) => $page
         ->has('recurringBills', 1)
         ->has('userRules'));
-});
-
-it('deduplicates Telegram webhook retries by update_id and dispatches Bot API reply', function (): void {
-    Cache::flush();
-    $owner = User::factory()->create();
-
-    config([
-        'services.telegram.bot_token' => 'fake-bot-token',
-        'services.telegram.webhook_secret' => 'tg-secret-e2e',
-        'services.telegram.owner_chat_id' => '555666777',
-        'services.telegram.owner_user_id' => $owner->id,
-    ]);
-
-    Http::fake([
-        'https://api.telegram.org/botfake-bot-token/sendMessage' => Http::response(['ok' => true], 200),
-    ]);
-
-    $payload = [
-        'update_id' => 987654321,
-        'message' => ['chat' => ['id' => '555666777'], 'text' => 'Berapa pengeluaran bulan ini?'],
-    ];
-
-    $this->withHeaders(['X-Telegram-Bot-Api-Secret-Token' => 'tg-secret-e2e'])
-        ->postJson('/api/v1/assistant/telegram/webhook', $payload)
-        ->assertOk()
-        ->assertJsonPath('ok', true);
-
-    $telegramCalls = fn () => Http::recorded(fn ($req) => str_contains($req->url(), 'api.telegram.org/botfake-bot-token/sendMessage'))->count();
-    expect($telegramCalls())->toBe(1);
-
-    // Retry with same update_id must be ignored idempotently without sending a 2nd reply.
-    $this->withHeaders(['X-Telegram-Bot-Api-Secret-Token' => 'tg-secret-e2e'])
-        ->postJson('/api/v1/assistant/telegram/webhook', $payload)
-        ->assertOk()
-        ->assertJsonPath('duplicate', true);
-
-    expect($telegramCalls())->toBe(1);
 });

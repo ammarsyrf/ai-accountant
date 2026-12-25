@@ -7,7 +7,6 @@ use App\Http\Controllers\Api\V1\Accounting\ChartOfAccountController;
 use App\Http\Controllers\Api\V1\Accounting\JournalController;
 use App\Http\Controllers\Api\V1\AI\AiExtractionController;
 use App\Http\Controllers\Api\V1\Assistant\AssistantController;
-use App\Http\Controllers\Api\V1\Assistant\TelegramWebhookController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Documents\DocumentController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -28,7 +27,6 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function (): void {
     Route::get('/health', HealthController::class)->name('api.v1.health');
     Route::post('/integrations/gmail/webhook', GmailWebhookController::class)->name('api.v1.integrations.gmail.webhook');
-    Route::post('/assistant/telegram/webhook', TelegramWebhookController::class)->name('api.v1.assistant.telegram.webhook');
 
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/auth/user', [AuthController::class, 'user'])->name('api.v1.auth.user');

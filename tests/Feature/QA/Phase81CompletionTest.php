@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use App\Domains\Wealth\Services\InvestmentPortfolioService;
 use App\Models\User;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Http;
 
 it('tracks investment buy/sell average cost, fees, dividends, realized and unrealized P/L with exact decimals', function (): void {
     $owner = User::factory()->create();
@@ -118,26 +116,4 @@ it('updates user locale between id and en and rejects unsupported locales', func
 
     $this->actingAs($owner)->post('/settings/locale', ['locale' => 'xx'])
         ->assertSessionHasErrors('locale');
-});
-
-it('runs Telegram daily summary command as safe no-op when unset and dispatches when configured', function (): void {
-    config([
-        'services.telegram.bot_token' => '',
-        'services.telegram.owner_chat_id' => '',
-        'services.telegram.owner_user_id' => 0,
-    ]);
-    expect(Artisan::call('accountant:telegram-daily-summary'))->toBe(0);
-
-    $owner = User::factory()->create();
-    config([
-        'services.telegram.bot_token' => 'fake-daily-token',
-        'services.telegram.owner_chat_id' => '444555666',
-        'services.telegram.owner_user_id' => $owner->id,
-    ]);
-    Http::fake([
-        'https://api.telegram.org/botfake-daily-token/sendMessage' => Http::response(['ok' => true], 200),
-    ]);
-
-    expect(Artisan::call('accountant:telegram-daily-summary'))->toBe(0);
-    Http::assertSentCount(1);
 });
