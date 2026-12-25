@@ -28,16 +28,25 @@ final class EmailCategoryResolver
         ?string $suggested = null,
         ?string $description = null,
     ): ?int {
-        // Own-pocket moves are neither income nor spending.
+        $haystack = trim(($merchant ?? '').' '.($description ?? ''));
+
+        // Own-pocket moves stay type=transfer (never inflate expenses), but get a clear category label.
         if ($type === TransactionType::Transfer) {
+            if ($haystack !== '' && preg_match('/\b(poket|pocket|kantong)\b/i', $haystack) === 1) {
+                return $this->find($owner, 'Pindah Poket', 'expense');
+            }
+
             return null;
         }
 
         if ($type === TransactionType::Income || $type === TransactionType::Refund) {
+            if ($haystack !== '' && preg_match('/(kantong bersama|tabungan together)/i', $haystack) === 1) {
+                return $this->find($owner, 'Kantong Bersama', 'income');
+            }
+
             return $this->find($owner, 'Other Income', 'income');
         }
 
-        $haystack = trim(($merchant ?? '').' '.($description ?? ''));
         $name = $suggested;
         if ($name === null || $name === '') {
             $name = 'General Expenses';
