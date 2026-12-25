@@ -1,6 +1,8 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
+import { t } from '@/lib/i18n';
+import type { SharedInertiaProps } from '@/types/identity';
 import type {
     AccountingPeriodItem,
     AccountType,
@@ -61,6 +63,14 @@ export default function Index({
     accountTypes,
     todayUtc,
 }: AccountingPageProps) {
+    const pageProps = usePage<SharedInertiaProps>().props as unknown as {
+        auth?: { user?: { locale?: string } };
+        baseCurrency?: string;
+        supportedCurrencies?: string[];
+    };
+    const activeLocale = pageProps.auth?.user?.locale ?? 'id';
+    const baseCurrency = pageProps.baseCurrency ?? 'IDR';
+    const supportedCurrencies = pageProps.supportedCurrencies ?? ['IDR', 'USD', 'SGD', 'EUR'];
     const activeAccounts = useMemo(
         () => accounts.filter((account) => account.is_active),
         [accounts],
@@ -637,12 +647,31 @@ export default function Index({
                 </section>
 
                 <section aria-labelledby="fx-heading" className="ui-card p-6">
-                    <h2 id="fx-heading" className="text-base font-semibold">
-                        Kurs Historis (FX Rates)
-                    </h2>
-                    <p className="mt-0.5 text-xs ui-muted">
-                        Nominal transaksi asli tidak pernah diubah. Konversi memakai kurs historis tersimpan.
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 id="fx-heading" className="text-base font-semibold">
+                                {t('fx.title', activeLocale)}
+                            </h2>
+                            <p className="mt-0.5 text-xs ui-muted">
+                                {t('fx.hint', activeLocale)}
+                            </p>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs">
+                            <span className="ui-muted">
+                                {t('common.base_currency', activeLocale)}:
+                            </span>
+                            <select
+                                aria-label="Base currency"
+                                value={baseCurrency}
+                                onChange={(e) => router.post('/settings/currency', { base_currency: e.target.value }, { preserveScroll: true })}
+                                className="ui-select h-8 text-xs"
+                            >
+                                {supportedCurrencies.map((c) => (
+                                    <option key={c} value={c}>{c}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();

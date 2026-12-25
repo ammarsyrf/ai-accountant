@@ -210,7 +210,7 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
             <div className={`st-border flex flex-col gap-2.5 border-t pt-4 ${collapsed ? 'items-center px-0' : 'px-2'}`}>
                 {!collapsed && (
                     <div className="flex items-center justify-between gap-2 text-[11px] font-medium">
-                        <span className="ui-muted">Bahasa</span>
+                        <span className="ui-muted">{t('common.language', activeLocale)}</span>
                         <div className="flex items-center gap-1">
                             <button
                                 type="button"

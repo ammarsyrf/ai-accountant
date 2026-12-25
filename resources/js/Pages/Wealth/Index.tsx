@@ -1,6 +1,8 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
+import { t } from '@/lib/i18n';
+import type { SharedInertiaProps } from '@/types/identity';
 import type {
     AssetItem,
     AssetType,
@@ -72,6 +74,27 @@ export default function Index({
     valuationMethods,
     todayUtc,
 }: WealthPageProps) {
+    const pageProps = usePage<SharedInertiaProps>().props;
+    const activeLocale = pageProps.auth?.user?.locale ?? 'id';
+    const [editingPriceId, setEditingPriceId] = useState<number | null>(null);
+    const [priceInput, setPriceInput] = useState('');
+    const [priceDate, setPriceDate] = useState(todayUtc);
+    const [priceSource, setPriceSource] = useState<'manual' | 'imported'>('manual');
+
+    const submitPriceUpdate = (holdingId: number) => {
+        router.post(`/wealth/investments/holdings/${holdingId}/price`, {
+            price: priceInput,
+            price_date: priceDate,
+            price_source: priceSource,
+        }, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setEditingPriceId(null);
+                setPriceInput('');
+            },
+        });
+    };
+
     const investmentForm = useForm({
         symbol: '',
         name: '',
@@ -587,10 +610,10 @@ export default function Index({
 
             <section aria-labelledby="investments-heading" className="ui-card mt-6 p-6">
                 <h2 id="investments-heading" className="text-base font-semibold">
-                    Portofolio Investasi ({investmentPortfolio.length})
+                    {t('wealth.investments', activeLocale)} ({investmentPortfolio.length})
                 </h2>
                 <p className="mt-0.5 text-xs ui-muted">
-                    Harga pasar tidak pernah dikarang. Valuasi belum dihitung sampai harga manual/impor diisi.
+                    {t('wealth.investments_hint', activeLocale)}
                 </p>
 
                 <form onSubmit={submitInvestment} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-6">
@@ -637,7 +660,7 @@ export default function Index({
                         className="ui-input tabular-nums"
                     />
                     <button type="submit" disabled={investmentForm.processing} className="ui-btn-primary text-xs">
-                        Catat investasi
+                        {t('wealth.record_investment', activeLocale)}
                     </button>
                 </form>
 
@@ -652,7 +675,9 @@ export default function Index({
                                     <th className="py-2 pr-3">Harga Terakhir</th>
                                     <th className="py-2 pr-3">Realized P/L</th>
                                     <th className="py-2 pr-3">Unrealized P/L</th>
-                                    <th className="py-2">Dividen</th>
+                                    <th className="py-2 pr-3">Dividen</th>
+                                    <th className="py-2 pr-3">{t('wealth.total_return', activeLocale)}</th>
+                                    <th className="py-2 text-right">{t('common.update', activeLocale)}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-stone-200 dark:divide-zinc-800">
@@ -662,11 +687,60 @@ export default function Index({
                                         <td className="py-2 pr-3 tabular-nums">{h.units}</td>
                                         <td className="py-2 pr-3 tabular-nums">{h.avg_cost}</td>
                                         <td className="py-2 pr-3 tabular-nums">
-                                            {h.latest_price ? `${h.latest_price} (${h.price_source ?? 'manual'})` : 'Belum ada harga'}
+                                            {h.latest_price
+                                                ? `${h.latest_price} (${h.price_source ?? 'manual'}${h.latest_price_date ? ` · ${h.latest_price_date}` : ''})`
+                                                : t('wealth.price_missing', activeLocale)}
                                         </td>
                                         <td className="py-2 pr-3 tabular-nums">{h.realized_gain_loss}</td>
                                         <td className="py-2 pr-3 tabular-nums">{h.unrealized_gain_loss ?? '—'}</td>
-                                        <td className="py-2 tabular-nums">{h.total_dividends}</td>
+                                        <td className="py-2 pr-3 tabular-nums">{h.total_dividends}</td>
+                                        <td className="py-2 pr-3 tabular-nums font-medium">{h.total_return ?? '—'}</td>
+                                        <td className="py-2 text-right">
+                                            {editingPriceId === h.id ? (
+                                                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                                    <input
+                                                        type="text"
+                                                        inputMode="decimal"
+                                                        placeholder="Harga"
+                                                        value={priceInput}
+                                                        onChange={(e) => setPriceInput(e.target.value)}
+                                                        className="ui-input h-8 w-24 text-xs tabular-nums"
+                                                    />
+                                                    <input
+                                                        type="date"
+                                                        value={priceDate}
+                                                        onChange={(e) => setPriceDate(e.target.value)}
+                                                        className="ui-input h-8 text-xs"
+                                                    />
+                                                    <select
+                                                        value={priceSource}
+                                                        onChange={(e) => setPriceSource(e.target.value as 'manual' | 'imported')}
+                                                        className="ui-select h-8 text-xs"
+                                                    >
+                                                        <option value="manual">manual</option>
+                                                        <option value="imported">imported</option>
+                                                    </select>
+                                                    <button type="button" onClick={() => submitPriceUpdate(h.id)} className="ui-btn-primary h-8 px-2 text-xs">
+                                                        {t('common.save', activeLocale)}
+                                                    </button>
+                                                    <button type="button" onClick={() => setEditingPriceId(null)} className="ui-btn-secondary h-8 px-2 text-xs">
+                                                        {t('common.cancel', activeLocale)}
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setEditingPriceId(h.id);
+                                                        setPriceInput(h.latest_price ?? '');
+                                                        setPriceDate(h.latest_price_date ?? todayUtc);
+                                                    }}
+                                                    className="ui-btn-secondary h-8 px-2.5 text-xs"
+                                                >
+                                                    {t('wealth.update_price', activeLocale)}
+                                                </button>
+                                            )}
+                                        </td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -677,7 +751,7 @@ export default function Index({
                 {investmentTransactions.length > 0 && (
                     <div className="mt-5 border-t border-stone-200 pt-4 dark:border-zinc-800">
                         <h3 className="text-xs font-semibold uppercase tracking-wide ui-muted">
-                            Riwayat Transaksi Investasi ({investmentTransactions.length})
+                            {t('wealth.tx_history', activeLocale)} ({investmentTransactions.length})
                         </h3>
                         <ul className="mt-2 divide-y divide-stone-200 text-xs dark:divide-zinc-800">
                             {investmentTransactions.map((tx) => (

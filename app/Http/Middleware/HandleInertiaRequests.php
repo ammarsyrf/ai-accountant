@@ -60,6 +60,10 @@ class HandleInertiaRequests extends Middleware
             'googleAuthAvailable' => fn (): bool => (string) config('services.gmail.client_id') !== ''
                 && (string) config('services.gmail.client_secret') !== '',
             'googleRedirectUri' => fn (): string => route('auth.google.callback'),
+            'baseCurrency' => fn (): string => $request->user()
+                ? (string) (($request->user()->preferences['base_currency'] ?? null) ?: config('accountant.base_currency', 'IDR'))
+                : (string) config('accountant.base_currency', 'IDR'),
+            'supportedCurrencies' => fn (): array => array_values((array) config('ai.supported_currencies', ['IDR', 'USD'])),
         ];
     }
 }

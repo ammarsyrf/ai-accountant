@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatMoney, normalizeLocale, t } from '../i18n';
+import { formatDate, formatMoney, normalizeLocale, t, TRANSLATION_KEYS } from '../i18n';
 
 describe('i18n helpers', () => {
     it('defaults to Indonesian and translates all navigation keys to English', () => {
@@ -37,5 +37,16 @@ describe('i18n helpers', () => {
         expect(formatMoney('25.5', 'USD', 'en')).toContain('25.50');
         expect(formatDate('2026-12-25', 'id')).toBe('25/12/2026');
         expect(formatDate('2026-12-25', 'en')).toBe('12/25/2026');
+    });
+
+    it('maintains 100% key parity between Indonesian and English dictionaries', () => {
+        const idSorted = [...TRANSLATION_KEYS.id].sort();
+        const enSorted = [...TRANSLATION_KEYS.en].sort();
+        expect(enSorted).toEqual(idSorted);
+
+        for (const key of idSorted) {
+            expect(t(key, 'id').trim().length).toBeGreaterThan(0);
+            expect(t(key, 'en').trim().length).toBeGreaterThan(0);
+        }
     });
 });
