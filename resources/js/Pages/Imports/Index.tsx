@@ -1,5 +1,7 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
+import { t } from '@/lib/i18n';
+import type { SharedInertiaProps } from '@/types/identity';
 import type { ImportAccountOption, ImportBatchDto } from '@/types/imports';
 
 export interface ImportsPageProps {
@@ -8,6 +10,7 @@ export interface ImportsPageProps {
 }
 
 export default function Index({ batches, accounts }: ImportsPageProps) {
+    const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
     const uploadForm = useForm<{
         source_account_id: string;
         opening_balance_amount: string;
@@ -41,8 +44,8 @@ export default function Index({ batches, accounts }: ImportsPageProps) {
     };
 
     return (
-        <AppLayout title="Impor Mutasi" subtitle="Unggah mutasi CSV/XLSX dari bank, e-wallet, atau investasi tanpa duplikasi">
-            <Head title="Impor Mutasi CSV / XLSX" />
+        <AppLayout title={t('imports.title', activeLocale)} subtitle={t('imports.subtitle', activeLocale)}>
+            <Head title={t('imports.title', activeLocale)} />
 
             <h1 className="sr-only">Impor mutasi CSV/XLSX dan saldo awal</h1>
 

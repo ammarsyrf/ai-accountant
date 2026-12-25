@@ -1,6 +1,8 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
+import { t } from '@/lib/i18n';
+import type { SharedInertiaProps } from '@/types/identity';
 import type { DashboardReportDto, ExpenseAnalyticsDto } from '@/types/reports';
 
 export interface ReportsPageProps {
@@ -10,6 +12,7 @@ export interface ReportsPageProps {
 }
 
 export default function Index({ report, expenses, transactionSummary }: ReportsPageProps) {
+    const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
     const [fromDate, setFromDate] = useState(report.period.from_date);
     const [toDate, setToDate] = useState(report.period.to_date);
     const [activeTab, setActiveTab] = useState<'all' | 'pnl' | 'balance-sheet' | 'cashflow'>('all');
@@ -23,8 +26,8 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
     const txNetNum = Number(transactionSummary.net);
 
     return (
-        <AppLayout title="Laporan Keuangan" subtitle="Ringkasan aktivitas transaksi dan laporan akuntansi periode terpilih">
-            <Head title="Laporan Keuangan" />
+        <AppLayout title={t('reports.title', activeLocale)} subtitle={t('reports.subtitle', activeLocale)}>
+            <Head title={t('reports.title', activeLocale)} />
 
             <h1 className="sr-only">Laporan keuangan</h1>
 

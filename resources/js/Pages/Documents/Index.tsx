@@ -1,5 +1,7 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
+import { t } from '@/lib/i18n';
+import type { SharedInertiaProps } from '@/types/identity';
 import type { DocumentItem } from '@/types/documents';
 
 export interface DocumentsPageProps {
@@ -8,6 +10,7 @@ export interface DocumentsPageProps {
 }
 
 export default function Index({ documents, documentTypes }: DocumentsPageProps) {
+    const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
     const uploadForm = useForm<{
         file: File | null;
         document_type: string;
@@ -45,8 +48,8 @@ export default function Index({ documents, documentTypes }: DocumentsPageProps) 
     };
 
     return (
-        <AppLayout title="Dokumen Keuangan" subtitle="Unggah PDF, CSV, atau foto struk pada penyimpanan privat">
-            <Head title="Dokumen" />
+        <AppLayout title={t('documents.title', activeLocale)} subtitle={t('documents.subtitle', activeLocale)}>
+            <Head title={t('documents.title', activeLocale)} />
 
             <h1 className="sr-only">Dokumen keuangan privat</h1>
 
