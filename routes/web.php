@@ -92,6 +92,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/planning', [PlanningWorkspaceController::class, 'index'])->name('planning.index');
     Route::post('/planning/budgets', [PlanningWorkspaceController::class, 'storeBudget'])->name('planning.budgets.store');
     Route::post('/planning/goals', [PlanningWorkspaceController::class, 'storeGoal'])->name('planning.goals.store');
+    Route::post('/planning/rules', [\App\Http\Controllers\Web\Planning\UserRuleController::class, 'store'])->name('planning.rules.store');
+    Route::put('/planning/rules/{ruleId}', [\App\Http\Controllers\Web\Planning\UserRuleController::class, 'update'])->name('planning.rules.update');
+    Route::delete('/planning/rules/{ruleId}', [\App\Http\Controllers\Web\Planning\UserRuleController::class, 'destroy'])->name('planning.rules.destroy');
 
     Route::get('/assistant', [AssistantWorkspaceController::class, 'index'])->name('assistant.index');
     Route::post('/assistant/ask', [AssistantWorkspaceController::class, 'ask'])->name('assistant.ask');
