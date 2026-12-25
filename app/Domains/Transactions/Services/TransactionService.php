@@ -56,15 +56,13 @@ final class TransactionService
             $destAccount = $this->resolveOwnedAccount($owner, $data['destination_financial_account_id'] ?? null);
 
             $isEmailTransfer = $type === TransactionType::Transfer
-                && ($data['source_type'] ?? null) === 'email_message'
-                && ! $sourceAccount instanceof FinancialAccount
-                && ! $destAccount instanceof FinancialAccount;
+                && ($data['source_type'] ?? null) === 'email_message';
 
-            if ($type === TransactionType::Transfer && ! $isEmailTransfer) {
-                if (! $sourceAccount instanceof FinancialAccount || ! $destAccount instanceof FinancialAccount) {
+            if ($type === TransactionType::Transfer) {
+                if (! $isEmailTransfer && (! $sourceAccount instanceof FinancialAccount || ! $destAccount instanceof FinancialAccount)) {
                     throw new LedgerException('Transfers require both source and destination financial accounts.');
                 }
-                if ($sourceAccount->id === $destAccount->id) {
+                if ($sourceAccount instanceof FinancialAccount && $destAccount instanceof FinancialAccount && $sourceAccount->id === $destAccount->id) {
                     throw new LedgerException('Source and destination accounts must be different.');
                 }
             }

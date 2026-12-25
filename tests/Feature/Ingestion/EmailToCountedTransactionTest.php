@@ -143,3 +143,31 @@ it('counts confirmed and posted transactions but ignores candidates and excluded
         \App\Domains\Transactions\Models\Transaction::query()->forOwner($owner)->counted()->count(),
     )->toBe(2);
 });
+
+it('saves an email transfer when only the source financial account is matched', function (): void {
+    $owner = User::factory()->create();
+    $accounts = app(\App\Domains\Transactions\Services\FinancialAccountService::class);
+    $txns = app(TransactionService::class);
+
+    $bca = $accounts->create($owner, [
+        'name' => 'BCA',
+        'account_type' => \App\Domains\Transactions\Enums\FinancialAccountType::Bank,
+    ]);
+
+    $txn = $txns->createManual($owner, [
+        'transaction_type' => TransactionType::Transfer,
+        'transaction_date' => '2026-12-25',
+        'description' => 'Pindah ke Poket Jajan',
+        'amount' => '13785.00',
+        'financial_account_id' => $bca->id,
+        'external_reference' => '9527120261225135257736TPK0022280341',
+        'status' => TransactionStatus::Confirmed,
+        'auto_post' => false,
+        'source_type' => 'email_message',
+    ]);
+
+    expect($txn->transaction_type)->toBe(TransactionType::Transfer)
+        ->and($txn->financial_account_id)->toBe($bca->id)
+        ->and($txn->destination_financial_account_id)->toBeNull()
+        ->and($txn->amount)->toBe('13785.00');
+});
