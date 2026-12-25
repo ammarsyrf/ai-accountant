@@ -109,8 +109,10 @@ final class SenderRegistrySeeder extends Seeder
             ],
         ];
 
+        // Initial seed knowledge only — NEVER an allowlist or overwrite gate.
+        // Using firstOrCreate guarantees dynamic discoveries and user/system updates survive re-seeding.
         foreach ($senders as $sender) {
-            SenderRegistry::query()->updateOrCreate(
+            SenderRegistry::query()->firstOrCreate(
                 ['slug' => $sender['slug']],
                 $sender,
             );

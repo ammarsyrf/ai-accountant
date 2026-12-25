@@ -15,12 +15,12 @@ use Illuminate\Support\Str;
 final class EmailAccountResolver
 {
     /**
-     * Known brand display-name overrides. This is a convenience map, NOT an allowlist;
-     * unknown financial providers are discovered dynamically and persisted to SenderRegistry.
+     * Convenience display-name overrides for common initial providers when the registry
+     * table has not been seeded yet. Never a required list or processing boundary.
      *
      * @var list<array{patterns: list<string>, name: string, institution: string, type: FinancialAccountType}>
      */
-    private const KNOWN_PROVIDERS = [
+    private const INITIAL_DISPLAY_MAP = [
         ['patterns' => ['bca.co.id', 'klikbca.com'], 'name' => 'BCA', 'institution' => 'Bank Central Asia', 'type' => FinancialAccountType::Bank],
         ['patterns' => ['jago.com'], 'name' => 'Bank Jago', 'institution' => 'Bank Jago', 'type' => FinancialAccountType::Bank],
         ['patterns' => ['seabank.co.id'], 'name' => 'SeaBank', 'institution' => 'SeaBank Indonesia', 'type' => FinancialAccountType::Bank],
@@ -43,7 +43,7 @@ final class EmailAccountResolver
     ];
 
     /**
-     * Generic personal webmail domains should never become discovered financial providers.
+     * Personal webmail domains are never treated as financial institutions.
      *
      * @var list<string>
      */
@@ -69,10 +69,14 @@ final class EmailAccountResolver
             return null;
         }
 
-        $senderLower = strtolower($rawSender);
+        $domain = $this->extractSenderDomain($rawSender);
+        if ($domain === null || in_array($domain, self::IGNORED_WEBMAIL_DOMAINS, true)) {
+            return null;
+        }
 
-        // 1. Known brand fast-path.
-        foreach (self::KNOWN_PROVIDERS as $def) {
+        // 1. Display-name compatibility fast-path for core initial brands.
+        $senderLower = strtolower($rawSender);
+        foreach (self::INITIAL_DISPLAY_MAP as $def) {
             foreach ($def['patterns'] as $pattern) {
                 if (str_contains($senderLower, $pattern)) {
                     return $this->findOrCreateAccount($owner, $def['name'], $def['institution'], $def['type']);
@@ -80,19 +84,62 @@ final class EmailAccountResolver
             }
         }
 
-        // 2. Universal dynamic discovery for any unseen bank, e-wallet, fintech, broker, or platform.
-        $domain = $this->extractSenderDomain($rawSender);
-        if ($domain === null || in_array($domain, self::IGNORED_WEBMAIL_DOMAINS, true)) {
-            return null;
+        // 2. Known Registry Lookup (adaptive knowledge stored in sender_registry table).
+        $registryMatch = $this->lookupInRegistry($domain);
+        if ($registryMatch instanceof SenderRegistry) {
+            $type = $this->typeFromRegistryKind($registryMatch->kind);
+
+            return $this->findOrCreateAccount($owner, $registryMatch->name, $registryMatch->name, $type);
         }
 
+        // 3. Dynamic Sender Discovery using sender, domain, display name, subject, snippet, and body.
         $rootDomain = $this->normalizeRootDomain($domain);
         $name = $this->deriveProviderName($rawSender, $rootDomain);
-        $type = $this->classifyProviderType($rawSender, $rootDomain, (string) ($message->subject ?? ''));
+        $signals = implode(' ', array_filter([
+            $rawSender,
+            $rootDomain,
+            (string) ($message->subject ?? ''),
+            (string) ($message->snippet ?? ''),
+            mb_substr((string) ($message->body_encrypted ?? ''), 0, 2000),
+        ]));
+        $type = $this->classifyProviderType($signals);
 
         $this->persistDiscoveredProvider($name, $rootDomain, $type);
 
         return $this->findOrCreateAccount($owner, $name, $name, $type);
+    }
+
+    private function lookupInRegistry(string $domain): ?SenderRegistry
+    {
+        $entries = SenderRegistry::query()
+            ->where('is_active', true)
+            ->orderByDesc('id')
+            ->get();
+
+        foreach ($entries as $entry) {
+            foreach ((array) ($entry->from_patterns ?? []) as $pattern) {
+                $pattern = strtolower(trim((string) $pattern));
+                if ($pattern === '') {
+                    continue;
+                }
+
+                if ($domain === $pattern || str_ends_with($domain, '.'.$pattern)) {
+                    return $entry;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function typeFromRegistryKind(string $kind): FinancialAccountType
+    {
+        return match (strtolower(trim($kind))) {
+            'ewallet', 'wallet' => FinancialAccountType::EWallet,
+            'investment', 'broker' => FinancialAccountType::Investment,
+            'card', 'credit_card' => FinancialAccountType::Card,
+            default => FinancialAccountType::Bank,
+        };
     }
 
     private function findOrCreateAccount(
@@ -195,11 +242,11 @@ final class EmailAccountResolver
         return mb_substr(ucwords($label), 0, 60);
     }
 
-    private function classifyProviderType(string $rawSender, string $rootDomain, string $subject): FinancialAccountType
+    private function classifyProviderType(string $signals): FinancialAccountType
     {
-        $haystack = strtolower($rawSender.' '.$rootDomain.' '.$subject);
+        $haystack = strtolower($signals);
 
-        if (preg_match('/(invest|broker|securit|trade|trading|stock|equity|fund|capital|wealth|crypto|exchange|dividend|redemption)/i', $haystack) === 1) {
+        if (preg_match('/(invest|broker|securit|trade|trading|stock|equity|fund|capital|wealth|crypto|exchange|dividend|redemption|mutual fund|reksa dana)/i', $haystack) === 1) {
             return FinancialAccountType::Investment;
         }
 

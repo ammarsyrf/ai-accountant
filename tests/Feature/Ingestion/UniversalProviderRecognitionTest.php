@@ -14,8 +14,11 @@ use App\Domains\Integrations\Models\ConnectedAccount;
 use App\Domains\Transactions\Enums\FinancialAccountType;
 use App\Domains\Transactions\Models\FinancialAccount;
 use App\Models\User;
+use Database\Seeders\SenderRegistrySeeder;
 
-it('accepts, dynamically classifies, and persists completely unseen financial providers without manual registration', function (): void {
+it('preserves dynamic discoveries when SenderRegistrySeeder is re-run and recognizes unseen global providers', function (): void {
+    $this->seed(SenderRegistrySeeder::class);
+
     $filter = app(EmailRelevanceFilter::class);
     $resolver = app(EmailAccountResolver::class);
     $user = User::factory()->create();
@@ -28,7 +31,18 @@ it('accepts, dynamically classifies, and persists completely unseen financial pr
         'status' => ConnectionStatus::Active,
     ]);
 
-    // 1. Unregistered global digital wallet (never in any static list or seeder).
+    // 1. Existing known provider (BCA) keeps working.
+    $bcaMsg = SourceMessage::query()->create([
+        'connected_account_id' => $connected->id,
+        'external_message_id' => 'known-bca-1',
+        'sender' => 'BCA <bca@bca.co.id>',
+        'subject' => 'Internet Transaction Journal',
+        'payload_hash' => hash('sha256', 'known-bca-1'),
+        'processing_status' => SourceMessageStatus::Queued,
+    ]);
+    expect($resolver->resolveForMessage($user, $bcaMsg)?->name)->toBe('BCA');
+
+    // 2. Unregistered global digital wallet (never in any static list or seeder).
     $unseenWallet = new FetchedEmailMessage(
         externalMessageId: 'unseen-wallet-1',
         threadId: null,
@@ -59,43 +73,38 @@ it('accepts, dynamically classifies, and persists completely unseen financial pr
         ->and($walletAccount?->account_type)->toBe(FinancialAccountType::EWallet)
         ->and(SenderRegistry::query()->where('slug', 'novapay-globalio')->exists())->toBeTrue();
 
-    // 2. Unregistered international investment broker (never registered anywhere).
-    $unseenBroker = new FetchedEmailMessage(
-        externalMessageId: 'unseen-broker-1',
-        threadId: null,
-        sender: 'Apex Securities <statements@apexsecurities.co.uk>',
-        subject: 'Dividend Statement',
-        receivedAt: null,
-        snippet: 'Dividend credited: GBP 120.00.',
-        attachments: [],
-        body: 'Your account received a dividend payment of GBP 120.00.',
-    );
-
-    expect($filter->isRelevant($unseenBroker))->toBeTrue();
-
-    $brokerMsg = SourceMessage::query()->create([
+    // 3. Unregistered broker classified from body signal only (not in sender/domain/subject).
+    $bodySignalMsg = SourceMessage::query()->create([
         'connected_account_id' => $connected->id,
-        'external_message_id' => $unseenBroker->externalMessageId,
-        'sender' => $unseenBroker->sender,
-        'subject' => $unseenBroker->subject,
-        'snippet' => $unseenBroker->snippet,
-        'body_encrypted' => $unseenBroker->body,
-        'payload_hash' => $unseenBroker->payloadHash(),
+        'external_message_id' => 'unseen-body-1',
+        'sender' => 'Atlas Portal <alerts@atlas-portal.eu>',
+        'subject' => 'Activity Confirmation',
+        'snippet' => 'Confirmed EUR 120.00.',
+        'body_encrypted' => 'Your mutual fund redemption of EUR 120.00 has settled.',
+        'payload_hash' => hash('sha256', 'unseen-body-1'),
         'processing_status' => SourceMessageStatus::Queued,
     ]);
 
-    $brokerAccount = $resolver->resolveForMessage($user, $brokerMsg);
-    expect($brokerAccount)->not->toBeNull()
-        ->and($brokerAccount?->name)->toBe('Apex Securities')
-        ->and($brokerAccount?->account_type)->toBe(FinancialAccountType::Investment)
-        ->and(SenderRegistry::query()->where('slug', 'apexsecuritiescouk')->exists())->toBeTrue();
+    $atlasAccount = $resolver->resolveForMessage($user, $bodySignalMsg);
+    expect($atlasAccount)->not->toBeNull()
+        ->and($atlasAccount?->name)->toBe('Atlas Portal')
+        ->and($atlasAccount?->account_type)->toBe(FinancialAccountType::Investment)
+        ->and(SenderRegistry::query()->where('slug', 'atlas-portaleu')->exists())->toBeTrue();
 
-    // 3. Re-running discovery reuses the same account and SenderRegistry row (idempotent).
+    // 4. Re-running SenderRegistrySeeder must NOT overwrite or delete discovered providers.
+    SenderRegistry::query()->where('slug', 'bca')->update(['name' => 'BCA Custom Knowledge']);
+    $this->seed(SenderRegistrySeeder::class);
+
+    expect(SenderRegistry::query()->where('slug', 'novapay-globalio')->exists())->toBeTrue()
+        ->and(SenderRegistry::query()->where('slug', 'atlas-portaleu')->exists())->toBeTrue()
+        ->and(SenderRegistry::query()->where('slug', 'bca')->value('name'))->toBe('BCA Custom Knowledge');
+
+    // 5. Re-running discovery reuses the same accounts (no duplicates).
     $reused = $resolver->resolveForMessage($user, $walletMsg);
     expect($reused?->id)->toBe($walletAccount?->id)
-        ->and(FinancialAccount::query()->forOwner($user)->count())->toBe(2);
+        ->and(FinancialAccount::query()->forOwner($user)->count())->toBe(3);
 
-    // 4. Non-financial spam/spoof without explicit monetary transaction evidence is still rejected.
+    // 6. Non-financial emails and spoofed domains without monetary evidence remain rejected.
     $spam = new FetchedEmailMessage(
         externalMessageId: 'spam-1',
         threadId: null,
@@ -105,6 +114,16 @@ it('accepts, dynamically classifies, and persists completely unseen financial pr
         snippet: 'Click here to verify your order.',
         attachments: [],
     );
+    $personal = new FetchedEmailMessage(
+        externalMessageId: 'personal-1',
+        threadId: null,
+        sender: 'Friend <friend@example.net>',
+        subject: 'Weekend trip photos',
+        receivedAt: null,
+        snippet: 'Here are the pictures from Bandung.',
+        attachments: [],
+    );
 
-    expect($filter->isRelevant($spam))->toBeFalse();
+    expect($filter->isRelevant($spam))->toBeFalse()
+        ->and($filter->isRelevant($personal))->toBeFalse();
 });
