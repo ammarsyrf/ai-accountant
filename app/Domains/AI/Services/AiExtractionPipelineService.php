@@ -91,7 +91,7 @@ final class AiExtractionPipelineService
 
         // Without AI, an unrecognised email (promo, newsletter, notice) must not
         // become a transaction from whatever "Rp" figure the regex fallback finds.
-        if (! ((bool) config('ai.enabled', false) && (string) config('ai.gemini.api_key', '') !== '')) {
+        if (! $this->isAiConfigured()) {
             return ExtractionResult::query()->create([
                 'user_id' => $owner->id,
                 'source_message_id' => $message->id,
@@ -119,6 +119,21 @@ final class AiExtractionPipelineService
             feature: 'email_extraction',
             request: $request,
         );
+    }
+
+    private function isAiConfigured(): bool
+    {
+        if (! (bool) config('ai.enabled', false)) {
+            return false;
+        }
+
+        if (trim((string) config('ai.gemini.api_key', '')) !== '') {
+            return true;
+        }
+
+        return (bool) config('ai.fallback.enabled', true)
+            && trim((string) config('ai.fallback.api_key', '')) !== ''
+            && trim((string) config('ai.fallback.base_url', '')) !== '';
     }
 
     /**
@@ -176,8 +191,7 @@ final class AiExtractionPipelineService
             ? $this->redactSecrets($trimmed)
             : $trimmed;
 
-        $aiEnabled = (bool) config('ai.enabled', false)
-            && (string) config('ai.gemini.api_key', '') !== '';
+        $aiEnabled = $this->isAiConfigured();
 
         if (! $aiEnabled) {
             return $this->runFallbackOrSkip($owner, $documentId, $sourceMessageId, $text, 'AI_DISABLED', 'AI extraction is disabled.', $request);

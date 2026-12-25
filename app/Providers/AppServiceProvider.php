@@ -13,7 +13,9 @@ use App\Domains\Accounting\Policies\JournalEntryPolicy;
 use App\Domains\AI\Contracts\AiProviderContract;
 use App\Domains\AI\Models\ExtractionResult;
 use App\Domains\AI\Policies\ExtractionResultPolicy;
+use App\Domains\AI\Providers\FallbackAiProvider;
 use App\Domains\AI\Providers\GeminiProvider;
+use App\Domains\AI\Providers\OpenAiCompatibleProvider;
 use App\Domains\Assistant\Models\AiConversation;
 use App\Domains\Assistant\Policies\AiConversationPolicy;
 use App\Domains\Documents\Contracts\OcrEngineContract;
@@ -63,7 +65,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(OcrEngineContract::class, TesseractOcrEngine::class);
-        $this->app->bind(AiProviderContract::class, GeminiProvider::class);
+        $this->app->bind(AiProviderContract::class, static fn (): AiProviderContract => new FallbackAiProvider(
+            new GeminiProvider,
+            new OpenAiCompatibleProvider,
+        ));
 
         $this->app->singleton(ParserPipeline::class, static fn (): ParserPipeline => new ParserPipeline([
             // Sender-specific parsers first; generic ones only catch the rest.

@@ -19,6 +19,16 @@ return [
         'chunk_overlap_lines' => (int) env('AI_CHUNK_OVERLAP_LINES', 3),
     ],
 
+    // OpenAI-compatible fallback (OpenRouter, 9Router, Groq, etc.) used when Gemini hits 429/5xx/timeout.
+    'fallback' => [
+        'enabled' => filter_var(env('AI_FALLBACK_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'provider' => env('AI_FALLBACK_PROVIDER', 'openrouter'),
+        'api_key' => env('AI_FALLBACK_API_KEY', env('OPENROUTER_API_KEY')),
+        'base_url' => env('AI_FALLBACK_BASE_URL', 'https://openrouter.ai/api/v1'),
+        'model' => env('AI_FALLBACK_MODEL', 'openai/gpt-4o-mini'),
+        'timeout_seconds' => (int) env('AI_FALLBACK_TIMEOUT_SECONDS', 30),
+    ],
+
     'budget' => [
         'daily_request_limit' => (int) env('AI_DAILY_REQUEST_LIMIT', 500),
         'daily_token_limit' => (int) env('AI_DAILY_TOKEN_LIMIT', 250000),
