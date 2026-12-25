@@ -53,7 +53,7 @@ final class GeminiProvider implements AiProviderContract
         $userPrompt = json_encode([
             'context' => $context,
             'untrusted_document' => $untrustedText,
-        ], JSON_THROW_ON_ERROR);
+        ], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE);
 
         $url = "{$baseUrl}/models/{$model}:generateContent";
 
