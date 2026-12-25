@@ -85,10 +85,12 @@ test('Phase 3: SenderRegistrySeeder seeds active senders and GmailMessageFetcher
     });
 });
 
-test('Phase 3: email sync command is scheduled every ten minutes', function (): void {
+test('Phase 3: email sync command is scheduled every minute with overlap protection', function (): void {
     $events = app(Schedule::class)->events();
     $syncEvent = collect($events)->first(fn ($event): bool => str_contains((string) $event->command, 'accountant:sync-emails'));
 
     expect($syncEvent)->not->toBeNull()
-        ->and($syncEvent->expression)->toBe('*/10 * * * *');
+        ->and($syncEvent->expression)->toBe('* * * * *')
+        ->and($syncEvent->withoutOverlapping)->toBeTrue()
+        ->and($syncEvent->expiresAt)->toBe(2);
 });
