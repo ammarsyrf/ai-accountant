@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Doughnut, Line } from 'react-chartjs-2';
 import TransactionIcon from '@/Components/TransactionIcon';
 import AppLayout from '@/Layouts/AppLayout';
-import { amountPrefix, amountToneClass, formatCompactIdr, labelAccountType, labelStatus, labelType } from '@/lib/format';
+import { amountPrefix, amountToneClass, formatCompactIdr, labelAccountType, labelStatus } from '@/lib/format';
 import { maskAmount, useHideAmounts } from '@/lib/privacy';
 import { useTheme } from '@/lib/theme';
 import type { AuditLogItem, SharedInertiaProps } from '@/types/identity';
