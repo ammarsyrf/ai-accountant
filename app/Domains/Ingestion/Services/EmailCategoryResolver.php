@@ -13,12 +13,13 @@ final class EmailCategoryResolver
     /** Keyword => owner category name. First match wins, so specific beats generic. */
     private const RULES = [
         '/\b(spbu|pertamina|shell|goride|gocar|grabcar|grabbike|grab|gojek|kai|krl|mrt|transjakarta|parkir|tol)\b/i' => 'Transport',
-        '/(food|resto|warkop|warung|kopi|coffee|bakso|mie|ayam|sate|cafe|kantin|kebab|makanan|minuma|madura|alfamart|indomaret|alfamidi|superindo|hypermart|lawson|family ?mart|roti|bakery|martabak|seblak)/i' => 'Food & Groceries',
-        '/(netflix|spotify|youtube|google|apple|steam|disney|vidio|icloud|chatgpt|openai|qiospay|domainesia|tix ?id|pulsa|paket data|telkomsel|indosat|smartfren)/i' => 'Subscriptions & Digital',
+        '/(food|resto|warkop|warung|kopi|coffee|bakso|mie|ayam|sate|cafe|kantin|kebab|katsu|kentang|sushi|ramen|nasi|burger|pizza|bento|dimsum|makanan|minuma|madura|alfamart|indomaret|alfamidi|superindo|hypermart|lawson|family ?mart|roti|bakery|martabak|seblak)/i' => 'Food & Groceries',
+        '/(xxi|cgv|cinepolis|bioskop|minimania|wisata|dufan|ancol)/i' => 'Entertainment',
+        '/(netflix|spotify|youtube|google|apple|steam|disney|vidio|icloud|chatgpt|openai|claude|anthropic|lynkid|qiospay|domainesia|tix ?id|pulsa|paket data|telkomsel|indosat|smartfren|digital)/i' => 'Subscriptions & Digital',
         '/\b(pln|listrik|pdam|indihome|biznet|bpjs|kost|sewa)\b/i' => 'Housing & Utilities',
         '/\b(biaya admin|admin fee|kredivo|spaylater|paylater|bunga|denda)\b/i' => 'Fees & Bank Charges',
         '/(top ?up|transfer ke|shopeepay|gopay|ovo|dana)/i' => 'Transfer & Top Up',
-        '/\b(shopee|tokopedia|lazada|blibli|tiktok)\b/i' => 'Shopping',
+        '/\b(shopee|tokopedia|lazada|blibli|tiktok|tk |toko|cell)\b/i' => 'Shopping',
     ];
 
     public function resolve(
@@ -30,13 +31,13 @@ final class EmailCategoryResolver
     ): ?int {
         $haystack = trim(($merchant ?? '').' '.($description ?? ''));
 
-        // Own-pocket moves stay type=transfer (never inflate expenses), but get a clear category label.
+        // Own-pocket moves stay type=transfer (never inflate expenses), always get a clear label.
         if ($type === TransactionType::Transfer) {
-            if ($haystack !== '' && preg_match('/\b(poket|pocket|kantong)\b/i', $haystack) === 1) {
-                return $this->find($owner, 'Pindah Poket', 'expense');
-            }
+            $name = ($haystack !== '' && preg_match('/\b(poket|pocket|kantong)\b/i', $haystack) === 1)
+                ? 'Pindah Poket'
+                : 'Transfer Internal';
 
-            return null;
+            return $this->find($owner, $name, 'expense');
         }
 
         if ($type === TransactionType::Income || $type === TransactionType::Refund) {
