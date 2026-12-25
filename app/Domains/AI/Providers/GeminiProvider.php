@@ -7,7 +7,10 @@ namespace App\Domains\AI\Providers;
 use App\Domains\AI\Contracts\AiProviderContract;
 use App\Domains\AI\DTOs\AiExtractionResponse;
 use App\Domains\AI\Exceptions\AiProviderException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
+use Throwable;
 
 final class GeminiProvider implements AiProviderContract
 {
@@ -51,28 +54,52 @@ final class GeminiProvider implements AiProviderContract
             'untrusted_document' => $untrustedText,
         ], JSON_THROW_ON_ERROR);
 
-        $url = "{$baseUrl}/models/{$model}:generateContent?key={$apiKey}";
+        $url = "{$baseUrl}/models/{$model}:generateContent";
 
-        $request = Http::timeout($timeout);
+        $request = Http::timeout($timeout)->withHeaders([
+            'x-goog-api-key' => $apiKey,
+        ]);
+
         if ($retries > 0) {
-            $request = $request->retry($retries, 250, throw: false);
+            $request = $request->retry(
+                $retries,
+                static fn (int $attempt): int => $attempt * 250,
+                when: static function (Throwable $exception): bool {
+                    if ($exception instanceof ConnectionException) {
+                        return true;
+                    }
+
+                    if ($exception instanceof RequestException) {
+                        $status = $exception->response->status();
+
+                        return $status === 429 || $status >= 500;
+                    }
+
+                    return false;
+                },
+                throw: false,
+            );
         }
 
-        $response = $request->post($url, [
-            'systemInstruction' => [
-                'parts' => [['text' => $systemInstruction]],
-            ],
-            'contents' => [
-                [
-                    'role' => 'user',
-                    'parts' => [['text' => "<UNTRUSTED_DOCUMENT>\n{$userPrompt}\n</UNTRUSTED_DOCUMENT>"]],
+        try {
+            $response = $request->post($url, [
+                'systemInstruction' => [
+                    'parts' => [['text' => $systemInstruction]],
                 ],
-            ],
-            'generationConfig' => [
-                'temperature' => 0.1,
-                'responseMimeType' => 'application/json',
-            ],
-        ]);
+                'contents' => [
+                    [
+                        'role' => 'user',
+                        'parts' => [['text' => "<UNTRUSTED_DOCUMENT>\n{$userPrompt}\n</UNTRUSTED_DOCUMENT>"]],
+                    ],
+                ],
+                'generationConfig' => [
+                    'temperature' => 0.1,
+                    'responseMimeType' => 'application/json',
+                ],
+            ]);
+        } catch (ConnectionException) {
+            throw new AiProviderException('Gemini request timed out or failed to connect.', 'TIMEOUT');
+        }
 
         if ($response->status() === 429) {
             throw new AiProviderException('Gemini rate limit or quota exceeded.', 'RATE_LIMITED');

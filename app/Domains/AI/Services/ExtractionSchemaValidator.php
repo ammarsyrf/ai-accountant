@@ -139,6 +139,10 @@ final class ExtractionSchemaValidator
         }
 
         $currencyRaw = $payload['currency'] ?? null;
+        $trimmedRawCurrency = is_string($currencyRaw) ? strtoupper(trim($currencyRaw)) : '';
+        /** @var list<string> $ambiguousSymbols */
+        $ambiguousSymbols = config('ai.ambiguous_currency_symbols', ['¥', '$']);
+        $isAmbiguousCurrency = $trimmedRawCurrency !== '' && in_array($trimmedRawCurrency, $ambiguousSymbols, true);
         $currency = $this->normalizeCurrency($currencyRaw);
         /** @var list<string> $supportedCurrencies */
         $supportedCurrencies = config('ai.supported_currencies', ['IDR', 'USD']);
@@ -186,6 +190,8 @@ final class ExtractionSchemaValidator
                 'transaction_date' => is_string($date) ? $date : null,
                 'amount' => $amountNormalized,
                 'currency' => $currency ?? '',
+                'currency_ambiguous' => $isAmbiguousCurrency,
+                'raw_currency' => $trimmedRawCurrency !== '' ? $trimmedRawCurrency : null,
                 'description' => isset($payload['description']) && is_string($payload['description']) ? mb_substr($payload['description'], 0, 500) : null,
                 'payment_status' => is_string($paymentStatus) ? $paymentStatus : null,
                 'payment_method' => isset($payload['payment_method']) && is_string($payload['payment_method']) ? mb_substr($payload['payment_method'], 0, 64) : null,
@@ -220,12 +226,16 @@ final class ExtractionSchemaValidator
             '€' => 'EUR',
             '£' => 'GBP',
             '¥' => 'JPY',
+            'JP¥' => 'JPY',
+            'CN¥' => 'CNY',
+            'RMB' => 'CNY',
             'RM' => 'MYR',
             'A$' => 'AUD',
             '฿' => 'THB',
             'HK$' => 'HKD',
             'C$' => 'CAD',
-            'FR' => 'CHF',
+            'SFR' => 'CHF',
+            'SFR.' => 'CHF',
             '₩' => 'KRW',
         ]);
 

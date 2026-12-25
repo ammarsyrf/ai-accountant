@@ -184,3 +184,351 @@ it('validates all 14 supported currencies, normalizes symbols without float drif
     expect($invalid['valid'])->toBeFalse()
         ->and(implode(' ', $invalid['errors']))->toContain('ZZZ');
 });
+
+it('preserves same-day identical transactions without reference numbers (different balance_after and null balance_after)', function (): void {
+    config([
+        'ai.enabled' => true,
+        'ai.gemini.api_key' => 'test-key',
+        'ai.gemini.model' => 'gemini-2.5-flash',
+        'ai.gemini.max_retries' => 0,
+        'ai.gemini.chunk_max_chars' => 50000,
+    ]);
+
+    $rows = [
+        [
+            'transaction_type' => 'expense',
+            'transaction_date' => '2026-12-20',
+            'amount' => '25000.00',
+            'currency' => 'IDR',
+            'description' => 'Kopi Kenangan',
+            'reference_number' => null,
+            'balance_after' => '500000.00',
+            'confidence' => 0.92,
+        ],
+        [
+            'transaction_type' => 'expense',
+            'transaction_date' => '2026-12-20',
+            'amount' => '25000.00',
+            'currency' => 'IDR',
+            'description' => 'Kopi Kenangan',
+            'reference_number' => null,
+            'balance_after' => '475000.00',
+            'confidence' => 0.92,
+        ],
+        [
+            'transaction_type' => 'expense',
+            'transaction_date' => '2026-12-20',
+            'amount' => '15000.00',
+            'currency' => 'IDR',
+            'description' => 'Parkir',
+            'reference_number' => null,
+            'balance_after' => null,
+            'confidence' => 0.90,
+        ],
+        [
+            'transaction_type' => 'expense',
+            'transaction_date' => '2026-12-20',
+            'amount' => '15000.00',
+            'currency' => 'IDR',
+            'description' => 'Parkir',
+            'reference_number' => null,
+            'balance_after' => null,
+            'confidence' => 0.90,
+        ],
+    ];
+
+    Http::fake([
+        'https://generativelanguage.googleapis.com/*' => Http::response([
+            'candidates' => [[
+                'content' => [
+                    'parts' => [[
+                        'text' => json_encode(['transactions' => $rows], JSON_THROW_ON_ERROR),
+                    ]],
+                ],
+            ]],
+        ], 200),
+    ]);
+
+    $owner = User::factory()->create();
+    $doc = createStatementDoc($owner, 'Statement with duplicate-looking coffee and parking rows');
+
+    $result = app(AiExtractionPipelineService::class)->extractFromDocument($owner, $doc);
+
+    expect($result->validation_status)->toBe(ExtractionValidationStatus::Valid)
+        ->and($result->items)->toHaveCount(4);
+});
+
+it('is idempotent when extractFromDocument is retried after a complete valid extraction', function (): void {
+    config([
+        'ai.enabled' => true,
+        'ai.gemini.api_key' => 'test-key',
+        'ai.gemini.model' => 'gemini-2.5-flash',
+        'ai.gemini.max_retries' => 0,
+    ]);
+
+    $calls = 0;
+    Http::fake(function () use (&$calls) {
+        $calls++;
+
+        return Http::response([
+            'candidates' => [[
+                'content' => [
+                    'parts' => [[
+                        'text' => json_encode([
+                            'transactions' => [[
+                                'transaction_type' => 'expense',
+                                'transaction_date' => '2026-12-21',
+                                'amount' => '50000.00',
+                                'currency' => 'IDR',
+                                'description' => 'Single Row',
+                                'reference_number' => 'REF-IDEM-1',
+                                'confidence' => 0.95,
+                            ]],
+                        ], JSON_THROW_ON_ERROR),
+                    ]],
+                ],
+            ]],
+        ], 200);
+    });
+
+    $owner = User::factory()->create();
+    $doc = createStatementDoc($owner, 'Idempotent statement');
+    $pipeline = app(AiExtractionPipelineService::class);
+
+    $first = $pipeline->extractFromDocument($owner, $doc);
+    $second = $pipeline->extractFromDocument($owner, $doc);
+
+    expect($calls)->toBe(1)
+        ->and($second->id)->toBe($first->id)
+        ->and(\App\Domains\AI\Models\ExtractionResult::query()->where('document_id', $doc->id)->count())->toBe(1)
+        ->and(ExtractionItem::query()->where('extraction_result_id', $first->id)->count())->toBe(1);
+});
+
+it('re-extracts a source message whose previous extraction had PARTIAL_CHUNK_FAILURE', function (): void {
+    config([
+        'ai.enabled' => true,
+        'ai.gemini.api_key' => 'test-key',
+        'ai.gemini.model' => 'gemini-2.5-flash',
+        'ai.gemini.max_retries' => 0,
+    ]);
+
+    $owner = User::factory()->create();
+    $connected = \App\Domains\Integrations\Models\ConnectedAccount::query()->create([
+        'user_id' => $owner->id,
+        'provider' => \App\Domains\Integrations\Enums\IntegrationProvider::Gmail,
+        'display_name' => 'Owner Gmail',
+        'email_address' => 'owner@example.test',
+        'status' => \App\Domains\Integrations\Enums\ConnectionStatus::Active,
+    ]);
+
+    $message = \App\Domains\Ingestion\Models\SourceMessage::query()->create([
+        'connected_account_id' => $connected->id,
+        'external_message_id' => 'msg-partial-retry',
+        'sender' => 'alerts@unknown-bank.test',
+        'subject' => 'Monthly Statement',
+        'body_encrypted' => 'Statement details with two rows',
+        'payload_hash' => hash('sha256', 'msg-partial-retry'),
+        'processing_status' => \App\Domains\Ingestion\Enums\SourceMessageStatus::Queued,
+    ]);
+
+    $partialResult = \App\Domains\AI\Models\ExtractionResult::query()->create([
+        'user_id' => $owner->id,
+        'source_message_id' => $message->id,
+        'provider' => 'gemini',
+        'model' => 'gemini-2.5-flash',
+        'prompt_version' => 'v2',
+        'schema_version' => '2.0',
+        'validation_status' => ExtractionValidationStatus::Valid,
+        'error_code' => 'PARTIAL_CHUNK_FAILURE',
+        'processed_at' => now(),
+    ]);
+
+    ExtractionItem::query()->create([
+        'extraction_result_id' => $partialResult->id,
+        'user_id' => $owner->id,
+        'transaction_type' => 'expense',
+        'transaction_date' => '2026-12-20',
+        'amount' => '10000.00',
+        'currency' => 'IDR',
+        'validation_status' => 'valid',
+    ]);
+
+    $reExtractCalls = 0;
+    Http::fake(function () use (&$reExtractCalls) {
+        $reExtractCalls++;
+
+        return Http::response([
+            'candidates' => [[
+                'content' => [
+                    'parts' => [[
+                        'text' => json_encode([
+                            'transactions' => [[
+                                'transaction_type' => 'expense',
+                                'transaction_date' => '2026-12-20',
+                                'amount' => '10000.00',
+                                'currency' => 'IDR',
+                                'description' => 'Recovered Row',
+                                'reference_number' => 'REC-1',
+                                'confidence' => 0.95,
+                            ]],
+                        ], JSON_THROW_ON_ERROR),
+                    ]],
+                ],
+            ]],
+        ], 200);
+    });
+
+    $processed = app(\App\Domains\Ingestion\Services\EmailTransactionProcessor::class)->processQueuedForAccount($connected);
+
+    expect($processed)->toBe(1)
+        ->and($reExtractCalls)->toBe(1)
+        ->and(\App\Domains\AI\Models\ExtractionResult::query()->where('source_message_id', $message->id)->count())->toBe(2);
+});
+
+it('hardens GeminiProvider with header auth, TIMEOUT wrapping, and selective retries', function (): void {
+    config([
+        'ai.enabled' => true,
+        'ai.gemini.api_key' => 'secret-header-key',
+        'ai.gemini.model' => 'gemini-2.5-flash',
+        'ai.gemini.max_retries' => 2,
+        'ai.gemini.timeout_seconds' => 5,
+    ]);
+
+    $provider = new \App\Domains\AI\Providers\GeminiProvider();
+
+    // 1. Sends x-goog-api-key header, never ?key= in URL
+    $capturedUrl = null;
+    $capturedHeader = null;
+    Http::fake(function ($request) use (&$capturedUrl, &$capturedHeader) {
+        $capturedUrl = $request->url();
+        $capturedHeader = $request->header('x-goog-api-key');
+
+        return Http::response([
+            'candidates' => [[
+                'content' => ['parts' => [['text' => json_encode(['transactions' => []], JSON_THROW_ON_ERROR)]]],
+            ]],
+        ], 200);
+    });
+
+    $provider->extractStructured('empty doc');
+    expect($capturedUrl)->not->toContain('?key=')
+        ->and($capturedHeader)->toBe(['secret-header-key']);
+
+    // 2. Does NOT retry HTTP 400
+    Http::swap(new \Illuminate\Http\Client\Factory());
+    $attempts400 = 0;
+    Http::fake(function () use (&$attempts400) {
+        $attempts400++;
+
+        return Http::response(['error' => ['message' => 'bad request']], 400);
+    });
+    expect(fn () => $provider->extractStructured('bad'))
+        ->toThrow(\App\Domains\AI\Exceptions\AiProviderException::class);
+    expect($attempts400)->toBe(1);
+
+    // 3. Retries HTTP 503
+    Http::swap(new \Illuminate\Http\Client\Factory());
+    $attempts503 = 0;
+    Http::fake(function () use (&$attempts503) {
+        $attempts503++;
+
+        return Http::response(['error' => ['message' => 'unavailable']], 503);
+    });
+    expect(fn () => $provider->extractStructured('busy'))
+        ->toThrow(\App\Domains\AI\Exceptions\AiProviderException::class);
+    expect($attempts503)->toBe(2);
+
+    // 4. Wraps ConnectionException as AiProviderException('TIMEOUT')
+    Http::swap(new \Illuminate\Http\Client\Factory());
+    Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: timed out'));
+    try {
+        $provider->extractStructured('slow');
+        expect(false)->toBeTrue();
+    } catch (\App\Domains\AI\Exceptions\AiProviderException $e) {
+        expect($e->errorCode)->toBe('TIMEOUT');
+    }
+});
+
+it('prevents RM substring false positives in EmailRelevanceFilter while accepting RM and SFr amounts', function (): void {
+    $filter = app(\App\Domains\Ingestion\Services\EmailRelevanceFilter::class);
+
+    $falsePositive = new \App\Domains\Ingestion\DTOs\FetchedEmailMessage(
+        externalMessageId: 'fp-rm-1',
+        threadId: 'fp-rm-1',
+        sender: 'noreply@randomsite.example',
+        subject: 'Payment notification',
+        receivedAt: \Carbon\CarbonImmutable::now(),
+        snippet: 'Please confirm 12345 as your booking number',
+        body: 'Please confirm 12345 as your booking number.',
+    );
+
+    $validRm = new \App\Domains\Ingestion\DTOs\FetchedEmailMessage(
+        externalMessageId: 'ok-rm-1',
+        threadId: 'ok-rm-1',
+        sender: 'alerts@malaybank.example',
+        subject: 'Payment receipt',
+        receivedAt: \Carbon\CarbonImmutable::now(),
+        snippet: 'Total RM 120.00',
+        body: 'Payment receipt: Total RM 120.00',
+    );
+
+    $validSfr = new \App\Domains\Ingestion\DTOs\FetchedEmailMessage(
+        externalMessageId: 'ok-sfr-1',
+        threadId: 'ok-sfr-1',
+        sender: 'alerts@swissbank.example',
+        subject: 'Payment receipt',
+        receivedAt: \Carbon\CarbonImmutable::now(),
+        snippet: 'Total SFr 120.00',
+        body: 'Payment receipt: Total SFr 120.00',
+    );
+
+    expect($filter->isRelevant($falsePositive))->toBeFalse()
+        ->and($filter->isRelevant($validRm))->toBeTrue()
+        ->and($filter->isRelevant($validSfr))->toBeTrue();
+});
+
+it('routes ambiguous currency symbols like bare yen into NeedsReview without creating a transaction', function (): void {
+    config([
+        'ai.enabled' => true,
+        'ai.gemini.api_key' => 'test-key',
+        'ai.gemini.model' => 'gemini-2.5-flash',
+        'ai.gemini.max_retries' => 0,
+    ]);
+
+    Http::fake([
+        'https://generativelanguage.googleapis.com/*' => Http::response([
+            'candidates' => [[
+                'content' => [
+                    'parts' => [[
+                        'text' => json_encode([
+                            'transactions' => [[
+                                'transaction_type' => 'expense',
+                                'transaction_date' => '2026-12-22',
+                                'amount' => '1280.00',
+                                'currency' => '¥',
+                                'description' => 'Receipt with bare yen symbol',
+                                'reference_number' => 'YEN-AMB-1',
+                                'confidence' => 0.90,
+                            ]],
+                        ], JSON_THROW_ON_ERROR),
+                    ]],
+                ],
+            ]],
+        ], 200),
+    ]);
+
+    $owner = User::factory()->create();
+    $doc = createStatementDoc($owner, 'Receipt ¥1280');
+    $result = app(AiExtractionPipelineService::class)->extractFromDocument($owner, $doc);
+    $item = $result->items->first();
+
+    expect($item)->not->toBeNull()
+        ->and($item->raw_item_json['_currency_ambiguous'] ?? false)->toBeTrue()
+        ->and($item->raw_item_json['_raw_currency'] ?? null)->toBe('¥');
+
+    $match = app(\App\Domains\Reconciliation\Services\ReconciliationService::class)->evaluateExtractionItem($owner, $item);
+
+    expect($match->status)->toBe(\App\Domains\Reconciliation\Enums\ReconciliationMatchStatus::NeedsReview)
+        ->and($match->matched_transaction_id)->toBeNull()
+        ->and(\App\Domains\Transactions\Models\Transaction::query()->where('user_id', $owner->id)->count())->toBe(0);
+});

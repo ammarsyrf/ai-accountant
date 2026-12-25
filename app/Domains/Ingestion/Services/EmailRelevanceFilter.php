@@ -11,8 +11,6 @@ final class EmailRelevanceFilter
 {
     private const FINANCIAL_ACTIVITY_PATTERN = '/\b(receipt|invoice|payment|transaction|transaksi|pembayaran|transfer|mutasi|e-?statement|statement|tagihan|struk|debit|kredit|credit note|top ?up|redemption|dividend|dividen|deposit|withdrawal|bukti transaksi|order confirmation|refund|bill|payout|settlement)\b/i';
 
-    private const CURRENCY_AMOUNT_PATTERN = '/(?:(?:IDR|USD|EUR|GBP|SGD|JPY|AUD|MYR|THB|HKD|CAD|CHF|CNY|KRW|Rp\.?|US\$|\$|€|£|¥)\s*[\d][\d.,]*|[\d][\d.,]*\s*(?:IDR|USD|EUR|GBP|SGD|JPY|AUD|MYR|THB|HKD|CAD|CHF|CNY|KRW))/i';
-
     public function isRelevant(FetchedEmailMessage $message): bool
     {
         $senderDomain = $this->extractSenderDomain((string) ($message->sender ?? ''));
@@ -64,9 +62,11 @@ final class EmailRelevanceFilter
         $codes = config('ai.supported_currencies', ['IDR', 'USD']);
         $escapedCodes = array_map(static fn (string $c): string => preg_quote(strtoupper(trim($c)), '/'), $codes);
         $codeGroup = implode('|', array_filter($escapedCodes));
-        $symbolGroup = 'Rp\.?|US\$|\$|€|£|¥|₩|฿|S\$|HK\$|C\$|A\$|RM';
+        $wordPrefix = '\b(?:'.$codeGroup.'|Rp\.?|RM|SFr\.?|RMB)\s*[\d][\d.,]*';
+        $symbolPrefix = '(?:US\$|S\$|HK\$|C\$|A\$|CN¥|JP¥|\$|€|£|¥|₩|฿)\s*[\d][\d.,]*';
+        $codeSuffix = '[\d][\d.,]*\s*(?:'.$codeGroup.')\b';
 
-        return '/(?:(?:'.$codeGroup.'|'.$symbolGroup.')\s*[\d][\d.,]*|[\d][\d.,]*\s*(?:'.$codeGroup.'))/i';
+        return '/(?:'.$wordPrefix.'|'.$symbolPrefix.'|'.$codeSuffix.')/i';
     }
 
     private function extractSenderDomain(string $sender): ?string

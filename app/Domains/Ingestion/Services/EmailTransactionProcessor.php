@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Ingestion\Services;
 
+use App\Domains\AI\Enums\ExtractionValidationStatus;
 use App\Domains\AI\Models\ExtractionResult;
 use App\Domains\AI\Services\AiExtractionPipelineService;
 use App\Domains\Ingestion\Enums\SourceMessageStatus;
@@ -44,10 +45,15 @@ final class EmailTransactionProcessor
             $stage = 'extract';
 
             try {
-                // Retry safety: avoid re-extracting a message that already produced valid items.
+                // Retry safety: skip re-extracting only complete valid results; partial failures must retry.
                 $existingResult = ExtractionResult::query()
                     ->with('items')
                     ->where('source_message_id', $message->id)
+                    ->where('validation_status', ExtractionValidationStatus::Valid)
+                    ->where(static function ($query): void {
+                        $query->whereNull('error_code')
+                            ->orWhere('error_code', '!=', 'PARTIAL_CHUNK_FAILURE');
+                    })
                     ->whereHas('items')
                     ->latest('id')
                     ->first();

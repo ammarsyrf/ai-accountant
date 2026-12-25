@@ -32,8 +32,31 @@ final class AiExtractionPipelineService
         private readonly ParserPipeline $parserPipeline,
     ) {}
 
-    public function extractFromDocument(User $owner, Document $document, ?Request $request = null): ExtractionResult
-    {
+    public function extractFromDocument(
+        User $owner,
+        Document $document,
+        ?Request $request = null,
+        bool $force = false,
+    ): ExtractionResult {
+        if (! $force) {
+            $existing = ExtractionResult::query()
+                ->with('items')
+                ->where('user_id', $owner->id)
+                ->where('document_id', $document->id)
+                ->where('validation_status', ExtractionValidationStatus::Valid)
+                ->where(static function ($query): void {
+                    $query->whereNull('error_code')
+                        ->orWhere('error_code', '!=', 'PARTIAL_CHUNK_FAILURE');
+                })
+                ->whereHas('items')
+                ->latest('id')
+                ->first();
+
+            if ($existing instanceof ExtractionResult) {
+                return $existing;
+            }
+        }
+
         return $this->extractText(
             owner: $owner,
             rawText: (string) ($document->extracted_text ?? ''),
@@ -256,7 +279,7 @@ final class AiExtractionPipelineService
         $validItems = [];
         $allErrors = [];
         $rawChunks = [];
-        $seenFingerprints = [];
+        $committedCounts = [];
         $failedChunks = 0;
         $lastErrorCode = null;
         $lastErrorMessage = null;
@@ -298,17 +321,22 @@ final class AiExtractionPipelineService
                     $allErrors[] = "chunk {$chunkNumber}: {$err}";
                 }
 
+                $chunkCounts = [];
                 foreach ($validation['items'] as $entry) {
                     if ($entry['errors'] !== [] || $entry['normalized']['amount'] === null) {
                         continue;
                     }
 
                     $fingerprint = $this->itemFingerprint($entry['normalized']);
-                    if (isset($seenFingerprints[$fingerprint])) {
+                    $seenInChunk = $chunkCounts[$fingerprint] ?? 0;
+                    $chunkCounts[$fingerprint] = $seenInChunk + 1;
+
+                    // Deduplicate repeats across overlapping chunk boundaries while preserving
+                    // genuinely identical transactions that appear multiple times in the same chunk.
+                    if ($seenInChunk < ($committedCounts[$fingerprint] ?? 0)) {
                         continue;
                     }
 
-                    $seenFingerprints[$fingerprint] = true;
                     $validItems[] = [
                         'normalized' => $entry['normalized'],
                         'raw' => [
@@ -317,6 +345,10 @@ final class AiExtractionPipelineService
                             '_chunk_total' => $totalChunks,
                         ],
                     ];
+                }
+
+                foreach ($chunkCounts as $fingerprint => $count) {
+                    $committedCounts[$fingerprint] = max($committedCounts[$fingerprint] ?? 0, $count);
                 }
             } catch (AiProviderException $e) {
                 $failedChunks++;
@@ -441,7 +473,6 @@ final class AiExtractionPipelineService
             ? ExtractionValidationStatus::Valid
             : ExtractionValidationStatus::Invalid;
 
-        $seenFingerprints = [];
         $validItems = [];
 
         foreach ($validation['items'] as $entry) {
@@ -450,12 +481,6 @@ final class AiExtractionPipelineService
                 continue;
             }
 
-            $fingerprint = $this->itemFingerprint($normalized);
-            if (isset($seenFingerprints[$fingerprint])) {
-                continue;
-            }
-
-            $seenFingerprints[$fingerprint] = true;
             $validItems[] = $entry;
         }
 
@@ -500,6 +525,14 @@ final class AiExtractionPipelineService
      */
     private function createExtractionItem(User $owner, ExtractionResult $result, array $normalized, array $raw): void
     {
+        if (($normalized['currency_ambiguous'] ?? false) === true) {
+            $raw = [
+                ...$raw,
+                '_currency_ambiguous' => true,
+                '_raw_currency' => $normalized['raw_currency'] ?? null,
+            ];
+        }
+
         ExtractionItem::query()->create([
             'extraction_result_id' => $result->id,
             'user_id' => $owner->id,
@@ -536,6 +569,7 @@ final class AiExtractionPipelineService
             (string) ($normalized['transaction_type'] ?? ''),
             strtolower(trim((string) ($normalized['description'] ?? ''))),
             strtolower(trim((string) ($normalized['reference'] ?? ''))),
+            (string) ($normalized['balance_after'] ?? ''),
         ]));
     }
 

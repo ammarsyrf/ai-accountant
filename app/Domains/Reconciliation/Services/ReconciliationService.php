@@ -103,6 +103,17 @@ final class ReconciliationService
                 ]);
             }
 
+            if ((bool) ($item->raw_item_json['_currency_ambiguous'] ?? false)) {
+                return ReconciliationMatch::query()->create([
+                    'user_id' => $owner->id,
+                    'extraction_item_id' => $item->id,
+                    'match_type' => ReconciliationMatchType::AmbiguousReference,
+                    'status' => ReconciliationMatchStatus::NeedsReview,
+                    'confidence' => '0.5000',
+                    'reason' => 'Ambiguous currency symbol requires human confirmation before creating a transaction.',
+                ]);
+            }
+
             $candidateTxn = $this->createCandidateTransaction($owner, $item, $financialAccountId);
 
             return ReconciliationMatch::query()->create([
