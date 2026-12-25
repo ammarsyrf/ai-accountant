@@ -97,4 +97,52 @@ final class FxRateService
             'source' => (string) $row->source,
         ];
     }
+
+    /**
+     * Aggregate multi-currency items into a base currency total using exact historical rates.
+     * Never mixes currencies when a rate is missing and never treats unavailable rates as zero.
+     *
+     * @param  list<array{amount: string, currency_code: string, date: string}>  $items
+     * @return array{
+     *     base_currency: string,
+     *     converted_total: string,
+     *     converted_count: int,
+     *     missing_count: int,
+     *     is_complete: bool,
+     *     unconverted_by_currency: array<string, string>,
+     * }
+     */
+    public function aggregateToBase(array $items, string $baseCurrency): array
+    {
+        $base = strtoupper(trim($baseCurrency));
+        $total = '0.00';
+        $convertedCount = 0;
+        $missingCount = 0;
+        $unconverted = [];
+
+        foreach ($items as $item) {
+            $currency = strtoupper(trim($item['currency_code']));
+            $amount = MoneyDecimal::of($item['amount'])->toDatabaseString();
+            $conversion = $this->convert($amount, $currency, $base, $item['date']);
+
+            if ($conversion === null) {
+                $missingCount++;
+                $unconverted[$currency] = bcadd($unconverted[$currency] ?? '0.00', $amount, 2);
+
+                continue;
+            }
+
+            $total = bcadd($total, $conversion['converted_amount'], 2);
+            $convertedCount++;
+        }
+
+        return [
+            'base_currency' => $base,
+            'converted_total' => $total,
+            'converted_count' => $convertedCount,
+            'missing_count' => $missingCount,
+            'is_complete' => $missingCount === 0,
+            'unconverted_by_currency' => $unconverted,
+        ];
+    }
 }

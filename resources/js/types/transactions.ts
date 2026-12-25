@@ -60,6 +60,11 @@ export interface TransactionItem {
     description: string;
     amount: string;
     currency_code: string;
+    base_currency?: string;
+    converted_amount?: string | null;
+    fx_rate?: string | null;
+    fx_rate_date?: string | null;
+    fx_unavailable?: boolean;
     status: TransactionStatus;
     external_reference: string | null;
     notes: string | null;

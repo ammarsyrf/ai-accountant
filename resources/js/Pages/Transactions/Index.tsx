@@ -408,7 +408,16 @@ export default function Index({
                                                 {txn.financial_account_name ?? labelType(txn.transaction_type)}
                                             </span>
                                             <span className={`text-right text-sm font-semibold tabular-nums ${amountToneClass(txn.transaction_type)}`}>
-                                                {maskAmount(`${amountPrefix(txn.transaction_type)}${txn.currency_code} ${Number(txn.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}
+                                                <span className="block">
+                                                    {maskAmount(`${amountPrefix(txn.transaction_type)}${txn.currency_code} ${Number(txn.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}
+                                                </span>
+                                                {txn.base_currency && txn.currency_code !== txn.base_currency && (
+                                                    <span className="block text-[11px] font-normal ui-muted">
+                                                        {txn.fx_unavailable || txn.converted_amount === null || txn.converted_amount === undefined
+                                                            ? `Kurs ${txn.currency_code}→${txn.base_currency} tidak tersedia`
+                                                            : maskAmount(`≈ ${txn.base_currency} ${Number(txn.converted_amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })} (${txn.fx_rate} · ${txn.fx_rate_date})`, hideAmounts)}
+                                                    </span>
+                                                )}
                                             </span>
                                         </button>
                                     </div>
