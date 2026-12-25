@@ -59,6 +59,8 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/wealth/assets/{asset}/valuations', [WealthWorkspaceController::class, 'storeAssetValuation'])->name('wealth.assets.valuations.store');
     Route::post('/wealth/liabilities', [WealthWorkspaceController::class, 'storeLiability'])->name('wealth.liabilities.store');
     Route::post('/wealth/liabilities/{liability}/snapshots', [WealthWorkspaceController::class, 'storeLiabilitySnapshot'])->name('wealth.liabilities.snapshots.store');
+    Route::post('/wealth/investments/transactions', [WealthWorkspaceController::class, 'storeInvestmentTransaction'])->name('wealth.investments.transactions.store');
+    Route::post('/wealth/investments/holdings/{holdingId}/price', [WealthWorkspaceController::class, 'updateInvestmentPrice'])->name('wealth.investments.price.update');
 
     Route::get('/integrations', [IntegrationWorkspaceController::class, 'index'])->name('integrations.index');
     Route::post('/integrations/{connectedAccount}/sync', [IntegrationWorkspaceController::class, 'sync'])->name('integrations.sync');
@@ -109,10 +111,19 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/accounting/journals/{journalEntry}/reverse', [AccountingOverviewController::class, 'reverseJournal'])->name('accounting.journals.reverse');
     Route::post('/accounting/periods/{accountingPeriod}/close', [AccountingOverviewController::class, 'closePeriod'])->name('accounting.periods.close');
     Route::post('/accounting/periods/{accountingPeriod}/reopen', [AccountingOverviewController::class, 'reopenPeriod'])->name('accounting.periods.reopen');
+    Route::post('/accounting/fx-rates', [\App\Http\Controllers\Web\Accounting\FxRateController::class, 'store'])->name('accounting.fx-rates.store');
+    Route::get('/accounting/fx-rates/preview', [\App\Http\Controllers\Web\Accounting\FxRateController::class, 'preview'])->name('accounting.fx-rates.preview');
 
     Route::get('/settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/settings/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/settings/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::post('/settings/locale', static function (\Illuminate\Http\Request $request) {
+        $validated = $request->validate(['locale' => ['required', 'in:id,en']]);
+        $request->user()->forceFill(['locale' => $validated['locale']])->save();
+        app()->setLocale($validated['locale']);
+
+        return back()->with('status', __('messages.locale_updated', [], $validated['locale']));
+    })->name('settings.locale');
 
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 });

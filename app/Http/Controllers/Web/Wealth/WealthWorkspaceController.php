@@ -10,6 +10,7 @@ use App\Domains\Wealth\Enums\ValuationMethod;
 use App\Domains\Wealth\Models\Asset;
 use App\Domains\Wealth\Models\Liability;
 use App\Domains\Wealth\Services\AssetService;
+use App\Domains\Wealth\Services\InvestmentPortfolioService;
 use App\Domains\Wealth\Services\LiabilityService;
 use App\Domains\Wealth\Services\NetWorthService;
 use App\Http\Controllers\Controller;
@@ -40,6 +41,7 @@ final class WealthWorkspaceController extends Controller
             'history' => $netWorth->history($user),
             'assets' => AssetResource::collection($assets)->resolve($request),
             'liabilities' => LiabilityResource::collection($liabilities)->resolve($request),
+            'investmentPortfolio' => app(InvestmentPortfolioService::class)->portfolioForOwner($user),
             'assetTypes' => array_map(static fn (AssetType $t): string => $t->value, AssetType::cases()),
             'liabilityTypes' => array_map(static fn (LiabilityType $t): string => $t->value, LiabilityType::cases()),
             'valuationMethods' => array_map(static fn (ValuationMethod $m): string => $m->value, ValuationMethod::cases()),
@@ -122,5 +124,64 @@ final class WealthWorkspaceController extends Controller
         ]);
 
         return back()->with('status', 'Liability snapshot recorded.');
+    }
+
+    public function storeInvestmentTransaction(
+        Request $request,
+        InvestmentPortfolioService $portfolio,
+    ): RedirectResponse {
+        /** @var User $user */
+        $user = $request->user();
+        $validated = $request->validate([
+            'symbol' => ['required', 'string', 'max:32'],
+            'name' => ['nullable', 'string', 'max:160'],
+            'asset_class' => ['nullable', 'in:stock,mutual_fund,bond,gold,crypto,other'],
+            'platform' => ['nullable', 'string', 'max:80'],
+            'currency_code' => ['nullable', 'string', 'size:3'],
+            'transaction_type' => ['required', 'in:buy,sell,dividend'],
+            'transaction_date' => ['required', 'date_format:Y-m-d'],
+            'units' => ['nullable', 'numeric', 'gte:0'],
+            'unit_price' => ['nullable', 'numeric', 'gte:0'],
+            'gross_amount' => ['nullable', 'numeric', 'gt:0'],
+            'fee_amount' => ['nullable', 'numeric', 'gte:0'],
+            'source_reference' => ['nullable', 'string', 'max:191'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        try {
+            $portfolio->recordTransaction($user, $validated);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['investment' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Transaksi investasi berhasil dicatat.');
+    }
+
+    public function updateInvestmentPrice(
+        Request $request,
+        int $holdingId,
+        InvestmentPortfolioService $portfolio,
+    ): RedirectResponse {
+        /** @var User $user */
+        $user = $request->user();
+        $validated = $request->validate([
+            'price' => ['required', 'numeric', 'gte:0'],
+            'price_date' => ['required', 'date_format:Y-m-d'],
+            'price_source' => ['nullable', 'in:manual,imported'],
+        ]);
+
+        try {
+            $portfolio->updatePrice(
+                $user,
+                $holdingId,
+                (string) $validated['price'],
+                $validated['price_date'],
+                $validated['price_source'] ?? 'manual',
+            );
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['investment' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Valuasi harga investasi diperbarui.');
     }
 }

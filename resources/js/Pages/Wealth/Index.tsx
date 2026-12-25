@@ -10,11 +10,32 @@ import type {
     ValuationMethod,
 } from '@/types/wealth';
 
+export interface InvestmentHoldingDto {
+    id: number;
+    symbol: string;
+    name: string;
+    asset_class: string;
+    platform: string | null;
+    currency_code: string;
+    units: string;
+    avg_cost: string;
+    cost_basis: string;
+    latest_price: string | null;
+    latest_price_date: string | null;
+    price_source: string | null;
+    market_value: string | null;
+    unrealized_gain_loss: string | null;
+    realized_gain_loss: string;
+    total_dividends: string;
+    total_fees: string;
+}
+
 export interface WealthPageProps {
     summary: NetWorthSummary;
     history: NetWorthSummary[];
     assets: AssetItem[];
     liabilities: LiabilityItem[];
+    investmentPortfolio?: InvestmentHoldingDto[];
     assetTypes: AssetType[];
     liabilityTypes: LiabilityType[];
     valuationMethods: ValuationMethod[];
@@ -26,11 +47,31 @@ export default function Index({
     history,
     assets,
     liabilities,
+    investmentPortfolio = [],
     assetTypes,
     liabilityTypes,
     valuationMethods,
     todayUtc,
 }: WealthPageProps) {
+    const investmentForm = useForm({
+        symbol: '',
+        name: '',
+        asset_class: 'stock',
+        currency_code: 'IDR',
+        transaction_type: 'buy',
+        transaction_date: todayUtc,
+        units: '',
+        unit_price: '',
+        fee_amount: '0',
+    });
+
+    const submitInvestment = (e: React.FormEvent) => {
+        e.preventDefault();
+        investmentForm.post('/wealth/investments/transactions', {
+            preserveScroll: true,
+            onSuccess: () => investmentForm.reset('symbol', 'name', 'units', 'unit_price'),
+        });
+    };
     const [valuatingAssetId, setValuatingAssetId] = useState<number | null>(null);
     const [snapshottingLiabilityId, setSnapshottingLiabilityId] = useState<number | null>(null);
 
@@ -517,6 +558,96 @@ export default function Index({
                                         <td className="px-5 py-3 tabular-nums ui-muted">{point.tracked_assets}</td>
                                         <td className="px-5 py-3 tabular-nums ui-muted">{point.total_liabilities}</td>
                                         <td className="px-5 py-3 font-semibold tabular-nums">{point.net_worth}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </section>
+
+            <section aria-labelledby="investments-heading" className="ui-card mt-6 p-6">
+                <h2 id="investments-heading" className="text-base font-semibold">
+                    Portofolio Investasi ({investmentPortfolio.length})
+                </h2>
+                <p className="mt-0.5 text-xs ui-muted">
+                    Harga pasar tidak pernah dikarang. Valuasi belum dihitung sampai harga manual/impor diisi.
+                </p>
+
+                <form onSubmit={submitInvestment} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-6">
+                    <input
+                        type="text"
+                        placeholder="Simbol (mis. BBCA)"
+                        value={investmentForm.data.symbol}
+                        onChange={(e) => investmentForm.setData('symbol', e.target.value)}
+                        required
+                        className="ui-input"
+                    />
+                    <select
+                        aria-label="Jenis transaksi investasi"
+                        value={investmentForm.data.transaction_type}
+                        onChange={(e) => investmentForm.setData('transaction_type', e.target.value)}
+                        className="ui-select"
+                    >
+                        <option value="buy">Beli</option>
+                        <option value="sell">Jual</option>
+                        <option value="dividend">Dividen</option>
+                    </select>
+                    <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="Unit"
+                        value={investmentForm.data.units}
+                        onChange={(e) => investmentForm.setData('units', e.target.value)}
+                        className="ui-input tabular-nums"
+                    />
+                    <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="Harga/unit"
+                        value={investmentForm.data.unit_price}
+                        onChange={(e) => investmentForm.setData('unit_price', e.target.value)}
+                        className="ui-input tabular-nums"
+                    />
+                    <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="Fee"
+                        value={investmentForm.data.fee_amount}
+                        onChange={(e) => investmentForm.setData('fee_amount', e.target.value)}
+                        className="ui-input tabular-nums"
+                    />
+                    <button type="submit" disabled={investmentForm.processing} className="ui-btn-primary text-xs">
+                        Catat investasi
+                    </button>
+                </form>
+
+                {investmentPortfolio.length > 0 && (
+                    <div className="mt-4 overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                            <thead className="border-b border-stone-200 dark:border-zinc-800">
+                                <tr>
+                                    <th className="py-2 pr-3">Simbol</th>
+                                    <th className="py-2 pr-3">Unit</th>
+                                    <th className="py-2 pr-3">Avg Cost</th>
+                                    <th className="py-2 pr-3">Harga Terakhir</th>
+                                    <th className="py-2 pr-3">Realized P/L</th>
+                                    <th className="py-2 pr-3">Unrealized P/L</th>
+                                    <th className="py-2">Dividen</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-stone-200 dark:divide-zinc-800">
+                                {investmentPortfolio.map((h) => (
+                                    <tr key={h.id}>
+                                        <td className="py-2 pr-3 font-medium">{h.symbol} ({h.currency_code})</td>
+                                        <td className="py-2 pr-3 tabular-nums">{h.units}</td>
+                                        <td className="py-2 pr-3 tabular-nums">{h.avg_cost}</td>
+                                        <td className="py-2 pr-3 tabular-nums">
+                                            {h.latest_price ? `${h.latest_price} (${h.price_source ?? 'manual'})` : 'Belum ada harga'}
+                                        </td>
+                                        <td className="py-2 pr-3 tabular-nums">{h.realized_gain_loss}</td>
+                                        <td className="py-2 pr-3 tabular-nums">{h.unrealized_gain_loss ?? '—'}</td>
+                                        <td className="py-2 tabular-nums">{h.total_dividends}</td>
                                     </tr>
                                 ))}
                             </tbody>

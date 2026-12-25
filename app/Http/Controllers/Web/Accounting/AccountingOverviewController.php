@@ -57,10 +57,27 @@ final class AccountingOverviewController extends Controller
             ->limit(25)
             ->get();
 
+        $fxRates = \Illuminate\Support\Facades\DB::table('fx_rates')
+            ->orderByDesc('rate_date')
+            ->orderBy('base_currency')
+            ->limit(50)
+            ->get(['id', 'base_currency', 'quote_currency', 'rate', 'rate_date', 'source'])
+            ->map(static fn (object $r): array => [
+                'id' => (int) $r->id,
+                'base_currency' => (string) $r->base_currency,
+                'quote_currency' => (string) $r->quote_currency,
+                'rate' => (string) $r->rate,
+                'rate_date' => (string) $r->rate_date,
+                'source' => (string) $r->source,
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('Accounting/Index', [
             'accounts' => ChartOfAccountResource::collection($accounts)->resolve($request),
             'periods' => AccountingPeriodResource::collection($periods)->resolve($request),
             'journals' => JournalEntryResource::collection($journals)->resolve($request),
+            'fxRates' => $fxRates,
             'accountTypes' => array_map(
                 static fn (AccountType $type): string => $type->value,
                 AccountType::cases(),

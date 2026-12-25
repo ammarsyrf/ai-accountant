@@ -8,10 +8,20 @@ import type {
     JournalEntryItem,
 } from '@/types/accounting';
 
+export interface FxRateItemDto {
+    id: number;
+    base_currency: string;
+    quote_currency: string;
+    rate: string;
+    rate_date: string;
+    source: string;
+}
+
 export interface AccountingPageProps {
     accounts: ChartOfAccountItem[];
     periods: AccountingPeriodItem[];
     journals: JournalEntryItem[];
+    fxRates?: FxRateItemDto[];
     accountTypes: AccountType[];
     todayUtc: string;
 }
@@ -623,6 +633,35 @@ export default function Index({
                             </tbody>
                         </table>
                     </div>
+                </section>
+
+                <section aria-labelledby="fx-heading" className="ui-card p-6">
+                    <h2 id="fx-heading" className="text-base font-semibold">
+                        Kurs Historis (FX Rates)
+                    </h2>
+                    <p className="mt-0.5 text-xs ui-muted">
+                        Nominal transaksi asli tidak pernah diubah. Konversi memakai kurs historis tersimpan.
+                    </p>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            const fd = new FormData(e.currentTarget);
+                            router.post('/accounting/fx-rates', {
+                                base_currency: String(fd.get('base_currency') ?? 'USD'),
+                                quote_currency: String(fd.get('quote_currency') ?? 'IDR'),
+                                rate: String(fd.get('rate') ?? ''),
+                                rate_date: String(fd.get('rate_date') ?? todayUtc),
+                                source: 'manual',
+                            }, { preserveScroll: true });
+                        }}
+                        className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-5"
+                    >
+                        <input name="base_currency" defaultValue="USD" maxLength={3} placeholder="Dari (USD)" className="ui-input uppercase" required />
+                        <input name="quote_currency" defaultValue="IDR" maxLength={3} placeholder="Ke (IDR)" className="ui-input uppercase" required />
+                        <input name="rate" type="text" inputMode="decimal" placeholder="Kurs (16250.50)" className="ui-input tabular-nums" required />
+                        <input name="rate_date" type="date" defaultValue={todayUtc} className="ui-input" required />
+                        <button type="submit" className="ui-btn-primary text-xs">Simpan kurs</button>
+                    </form>
                 </section>
             </div>
         </AppLayout>
