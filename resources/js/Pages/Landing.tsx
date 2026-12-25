@@ -380,7 +380,7 @@ export default function Landing() {
             {/* Google user data transparency + explicit policy links */}
             <section
                 aria-labelledby="privacy-note-title"
-                className="st-border mb-16 grid grid-cols-1 gap-8 rounded-[16px] border bg-[var(--st-surface-low)] p-6 sm:p-8 lg:grid-cols-12 lg:items-center"
+                className="st-border mb-8 grid grid-cols-1 gap-8 rounded-[16px] border bg-[var(--st-surface-low)] p-6 sm:p-8 lg:grid-cols-12 lg:items-center"
             >
                 <div className="lg:col-span-7">
                     <h2
@@ -414,6 +414,36 @@ export default function Landing() {
                         </span>
                     </a>
                 </div>
+            </section>
+
+            {/* Voluntary support */}
+            <section
+                aria-labelledby="support-title"
+                className="mb-16 flex flex-col gap-4 border-t border-[var(--st-outline-variant)] pt-8 sm:flex-row sm:items-center sm:justify-between"
+            >
+                <div className="max-w-xl">
+                    <h2
+                        id="support-title"
+                        className="font-title text-[16px] font-semibold leading-6 text-[var(--st-on-surface)]"
+                    >
+                        Dukung pengembangan
+                    </h2>
+                    <p className="mt-1 text-[14px] leading-6 text-[var(--st-on-surface-variant)]">
+                        AI Accountant tersedia gratis tanpa iklan. Jika aplikasi ini membantu merapikan catatan keuangan kamu, dukungan sukarela melalui Saweria membantu biaya server dan pengembangan fitur berikutnya.
+                    </p>
+                </div>
+
+                <a
+                    href="https://saweria.co/zenerie"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ui-btn-secondary min-h-11 shrink-0 px-4 text-[14px] font-medium"
+                >
+                    <span>Dukung via Saweria</span>
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                        open_in_new
+                    </span>
+                </a>
             </section>
         </PublicLayout>
     );

@@ -185,6 +185,14 @@ export default function PublicLayout({ children }: PublicLayoutProps) {
                         >
                             Ketentuan Layanan
                         </a>
+                        <a
+                            href="https://saweria.co/zenerie"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-10 items-center transition-colors hover:text-[var(--st-on-surface)]"
+                        >
+                            Dukung
+                        </a>
                         <Link href="/login" className="inline-flex min-h-10 items-center transition-colors hover:text-[var(--st-on-surface)]">
                             Masuk
                         </Link>
