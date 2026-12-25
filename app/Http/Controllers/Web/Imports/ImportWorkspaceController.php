@@ -70,7 +70,7 @@ final class ImportWorkspaceController extends Controller
 
         $imports->uploadCsv($user, $batch, $validated['file'], $request);
 
-        return back()->with('status', 'CSV uploaded. Map columns and validate rows.');
+        return back()->with('status', 'File mutasi berhasil diunggah. Petakan kolom dan validasi baris.');
     }
 
     public function mapping(Request $request, ImportBatch $importBatch, CsvImportService $imports): RedirectResponse

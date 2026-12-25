@@ -10,6 +10,7 @@ return [
     'allowed_extensions' => [
         'pdf',
         'csv',
+        'xlsx',
         'jpg',
         'jpeg',
         'png',
@@ -21,6 +22,8 @@ return [
         'text/csv',
         'text/plain',
         'application/csv',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/zip',
         'image/jpeg',
         'image/png',
         'image/webp',

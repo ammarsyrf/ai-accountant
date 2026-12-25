@@ -98,19 +98,22 @@ final class CsvImportService
         $this->assertMutableBatch($owner, $batch);
 
         $validated = $this->fileValidator->validate($file);
-        if ($validated['extension'] !== 'csv') {
-            throw new LedgerException('Only CSV files are supported for historical import.');
+        $ext = $validated['extension'];
+        if (! in_array($ext, ['csv', 'xlsx'], true)) {
+            throw new LedgerException('Only CSV and XLSX files are supported for historical import.');
         }
 
         $diskName = (string) config('documents.disk', 'documents');
         $directory = sprintf('owner-%d/imports/%s', $owner->id, now()->utc()->format('Y/m'));
-        $filename = Str::uuid()->toString().'.csv';
+        $filename = Str::uuid()->toString().".{$ext}";
         $storagePath = "{$directory}/{$filename}";
 
         Storage::disk($diskName)->putFileAs($directory, $file, $filename);
         $absolutePath = Storage::disk($diskName)->path($storagePath);
 
-        [$headers, $rows] = $this->parseCsvFile($absolutePath);
+        [$headers, $rows] = $ext === 'xlsx'
+            ? app(XlsxReader::class)->parse($absolutePath)
+            : $this->parseCsvFile($absolutePath);
 
         return DB::transaction(function () use ($batch, $file, $diskName, $storagePath, $validated, $headers, $rows, $owner, $request): ImportBatch {
             $batch->rows()->delete();

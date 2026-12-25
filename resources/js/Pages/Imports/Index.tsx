@@ -41,14 +41,14 @@ export default function Index({ batches, accounts }: ImportsPageProps) {
     };
 
     return (
-        <AppLayout title="Impor Mutasi" subtitle="Unggah mutasi CSV/e-statement dan cocokkan tanpa duplikasi">
-            <Head title="Impor Mutasi CSV" />
+        <AppLayout title="Impor Mutasi" subtitle="Unggah mutasi CSV/XLSX dari bank, e-wallet, atau investasi tanpa duplikasi">
+            <Head title="Impor Mutasi CSV / XLSX" />
 
-            <h1 className="sr-only">Impor mutasi CSV dan saldo awal</h1>
+            <h1 className="sr-only">Impor mutasi CSV/XLSX dan saldo awal</h1>
 
             <section aria-labelledby="upload-csv-heading" className="ui-card p-6">
                 <h2 id="upload-csv-heading" className="text-base font-semibold">
-                    Mulai batch impor CSV baru
+                    Mulai batch impor CSV / XLSX baru
                 </h2>
 
                 <form onSubmit={handleUpload} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -73,12 +73,12 @@ export default function Index({ batches, accounts }: ImportsPageProps) {
 
                     <div>
                         <label htmlFor="import-file" className="ui-label text-xs">
-                            File mutasi CSV
+                            File mutasi (CSV atau XLSX)
                         </label>
                         <input
                             id="import-file"
                             type="file"
-                            accept=".csv"
+                            accept=".csv,.xlsx"
                             onChange={(e) => uploadForm.setData('file', e.target.files?.[0] ?? null)}
                             className="ui-input mt-1"
                         />

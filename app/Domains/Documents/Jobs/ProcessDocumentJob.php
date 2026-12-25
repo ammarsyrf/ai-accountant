@@ -27,6 +27,7 @@ final class ProcessDocumentJob implements ShouldQueue
 
     public function __construct(
         public readonly int $documentId,
+        public readonly ?string $pdfPassword = null,
     ) {}
 
     public function handle(DocumentExtractionService $extractor): void
@@ -42,7 +43,7 @@ final class ProcessDocumentJob implements ShouldQueue
         ])->save();
 
         try {
-            $output = $extractor->extract($document);
+            $output = $extractor->extract($document, $this->pdfPassword);
 
             $document->forceFill([
                 'status' => DocumentStatus::Extracted,

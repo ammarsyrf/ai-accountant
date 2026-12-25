@@ -20,7 +20,7 @@ final class DocumentExtractionService
         private readonly ImageOcrExtractor $imageExtractor,
     ) {}
 
-    public function extract(Document $document): DocumentExtractionOutput
+    public function extract(Document $document, ?string $pdfPassword = null): DocumentExtractionOutput
     {
         $disk = Storage::disk($document->storage_disk);
         if (! $disk->exists($document->storage_path)) {
@@ -30,7 +30,11 @@ final class DocumentExtractionService
         $absolutePath = $disk->path($document->storage_path);
         $mimeType = $document->mime_type;
 
-        foreach ([$this->pdfExtractor, $this->csvExtractor, $this->imageExtractor] as $extractor) {
+        if ($this->pdfExtractor->supports($mimeType)) {
+            return $this->pdfExtractor->extract($absolutePath, $mimeType, $pdfPassword);
+        }
+
+        foreach ([$this->csvExtractor, $this->imageExtractor] as $extractor) {
             if ($extractor->supports($mimeType)) {
                 return $extractor->extract($absolutePath, $mimeType);
             }

@@ -67,6 +67,10 @@ final class FileSignatureValidator
             return 'text/csv';
         }
 
+        if ($extension === 'xlsx' && in_array($mime, ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/octet-stream'], true)) {
+            return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        }
+
         return $mime;
     }
 
@@ -86,6 +90,7 @@ final class FileSignatureValidator
             'jpg', 'jpeg' => $mime === 'image/jpeg' && str_starts_with($header, "\xFF\xD8\xFF"),
             'webp' => $mime === 'image/webp' && strlen($header) >= 12 && substr($header, 0, 4) === 'RIFF' && substr($header, 8, 4) === 'WEBP',
             'csv' => $this->isValidCsvContent($path),
+            'xlsx' => $mime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' && str_starts_with($header, "PK\x03\x04"),
             default => false,
         };
 

@@ -30,6 +30,7 @@ final class DocumentService
         DocumentType $type = DocumentType::Other,
         ?int $sourceMessageId = null,
         ?Request $request = null,
+        ?string $pdfPassword = null,
     ): Document {
         if ($sourceMessageId !== null) {
             $ownsSource = SourceMessage::query()
@@ -78,9 +79,14 @@ final class DocumentService
             request: $request,
         );
 
-        ProcessDocumentJob::dispatch($document->id);
+        // Never persist PDF passwords in the database queue; process encrypted PDFs inline in memory.
+        if ($pdfPassword !== null && $pdfPassword !== '') {
+            ProcessDocumentJob::dispatchSync($document->id, $pdfPassword);
+        } else {
+            ProcessDocumentJob::dispatch($document->id);
+        }
 
-        return $document;
+        return $document->fresh() ?? $document;
     }
 
     public function reprocess(User $owner, Document $document, ?Request $request = null): Document

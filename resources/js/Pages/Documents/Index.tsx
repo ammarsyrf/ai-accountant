@@ -11,9 +11,11 @@ export default function Index({ documents, documentTypes }: DocumentsPageProps) 
     const uploadForm = useForm<{
         file: File | null;
         document_type: string;
+        pdf_password: string;
     }>({
         file: null,
         document_type: documentTypes[0] ?? 'other',
+        pdf_password: '',
     });
 
     const handleUpload = (e: React.FormEvent) => {
@@ -24,7 +26,7 @@ export default function Index({ documents, documentTypes }: DocumentsPageProps) 
         uploadForm.post('/documents', {
             forceFormData: true,
             preserveScroll: true,
-            onSuccess: () => uploadForm.reset('file'),
+            onSuccess: () => uploadForm.reset('file', 'pdf_password'),
         });
     };
 
@@ -53,15 +55,15 @@ export default function Index({ documents, documentTypes }: DocumentsPageProps) 
                     Unggah dokumen keuangan
                 </h2>
 
-                <form onSubmit={handleUpload} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:items-end">
+                <form onSubmit={handleUpload} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-4 sm:items-end">
                     <div>
                         <label htmlFor="doc-file" className="ui-label text-xs">
-                            File (PDF, CSV, JPG, PNG, WEBP, maks 10 MB)
+                            File (PDF, CSV, XLSX, JPG, PNG, WEBP, maks 10 MB)
                         </label>
                         <input
                             id="doc-file"
                             type="file"
-                            accept=".pdf,.csv,.jpg,.jpeg,.png,.webp"
+                            accept=".pdf,.csv,.xlsx,.jpg,.jpeg,.png,.webp"
                             onChange={(e) => uploadForm.setData('file', e.target.files?.[0] ?? null)}
                             className="ui-input mt-1"
                         />
@@ -83,6 +85,21 @@ export default function Index({ documents, documentTypes }: DocumentsPageProps) 
                                 </option>
                             ))}
                         </select>
+                    </div>
+
+                    <div>
+                        <label htmlFor="doc-pdf-password" className="ui-label text-xs">
+                            Password PDF (opsional)
+                        </label>
+                        <input
+                            id="doc-pdf-password"
+                            type="password"
+                            autoComplete="off"
+                            value={uploadForm.data.pdf_password}
+                            onChange={(e) => uploadForm.setData('pdf_password', e.target.value)}
+                            placeholder="Mis. tanggal lahir e-Statement BCA"
+                            className="ui-input mt-1"
+                        />
                     </div>
 
                     <div>

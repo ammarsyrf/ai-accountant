@@ -47,16 +47,28 @@ final class DocumentWorkspaceController extends Controller
         $validated = $request->validate([
             'file' => ['required', 'file'],
             'document_type' => ['nullable', 'string', Rule::in(array_column(DocumentType::cases(), 'value'))],
+            'pdf_password' => ['nullable', 'string', 'max:128'],
         ]);
 
-        $documents->upload(
+        $pdfPassword = isset($validated['pdf_password']) && trim((string) $validated['pdf_password']) !== ''
+            ? (string) $validated['pdf_password']
+            : null;
+
+        $document = $documents->upload(
             owner: $user,
             file: $validated['file'],
             type: DocumentType::tryFrom((string) ($validated['document_type'] ?? 'other')) ?? DocumentType::Other,
             request: $request,
+            pdfPassword: $pdfPassword,
         );
 
-        return back()->with('status', 'Document uploaded and queued for extraction.');
+        if ($document->status->value === 'failed' && $document->extraction_error) {
+            return back()->withErrors(['file' => $document->extraction_error]);
+        }
+
+        return back()->with('status', $pdfPassword !== null
+            ? 'Dokumen PDF berhasil diunggah dan diproses.'
+            : 'Document uploaded and queued for extraction.');
     }
 
     public function download(Request $request, Document $document): StreamedResponse
