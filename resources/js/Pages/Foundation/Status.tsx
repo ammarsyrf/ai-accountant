@@ -378,9 +378,9 @@ export default function Status({
                 </div>
             </dialog>
 
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-3.5 sm:gap-6">
                 {/* Welcome Greeting */}
-                <p className="font-headline text-headline-md tracking-tight">
+                <p className="font-headline text-lg font-semibold tracking-tight sm:text-headline-md">
                     {greetingText}
                 </p>
 
@@ -403,8 +403,8 @@ export default function Status({
                 </div>
 
                 {/* Row 1: Monthly Spending hero (5) + Net Worth (4) + Actionable Cards (3) */}
-                <section aria-label="Ringkasan Pengeluaran dan Kekayaan" className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-12">
-                    <article className="ui-card flex h-full flex-col justify-between gap-5 p-6 xl:col-span-5">
+                <section aria-label="Ringkasan Pengeluaran dan Kekayaan" className="grid grid-cols-2 items-stretch gap-3 sm:gap-4 xl:grid-cols-12">
+                    <article className="ui-card col-span-2 flex h-full flex-col justify-between gap-3.5 p-4 sm:gap-5 sm:p-6 xl:col-span-5">
                         <header className="flex items-start justify-between gap-3">
                             <div>
                                 <h1 className="text-[15px] font-semibold leading-snug" style={{ fontFamily: 'var(--font-body)' }}>
@@ -420,7 +420,7 @@ export default function Status({
                         </header>
 
                         <div>
-                            <p className="text-[32px] font-semibold leading-tight tracking-tight tabular-nums sm:text-[36px]" style={{ fontFamily: 'var(--font-display)' }}>
+                            <p className="text-[28px] font-semibold leading-tight tracking-tight tabular-nums sm:text-[36px]" style={{ fontFamily: 'var(--font-display)' }}>
                                 {showRp(expenseVal)}
                             </p>
                             <p className="mt-1 text-xs ui-muted tabular-nums">
@@ -428,7 +428,7 @@ export default function Status({
                             </p>
                         </div>
 
-                        <div className="st-border grid grid-cols-2 gap-4 border-t pt-4">
+                        <div className="st-border grid grid-cols-2 gap-3 border-t pt-3 sm:gap-4 sm:pt-4">
                             <div>
                                 <span className="block text-[11px] font-medium ui-muted">Pemasukan</span>
                                 <span className="st-text-success font-mono text-[13px] font-medium tabular-nums">
@@ -444,22 +444,22 @@ export default function Status({
                         </div>
                     </article>
 
-                    <article className="ui-card flex h-full flex-col justify-between gap-5 p-6 xl:col-span-4">
-                        <header className="flex items-start justify-between gap-3">
-                            <div>
-                                <h2 className="text-[15px] font-semibold leading-snug" style={{ fontFamily: 'var(--font-body)' }}>
+                    <article className="ui-card col-span-1 flex h-full min-w-0 flex-col justify-between gap-3 p-3.5 sm:gap-5 sm:p-6 xl:col-span-4">
+                        <header className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                                <h2 className="truncate text-[13px] font-semibold leading-snug sm:text-[15px]" style={{ fontFamily: 'var(--font-body)' }}>
                                     Kekayaan Bersih
                                 </h2>
-                                <p className="text-xs ui-muted">
+                                <p className="hidden text-xs ui-muted sm:block">
                                     Snapshot buku besar • {periodToDate ?? 'Hari ini'}
                                 </p>
                             </div>
-                            <span className="material-symbols-outlined st-text-primary text-[20px] shrink-0" aria-hidden="true">
+                            <span className="material-symbols-outlined st-text-primary shrink-0 text-[18px] sm:text-[20px]" aria-hidden="true">
                                 account_balance_wallet
                             </span>
                         </header>
 
-                        <div className="flex flex-col gap-3">
+                        <div className="hidden flex-col gap-3 sm:flex">
                             <div className="flex items-center justify-between gap-2">
                                 <span className="text-sm ui-muted">Aset Ledger</span>
                                 <span className="font-mono text-[13px] font-medium tabular-nums">{showRp(totalAssets)}</span>
@@ -470,15 +470,15 @@ export default function Status({
                             </div>
                         </div>
 
-                        <div className="st-border flex items-center justify-between gap-2 border-t pt-4">
-                            <span className="text-xs font-medium">Total Nilai Bersih</span>
-                            <span className="st-text-primary text-xl font-semibold tabular-nums" style={{ fontFamily: 'var(--font-display)' }}>
+                        <div className="sm:st-border flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:border-t sm:pt-4">
+                            <span className="text-[11px] font-medium ui-muted sm:text-xs sm:text-[var(--st-on-surface)]">Total Nilai Bersih</span>
+                            <span className="st-text-primary truncate text-base font-semibold tabular-nums sm:text-xl" style={{ fontFamily: 'var(--font-display)' }}>
                                 {showRp(netWorthValue)}
                             </span>
                         </div>
                     </article>
 
-                    <article className="ui-card flex h-full flex-col justify-between gap-4 p-4 sm:p-6 md:col-span-2 xl:col-span-3">
+                    <article className="ui-card col-span-1 flex h-full min-w-0 flex-col justify-between gap-3 p-3.5 sm:gap-4 sm:p-6 xl:col-span-3">
                         <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                                 <h2 className="text-[15px] font-semibold" style={{ fontFamily: 'var(--font-body)' }}>Antrean Review</h2>
@@ -733,7 +733,40 @@ export default function Status({
                     {recentTransactions.length === 0 ? (
                         <div className="ui-card p-6 text-body-md ui-muted">Belum ada transaksi tercatat.</div>
                     ) : (
-                        <div className="ui-card w-full overflow-x-auto">
+                        <>
+                            {/* Mobile compact list: nominal always visible without horizontal scroll */}
+                            <ul className="ui-card divide-y md:hidden" style={{ borderColor: 'var(--st-outline-variant)' }}>
+                                {recentTransactions.map((tx) => (
+                                    <li key={tx.id} className="st-border">
+                                        <Link
+                                            href={`/transactions?transaction=${tx.id}`}
+                                            className="flex min-h-14 items-center justify-between gap-3 px-3.5 py-2.5 active:bg-[var(--st-surface-low)]"
+                                        >
+                                            <div className="flex min-w-0 items-center gap-2.5">
+                                                <TransactionIcon
+                                                    label={tx.description}
+                                                    category={tx.category_name}
+                                                    type={tx.transaction_type}
+                                                    size="sm"
+                                                />
+                                                <div className="min-w-0">
+                                                    <p className="truncate text-sm font-medium">{tx.description}</p>
+                                                    <p className="truncate text-[11px] ui-muted tabular-nums">
+                                                        {tx.transaction_date ?? '—'} • {tx.account_name ?? (tx.category_name ?? '—')}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <span className={`shrink-0 whitespace-nowrap font-mono text-xs font-semibold tabular-nums ${amountToneClass(tx.transaction_type)}`}>
+                                                {hideAmounts ? '' : amountPrefix(tx.transaction_type)}
+                                                {showRp(tx.amount)}
+                                            </span>
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+
+                            {/* Tablet/Desktop full table */}
+                            <div className="ui-card hidden w-full overflow-x-auto md:block">
                             <table className="w-full border-collapse text-left">
                                 <thead className="st-border border-b" style={{ backgroundColor: 'var(--st-surface-low)' }}>
                                     <tr>
@@ -790,6 +823,7 @@ export default function Status({
                                 </tbody>
                             </table>
                         </div>
+                        </>
                     )}
                 </section>
 

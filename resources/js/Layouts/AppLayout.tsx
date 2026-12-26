@@ -401,9 +401,9 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
             {/* Main Workspace */}
             <div className="flex min-w-0 flex-1 flex-col">
                 {/* Sticky Top Header */}
-                <header className="st-header sticky top-0 z-20 border-b px-3 py-3 sm:px-6 sm:py-4">
-                    <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-                        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                <header className="st-header sticky top-0 z-20 border-b px-3 py-2.5 sm:px-6 sm:py-4">
+                    <div className="mx-auto flex max-w-[1360px] flex-nowrap items-center justify-between gap-2 sm:gap-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                             {/* Mobile burger: opens drawer */}
                             <button
                                 type="button"
@@ -429,16 +429,16 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                                 </span>
                             </button>
                             <div className="min-w-0">
-                                <p className="truncate text-lg font-semibold leading-tight tracking-tight sm:text-xl" style={{ fontFamily: 'var(--font-display)' }}>
+                                <p className="truncate text-base font-semibold leading-tight tracking-tight sm:text-xl" style={{ fontFamily: 'var(--font-display)' }}>
                                     {title ?? 'AI Accountant'}
                                 </p>
                                 {subtitle && (
-                                    <p className="truncate text-xs ui-muted">{subtitle}</p>
+                                    <p className="hidden truncate text-xs ui-muted sm:block">{subtitle}</p>
                                 )}
                             </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">
                             <div className="ui-card-subtle hidden items-center gap-2 px-3 py-1.5 text-xs font-medium sm:inline-flex">
                                 <span className="material-symbols-outlined text-[18px] ui-muted" aria-hidden="true">calendar_today</span>
                                 <span className="capitalize">{currentMonthLabel}</span>
@@ -507,7 +507,7 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                     </div>
                 )}
 
-                <main id="main-content" className="mx-auto w-full max-w-[1360px] flex-1 p-4 pb-24 sm:p-6">
+                <main id="main-content" className="mx-auto w-full max-w-[1360px] flex-1 px-3 py-3 pb-28 sm:p-6 sm:pb-8">
                     {children}
                 </main>
             </div>

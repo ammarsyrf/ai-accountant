@@ -243,6 +243,7 @@
         background-color: var(--st-bg);
         color: var(--st-on-surface);
         font-family: var(--font-body);
+        overflow-x: clip;
     }
 
     h1, h2 {
