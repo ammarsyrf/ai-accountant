@@ -600,12 +600,12 @@ export default function Status({
                                 Belum ada akun keuangan bersaldo. Catat saldo awal atau transaksi di halaman Transaksi.
                             </p>
                         ) : (
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0">
                                 {accountSummaries.map((acc) => (
                                     <Link
                                         key={acc.id}
                                         href="/transactions"
-                                        className="ui-card-subtle flex flex-col gap-1 p-3 transition-colors hover:border-[#003441] dark:hover:border-[#9ACEE1]"
+                                        className="ui-card-subtle flex min-w-[76%] shrink-0 snap-start flex-col gap-1 p-3.5 transition-colors hover:border-[#003441] sm:min-w-0 sm:shrink sm:p-3 dark:hover:border-[#9ACEE1]"
                                     >
                                         <div className="flex items-center justify-between gap-2">
                                             <span className="truncate text-sm font-semibold">{acc.name}</span>
@@ -810,9 +810,9 @@ export default function Status({
                                 </button>
                             )}
                         </div>
-                        <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+                        <ul className="-mx-1 mt-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-5">
                             {visibleMerchants.map((m) => (
-                                <li key={m.name} className="ui-card-subtle flex flex-col justify-between gap-2 p-3.5 text-sm">
+                                <li key={m.name} className="ui-card-subtle flex min-w-[56%] shrink-0 snap-start flex-col justify-between gap-2 p-3.5 text-sm sm:min-w-0 sm:shrink">
                                     <div className="flex min-w-0 items-center gap-2.5">
                                         <TransactionIcon label={m.name} size="sm" />
                                         <span className="truncate font-medium">{m.name}</span>
@@ -840,11 +840,11 @@ export default function Status({
                                 Anggaran &amp; target
                             </Link>
                         </div>
-                        <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <ul className="-mx-1 mt-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
                             {recurringItems.map((item) => (
                                 <li
                                     key={`${item.name}-${item.kind}`}
-                                    className="ui-card-subtle flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                                    className="ui-card-subtle flex min-w-[82%] shrink-0 snap-start items-center justify-between gap-3 px-4 py-3 text-sm sm:min-w-0 sm:shrink"
                                 >
                                     <div className="flex min-w-0 items-center gap-3">
                                         <TransactionIcon label={item.name} type={item.kind === 'salary' ? 'income' : 'expense'} size="md" />
