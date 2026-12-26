@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArcElement,
     CategoryScale,
@@ -155,6 +155,17 @@ export default function Status({
         }
         welcomeDialog.current?.showModal();
     }, [welcomeKey, props.auth.user]);
+
+    // Lightweight background sync: refresh dashboard data every 60s only while tab is visible.
+    useEffect(() => {
+        const id = window.setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                router.reload();
+            }
+        }, 60_000);
+
+        return () => window.clearInterval(id);
+    }, []);
 
     const closeWelcome = () => {
         try { localStorage.setItem(welcomeKey, 'seen'); } catch { /* Storage is optional. */ }
