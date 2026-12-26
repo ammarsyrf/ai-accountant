@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Domains\Reconciliation\Services;
 
 use App\Domains\Accounting\Exceptions\LedgerException;
+use App\Domains\Accounting\Models\ChartOfAccount;
+use App\Domains\Accounting\Services\AccountingBootstrapper;
 use App\Domains\AI\Models\ExtractionItem;
 use App\Domains\Identity\Services\AuditLogger;
 use App\Domains\Ingestion\Services\EmailCategoryResolver;
 use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
 use App\Domains\Reconciliation\Enums\ReconciliationMatchType;
 use App\Domains\Reconciliation\Models\ReconciliationMatch;
+use App\Domains\Transactions\Enums\FinancialAccountType;
 use App\Domains\Transactions\Enums\TransactionStatus;
 use App\Domains\Transactions\Enums\TransactionType;
 use App\Domains\Transactions\Models\FinancialAccount;
@@ -263,12 +266,25 @@ final class ReconciliationService
         $date = $item->transaction_date?->toDateString() ?? now()->utc()->toDateString();
         $amount = $item->amount !== null ? (string) $item->amount : '0.00';
 
+        $description = $item->description ?? ($item->merchant ? "Extracted: {$item->merchant}" : 'Extracted candidate');
+        $resolvedAccountId = $this->resolveAccountId($owner, $item, $financialAccountId);
+        $destinationAccountId = null;
+
+        if ($type === TransactionType::Transfer && $resolvedAccountId !== null) {
+            [$resolvedAccountId, $destinationAccountId] = $this->resolvePocketTransferAccounts(
+                $owner,
+                $resolvedAccountId,
+                $description,
+            );
+        }
+
         $txn = $this->transactions->createManual($owner, [
             'transaction_type' => $type,
             'transaction_date' => $date,
-            'description' => $item->description ?? ($item->merchant ? "Extracted: {$item->merchant}" : 'Extracted candidate'),
+            'description' => $description,
             'amount' => $amount,
-            'financial_account_id' => $this->resolveAccountId($owner, $item, $financialAccountId),
+            'financial_account_id' => $resolvedAccountId,
+            'destination_financial_account_id' => $destinationAccountId,
             'category_id' => $this->categories->resolve($owner, $type, $item->merchant, $item->suggested_category, $item->description),
             'merchant_name' => $item->merchant,
             'external_reference' => $item->reference,
@@ -280,6 +296,74 @@ final class ReconciliationService
         $this->deduplication->attachEvidence($txn, $item);
 
         return $txn;
+    }
+
+    /**
+     * Auto-create Savings sub-accounts for pocket transfers ("Pindah ke Poket Jajan" /
+     * "Tarik dari Poket Duit Dingin") so each pocket tracks in/out accurately without
+     * ever counting internal transfers as income or expense.
+     *
+     * @return array{0: int, 1: ?int}
+     */
+    private function resolvePocketTransferAccounts(User $owner, int $bankAccountId, string $description): array
+    {
+        $isMoveIn = preg_match('/^pindah\s+ke\s+(?:poket|pocket|kantong)\s+(.+)$/iu', trim($description), $mIn) === 1;
+        $isWithdraw = ! $isMoveIn && preg_match('/^tarik\s+dari\s+(?:poket|pocket|kantong)\s+(.+)$/iu', trim($description), $mOut) === 1;
+
+        if (! $isMoveIn && ! $isWithdraw) {
+            return [$bankAccountId, null];
+        }
+
+        $rawPocket = trim($isMoveIn ? $mIn[1] : $mOut[1]);
+        if ($rawPocket === '') {
+            return [$bankAccountId, null];
+        }
+
+        $bankAccount = FinancialAccount::query()->forOwner($owner)->find($bankAccountId);
+        if (! $bankAccount instanceof FinancialAccount) {
+            return [$bankAccountId, null];
+        }
+
+        $pocketName = $bankAccount->name.' - Poket '.$rawPocket;
+        $pocketAccount = FinancialAccount::query()
+            ->forOwner($owner)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($pocketName)])
+            ->first();
+
+        if (! $pocketAccount instanceof FinancialAccount) {
+            $savingsCoaId = ChartOfAccount::query()
+                ->forOwner($owner)
+                ->where('code', FinancialAccountType::Savings->defaultCoaCode())
+                ->value('id');
+
+            if ($savingsCoaId === null) {
+                app(AccountingBootstrapper::class)->bootstrapOwner($owner);
+                $savingsCoaId = ChartOfAccount::query()
+                    ->forOwner($owner)
+                    ->where('code', FinancialAccountType::Savings->defaultCoaCode())
+                    ->value('id');
+            }
+
+            if ($savingsCoaId === null) {
+                return [$bankAccountId, null];
+            }
+
+            $pocketAccount = FinancialAccount::query()->create([
+                'user_id' => $owner->id,
+                'chart_of_account_id' => $savingsCoaId,
+                'name' => $pocketName,
+                'institution' => $bankAccount->institution,
+                'account_type' => FinancialAccountType::Savings,
+                'currency_code' => $bankAccount->currency_code,
+                'opening_balance' => '0.00',
+                'opening_balance_date' => now()->toDateString(),
+                'is_active' => true,
+            ]);
+        }
+
+        return $isMoveIn
+            ? [$bankAccount->id, $pocketAccount->id]
+            : [$pocketAccount->id, $bankAccount->id];
     }
 
     /** Match payment_method hints (e.g. BCA, myBCA, Jago) to an existing owner account. */

@@ -12,6 +12,9 @@ Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah 
 
 ---
 
+## 2026-12-26
+- **Feat — Auto-create akun tabungan Poket & link arah transfer masuk/keluar (`ReconciliationService`)** — Transaksi transfer berpola `Pindah ke Poket <Nama>` / `Tarik dari Poket <Nama>` (juga `Pocket`/`Kantong`) otomatis membuat akun `FinancialAccountType::Savings` (`<Bank> - Poket <Nama>`, COA `1200`) secara idempotent dan mengisi `financial_account_id` + `destination_financial_account_id` sesuai arah (tetap `transfer`, tidak pernah menggelembungkan pengeluaran/pemasukan). Tambah `PocketAccountAutoLinkTest.php`.
+
 ## 2026-12-25
 - **Feat — Asisten AI: undo draft (`batal`), tanggal `kemarin`, transfer antar akun, & tombol `Evaluasi bulan ini`** — Perluas `ExpenseCommand.php` (`parseUndo()`, `parseTransfer()`, dan suffix `kemarin`), `FinancialAssistantService.php` (undo hanya draft belum terposting milik user dalam 10 menit terakhir + AuditLog `assistant.draft_undone`; transfer draft antar akun aktif milik user), dan tombol `✨ Evaluasi bulan ini` di `resources/js/Pages/Assistant/Index.tsx`. Perluas `AssistantEnhancementsTest.php`.
 - **Feat — Rate-limit chat (`throttle:20,1`), auto-kategori chat, Export CSV transaksi, & kelola/cari percakapan Asisten AI** — Tambah `throttle:20,1` di `/assistant/ask` & `/assistant/chat`, auto-assign kategori via `EmailCategoryResolver::resolve()` di `FinancialAssistantService::ask()`, endpoint aman `GET /transactions/export.csv` (owner-scoped + proteksi formula injection Excel), serta `DELETE /assistant/conversations/{id}`, tombol **`+ Percakapan baru`**, **`Hapus`**, & search filter di `/assistant`.
