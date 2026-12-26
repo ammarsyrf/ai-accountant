@@ -116,7 +116,7 @@ export default function Index({
                 </div>
             )}
 
-            <section aria-labelledby="connect-heading" className="ui-card p-6">
+            <section aria-labelledby="connect-heading" className="ui-card p-4 sm:p-6">
                 <h2 id="connect-heading" className="text-base font-semibold">
                     Hubungkan penyedia email
                 </h2>

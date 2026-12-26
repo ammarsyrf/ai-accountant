@@ -160,7 +160,7 @@ export default function Profile({ user, auditLogs, timezones, emailAccounts = []
             </section>
 
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <section aria-labelledby="profile-heading" className="ui-card p-6">
+                <section aria-labelledby="profile-heading" className="ui-card p-4 sm:p-6">
                     <h2 id="profile-heading" className="text-base font-semibold">
                         Profil pemilik
                     </h2>
@@ -238,7 +238,7 @@ export default function Profile({ user, auditLogs, timezones, emailAccounts = []
                     </form>
                 </section>
 
-                <section aria-labelledby="password-heading" className="ui-card p-6">
+                <section aria-labelledby="password-heading" className="ui-card p-4 sm:p-6">
                     <h2 id="password-heading" className="text-base font-semibold">
                         Ubah kata sandi
                     </h2>

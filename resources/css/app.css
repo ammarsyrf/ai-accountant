@@ -246,6 +246,18 @@
         overflow-x: clip;
     }
 
+    @media (max-width: 639px) {
+        .overflow-x-auto {
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+        }
+
+        .ui-btn-primary,
+        .ui-btn-secondary {
+            min-height: 44px;
+        }
+    }
+
     h1, h2 {
         font-family: var(--font-display);
     }

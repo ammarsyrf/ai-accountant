@@ -232,8 +232,8 @@ export default function Index({
             )}
 
             <div className="flex flex-col">
-                <section aria-labelledby="txn-list-heading" className="ui-card order-2 mt-6 overflow-hidden">
-                    <div className="st-border flex flex-col gap-3 border-b px-5 py-4">
+                <section aria-labelledby="txn-list-heading" className="ui-card order-2 mt-4 overflow-hidden sm:mt-6">
+                    <div className="st-border flex flex-col gap-3 border-b px-3.5 py-3.5 sm:px-5 sm:py-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                                 <h2 id="txn-list-heading" className="text-base font-semibold">
@@ -264,7 +264,7 @@ export default function Index({
                             )}
                         </div>
 
-                        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter tipe transaksi">
+                        <div className="-mx-1 flex flex-nowrap gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Filter tipe transaksi">
                             {(
                                 [
                                     { id: 'all', label: 'Semua', count: typeCounts.all },

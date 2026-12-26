@@ -224,7 +224,7 @@ export default function Index({
                 </div>
             )}
 
-            <section aria-labelledby="post-journal-heading" className="ui-card mt-6 p-6">
+            <section aria-labelledby="post-journal-heading" className="ui-card mt-4 p-4 sm:mt-6 sm:p-6">
                 <h2 id="post-journal-heading" className="text-base font-semibold">
                     Posting jurnal manual
                 </h2>
@@ -646,7 +646,7 @@ export default function Index({
                     </div>
                 </section>
 
-                <section aria-labelledby="fx-heading" className="ui-card p-6">
+                <section aria-labelledby="fx-heading" className="ui-card p-4 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h2 id="fx-heading" className="text-base font-semibold">

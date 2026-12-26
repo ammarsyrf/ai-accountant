@@ -83,7 +83,7 @@ export default function Index({ accounts, messages, events }: IngestionPageProps
                 </div>
             </section>
 
-            <section aria-labelledby="messages-heading" className="ui-card mt-6 p-6">
+            <section aria-labelledby="messages-heading" className="ui-card mt-4 p-4 sm:mt-6 sm:p-6">
                 <h2 id="messages-heading" className="text-base font-semibold">
                     Pesan sumber ({filteredMessages.length})
                 </h2>
@@ -129,7 +129,7 @@ export default function Index({ accounts, messages, events }: IngestionPageProps
                 )}
             </section>
 
-            <section aria-labelledby="events-heading" className="ui-card mt-6 p-6">
+            <section aria-labelledby="events-heading" className="ui-card mt-4 p-4 sm:mt-6 sm:p-6">
                 <h2 id="events-heading" className="text-base font-semibold">
                     Aktivitas pencatatan terbaru ({events.length})
                 </h2>

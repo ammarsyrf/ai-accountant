@@ -50,7 +50,7 @@ export default function Index({ batches, accounts }: ImportsPageProps) {
 
             <h1 className="sr-only">Impor mutasi CSV/XLSX dan saldo awal</h1>
 
-            <section aria-labelledby="upload-csv-heading" className="ui-card p-6">
+            <section aria-labelledby="upload-csv-heading" className="ui-card p-4 sm:p-6">
                 <h2 id="upload-csv-heading" className="text-base font-semibold">
                     Mulai batch impor CSV / XLSX baru
                 </h2>
@@ -128,7 +128,7 @@ export default function Index({ batches, accounts }: ImportsPageProps) {
                 </form>
             </section>
 
-            <section aria-labelledby="batches-heading" className="ui-card mt-6 p-6">
+            <section aria-labelledby="batches-heading" className="ui-card mt-4 p-4 sm:mt-6 sm:p-6">
                 <h2 id="batches-heading" className="text-base font-semibold">
                     Batch impor ({batches.length})
                 </h2>

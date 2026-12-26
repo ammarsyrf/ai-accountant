@@ -211,7 +211,7 @@ export default function Index({ budgets, goals, categories, recurringBills = [],
 
                 {/* Add Budget Form */}
                 {showBudgetForm && (
-                    <section aria-labelledby="new-budget-heading" className="ui-card p-6">
+                    <section aria-labelledby="new-budget-heading" className="ui-card p-4 sm:p-6">
                         <h2 id="new-budget-heading" className="text-title-md font-title">Tambah Pos Anggaran</h2>
                         <form onSubmit={submitBudget} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-4">
                             <div className="sm:col-span-2">

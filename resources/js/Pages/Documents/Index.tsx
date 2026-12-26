@@ -53,7 +53,7 @@ export default function Index({ documents, documentTypes }: DocumentsPageProps) 
 
             <h1 className="sr-only">Dokumen keuangan privat</h1>
 
-            <section aria-labelledby="upload-heading" className="ui-card p-6">
+            <section aria-labelledby="upload-heading" className="ui-card p-4 sm:p-6">
                 <h2 id="upload-heading" className="text-base font-semibold">
                     Unggah dokumen keuangan
                 </h2>
@@ -123,7 +123,7 @@ export default function Index({ documents, documentTypes }: DocumentsPageProps) 
                 )}
             </section>
 
-            <section aria-labelledby="documents-heading" className="ui-card mt-6 p-6">
+            <section aria-labelledby="documents-heading" className="ui-card mt-4 p-4 sm:mt-6 sm:p-6">
                 <h2 id="documents-heading" className="text-base font-semibold">
                     Dokumen tersimpan ({documents.length})
                 </h2>

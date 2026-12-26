@@ -243,7 +243,7 @@ export default function Index({
             </section>
 
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <section aria-labelledby="assets-heading" className="ui-card p-6">
+                <section aria-labelledby="assets-heading" className="ui-card p-4 sm:p-6">
                     <h2 id="assets-heading" className="text-base font-semibold">
                         Aset tercatat ({assets.length})
                     </h2>
@@ -405,7 +405,7 @@ export default function Index({
                     </form>
                 </section>
 
-                <section aria-labelledby="liabilities-heading" className="ui-card p-6">
+                <section aria-labelledby="liabilities-heading" className="ui-card p-4 sm:p-6">
                     <h2 id="liabilities-heading" className="text-base font-semibold">
                         Liabilitas ({liabilities.length})
                     </h2>
@@ -609,7 +609,7 @@ export default function Index({
                 )}
             </section>
 
-            <section aria-labelledby="investments-heading" className="ui-card mt-6 p-6">
+            <section aria-labelledby="investments-heading" className="ui-card mt-4 p-4 sm:mt-6 sm:p-6">
                 <h2 id="investments-heading" className="text-base font-semibold">
                     {t('wealth.investments', activeLocale)} ({investmentPortfolio.length})
                 </h2>

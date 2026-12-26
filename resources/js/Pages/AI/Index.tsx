@@ -58,7 +58,7 @@ export default function Index({
                 </div>
             </section>
 
-            <section aria-labelledby="run-heading" className="ui-card mt-6 p-6">
+            <section aria-labelledby="run-heading" className="ui-card mt-4 p-4 sm:mt-6 sm:p-6">
                 <h2 id="run-heading" className="text-base font-semibold">
                     Ekstrak dari dokumen terunggah
                 </h2>
@@ -90,7 +90,7 @@ export default function Index({
                 )}
             </section>
 
-            <section aria-labelledby="results-heading" className="ui-card mt-6 p-6">
+            <section aria-labelledby="results-heading" className="ui-card mt-4 p-4 sm:mt-6 sm:p-6">
                 <h2 id="results-heading" className="text-base font-semibold">
                     Hasil ekstraksi ({extractions.length})
                 </h2>

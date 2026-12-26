@@ -82,7 +82,7 @@ export default function Index({ conversations }: AssistantPageProps) {
 
             <h1 className="sr-only">{t('assistant.sr_heading', activeLocale)}</h1>
 
-            <section aria-labelledby="ask-heading" className="ui-card p-6">
+            <section aria-labelledby="ask-heading" className="ui-card p-4 sm:p-6">
                 <h2 id="ask-heading" className="text-base font-semibold">
                     {t('assistant.ask_heading', activeLocale)}
                 </h2>
@@ -132,7 +132,7 @@ export default function Index({ conversations }: AssistantPageProps) {
                 </div>
             </section>
 
-            <section aria-labelledby="history-heading" className="ui-card mt-6 p-6">
+            <section aria-labelledby="history-heading" className="ui-card mt-4 p-4 sm:mt-6 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h2 id="history-heading" className="text-base font-semibold">
                         Riwayat percakapan ({filteredConversations.length})
@@ -144,7 +144,7 @@ export default function Index({ conversations }: AssistantPageProps) {
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Cari percakapan..."
                             aria-label="Cari percakapan"
-                            className="ui-input min-h-9 w-48 py-1 text-xs"
+                            className="ui-input min-h-11 w-full py-1 text-xs sm:min-h-9 sm:w-48"
                         />
                         <button
                             type="button"

@@ -247,9 +247,9 @@ export default function Index({
 
             <h1 className="sr-only">Rekonsiliasi dan antrean tinjauan</h1>
 
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-3.5 sm:gap-6">
                 {anomalies.length > 0 && (
-                    <section aria-labelledby="anomalies-heading" className="ui-card p-5">
+                    <section aria-labelledby="anomalies-heading" className="ui-card p-3.5 sm:p-5">
                         <h2 id="anomalies-heading" className="text-title-md font-title">
                             Deteksi anomali ({anomalies.length})
                         </h2>

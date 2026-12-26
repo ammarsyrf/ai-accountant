@@ -167,8 +167,8 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                 <section aria-labelledby="kpi-heading" className="ui-card overflow-hidden">
                     <h2 id="kpi-heading" className="sr-only">Ringkasan keuangan</h2>
 
-                    <div className="st-border flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-                        <div className="ui-card-subtle inline-flex flex-wrap items-center gap-1 p-1" role="tablist" aria-label="Jenis Laporan">
+                    <div className="st-border flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
+                        <div className="ui-card-subtle flex w-full flex-nowrap items-center gap-1 overflow-x-auto p-1 sm:inline-flex sm:w-auto sm:flex-wrap" role="tablist" aria-label="Jenis Laporan">
                             <button
                                 type="button"
                                 role="tab"
