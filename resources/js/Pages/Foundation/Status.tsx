@@ -668,8 +668,8 @@ export default function Status({
                             </span>
                         </header>
 
-                        <div className="flex flex-col items-center gap-6 sm:flex-row">
-                            <div className="relative h-44 w-44 shrink-0">
+                        <div className="flex min-w-0 flex-col items-center gap-5 2xl:flex-row">
+                            <div className="relative h-40 w-40 shrink-0 sm:h-44 sm:w-44">
                                 <Doughnut key={`doughnut-${theme}`} data={doughnutData} options={doughnutOptions} />
                                 {hasCategories && (
                                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -683,7 +683,7 @@ export default function Status({
                                 )}
                             </div>
 
-                            <div className="flex w-full flex-1 flex-col gap-2.5">
+                            <div className="flex w-full min-w-0 flex-1 flex-col gap-2.5">
                                 {categories.length === 0 ? (
                                     <p className="text-sm ui-muted">
                                         Belum ada pengeluaran pada periode ini.
@@ -693,7 +693,7 @@ export default function Status({
                                         const totalNum = Number(expensesTotal) || 1;
                                         const pct = Math.min(100, Math.round((Number(cat.total) / totalNum) * 100));
                                         return (
-                                            <div key={cat.category_name} className="flex items-center justify-between gap-3 text-xs">
+                                            <div key={cat.category_name} className="flex min-w-0 items-center justify-between gap-2 text-xs">
                                                 <span className="flex min-w-0 items-center gap-2">
                                                     <span
                                                         className="h-2.5 w-2.5 shrink-0 rounded-sm"
@@ -704,7 +704,7 @@ export default function Status({
                                                         {cat.category_name === 'Uncategorized' ? 'Belum dikategorikan' : cat.category_name}
                                                     </span>
                                                 </span>
-                                                <span className="shrink-0 font-mono ui-muted tabular-nums">
+                                                <span className="shrink-0 whitespace-nowrap font-mono ui-muted tabular-nums">
                                                     {pct}% • {showRp(cat.total)}
                                                 </span>
                                             </div>
