@@ -19,6 +19,7 @@ use App\Http\Resources\Identity\AuditLogResource;
 use App\Models\User;
 use App\Support\Money\MoneyDecimal;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -65,38 +66,61 @@ final class FoundationStatusController extends Controller
         $postedExpenses = Transaction::query()
             ->with('merchant')
             ->forOwner($user)
-            ->where('transaction_type', TransactionType::Expense)
+            ->whereIn('transaction_type', [TransactionType::Expense, TransactionType::Fee])
             ->counted()
             ->whereBetween('transaction_date', [$fromDate, $toDate])
             ->get();
 
         $merchantItems = [];
+        $merchantLabels = [];
         $merchantCounts = [];
         foreach ($postedExpenses as $txn) {
-            $name = $txn->merchant?->name ?? $txn->description;
-            $merchantItems[$name][] = [
+            $rawName = trim((string) ($txn->merchant?->name ?? $txn->description));
+            if ($rawName === '') {
+                continue;
+            }
+            $key = mb_strtolower($rawName);
+            $merchantLabels[$key] ??= $rawName;
+            $merchantItems[$key][] = [
                 'amount' => (string) ($txn->amount ?? '0.00'),
                 'currency_code' => (string) ($txn->currency_code ?: $baseCurrency),
                 'date' => $txn->transaction_date?->toDateString() ?? $toDate,
             ];
-            $merchantCounts[$name] = ($merchantCounts[$name] ?? 0) + 1;
+            $merchantCounts[$key] = ($merchantCounts[$key] ?? 0) + 1;
         }
 
         $merchantTotals = [];
-        foreach ($merchantItems as $name => $items) {
+        foreach ($merchantItems as $key => $items) {
             $agg = $fx->aggregateToBase($items, $baseCurrency);
-            $merchantTotals[$name] = MoneyDecimal::of($agg['converted_total']);
+            $merchantTotals[$key] = MoneyDecimal::of($agg['converted_total']);
         }
 
         uasort($merchantTotals, static fn (MoneyDecimal $a, MoneyDecimal $b): int => $b->compareTo($a));
         $topMerchants = [];
-        foreach (array_slice($merchantTotals, 0, 20, true) as $name => $total) {
+        foreach (array_slice($merchantTotals, 0, 20, true) as $key => $total) {
             $topMerchants[] = [
-                'name' => $name,
-                'count' => $merchantCounts[$name],
+                'name' => $merchantLabels[$key],
+                'count' => $merchantCounts[$key],
                 'total' => $total->toDatabaseString(),
             ];
         }
+
+        $recurringBillRows = DB::table('recurring_bills')
+            ->where('user_id', $user->id)
+            ->orderByRaw('CASE status WHEN "overdue" THEN 0 WHEN "upcoming" THEN 1 ELSE 2 END')
+            ->orderBy('next_due_date')
+            ->limit(6)
+            ->get()
+            ->map(static fn ($row): array => [
+                'name' => (string) $row->merchant_name,
+                'kind' => 'bill',
+                'count' => 1,
+                'last_date' => $row->next_due_date ? (string) $row->next_due_date : null,
+                'amount' => (string) $row->average_amount,
+            ])
+            ->all();
+
+        $recurringSeen = array_flip(array_map(static fn (array $r): string => mb_strtolower($r['name']).'|'.$r['kind'], $recurringBillRows));
 
         $recurringGroups = Transaction::query()
             ->with('merchant')
@@ -104,9 +128,10 @@ final class FoundationStatusController extends Controller
             ->counted()
             ->whereIn('transaction_type', [TransactionType::Expense, TransactionType::Income])
             ->orderByDesc('transaction_date')
-            ->limit(200)
+            ->orderByDesc('id')
+            ->limit(250)
             ->get()
-            ->groupBy(fn (Transaction $t): string => strtolower(trim((string) ($t->merchant?->name ?? $t->description))).'|'.$t->transaction_type->value)
+            ->groupBy(fn (Transaction $t): string => mb_strtolower(trim((string) ($t->merchant?->name ?? $t->description))).'|'.$t->transaction_type->value)
             ->filter(fn ($group): bool => $group->count() >= 2)
             ->map(function ($group): array {
                 /** @var Transaction $latest */
@@ -120,10 +145,12 @@ final class FoundationStatusController extends Controller
                     'amount' => (string) ($latest->base_amount ?? $latest->amount),
                 ];
             })
-            ->sortByDesc('count')
-            ->take(6)
+            ->filter(static fn (array $item): bool => ! isset($recurringSeen[mb_strtolower($item['name']).'|'.$item['kind']]))
+            ->sortByDesc(static fn (array $item): string => (string) ($item['last_date'] ?? ''))
             ->values()
             ->all();
+
+        $recurringItems = array_slice([...$recurringBillRows, ...$recurringGroups], 0, 6);
 
         $periodTxns = Transaction::query()
             ->forOwner($user)
@@ -197,20 +224,51 @@ final class FoundationStatusController extends Controller
             ];
         }
 
-        $accountSummaries = FinancialAccount::query()
+        $allAccounts = FinancialAccount::query()
             ->forOwner($user)
             ->where('is_active', true)
             ->orderBy('id')
-            ->limit(6)
-            ->get()
-            ->map(fn (FinancialAccount $a): array => [
+            ->get();
+
+        $accountTxns = Transaction::query()
+            ->forOwner($user)
+            ->counted()
+            ->get(['transaction_type', 'amount', 'financial_account_id', 'destination_financial_account_id']);
+
+        $liveBalances = [];
+        foreach ($allAccounts as $account) {
+            $liveBalances[$account->id] = (string) $account->opening_balance;
+        }
+
+        foreach ($accountTxns as $txn) {
+            $amt = (string) $txn->amount;
+            $srcId = $txn->financial_account_id;
+            $dstId = $txn->destination_financial_account_id;
+
+            if ($srcId !== null && isset($liveBalances[$srcId])) {
+                if (in_array($txn->transaction_type, [TransactionType::Income, TransactionType::Refund], true)) {
+                    $liveBalances[$srcId] = bcadd($liveBalances[$srcId], $amt, 2);
+                } elseif (in_array($txn->transaction_type, [TransactionType::Expense, TransactionType::Fee, TransactionType::Transfer], true)) {
+                    $liveBalances[$srcId] = bcsub($liveBalances[$srcId], $amt, 2);
+                }
+            }
+
+            if ($txn->transaction_type === TransactionType::Transfer && $dstId !== null && isset($liveBalances[$dstId])) {
+                $liveBalances[$dstId] = bcadd($liveBalances[$dstId], $amt, 2);
+            }
+        }
+
+        $accountSummaries = $allAccounts
+            ->map(static fn (FinancialAccount $a): array => [
                 'id' => $a->id,
                 'name' => $a->name,
                 'account_type' => $a->account_type->value,
                 'account_number_masked' => $a->account_number_masked,
                 'currency_code' => $a->currency_code,
-                'balance' => (string) $a->opening_balance,
+                'balance' => $liveBalances[$a->id] ?? '0.00',
             ])
+            ->filter(static fn (array $a): bool => bccomp($a['balance'], '0.00', 2) !== 0)
+            ->sortByDesc(static fn (array $a): float => abs((float) $a['balance']))
             ->values()
             ->all();
 
@@ -240,7 +298,7 @@ final class FoundationStatusController extends Controller
                 'category_name' => $t->category?->name,
             ])->values()->all(),
             'topMerchants' => $topMerchants,
-            'recurringItems' => $recurringGroups,
+            'recurringItems' => $recurringItems,
             'postedTransactionCount' => Transaction::query()->forOwner($user)->counted()->whereBetween('transaction_date', [$fromDate, $toDate])->count(),
             'pendingReviewCount' => ReconciliationMatch::query()
                 ->forOwner($user)

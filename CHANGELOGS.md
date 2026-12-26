@@ -13,6 +13,7 @@ Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah 
 ---
 
 ## 2026-12-26
+- **Feat — Dashboard live balances, merchants, recurring bills, hapus kartu Koneksi Email, & mobile UX polish** — (1) `FoundationStatusController.php`: hitung saldo live tiap akun keuangan dari `opening_balance` + transaksi `counted()` (termasuk arah `transfer` masuk/keluar) lalu tampilkan **hanya akun bersaldo != 0** urut `abs(balance) DESC`; `Merchant teratas` dihitung case-insensitive termasuk `Expense` + `Fee`; `Tagihan & pemasukan rutin` menggabungkan tabel live `recurring_bills` + deteksi transaksi terbaru. (2) `resources/js/Pages/Foundation/Status.tsx`: hapus kartu `Koneksi Email`, rapikan layout mobile (period bar `overflow-x-auto` dengan tap target `min-h-11`, `Merchant teratas` `grid-cols-2`, padding `p-4 sm:p-6`, `min-w-0` anti-overflow).
 - **Feat — Auto-create akun tabungan Poket & link arah transfer masuk/keluar (`ReconciliationService`)** — Transaksi transfer berpola `Pindah ke Poket <Nama>` / `Tarik dari Poket <Nama>` (juga `Pocket`/`Kantong`) otomatis membuat akun `FinancialAccountType::Savings` (`<Bank> - Poket <Nama>`, COA `1200`) secara idempotent dan mengisi `financial_account_id` + `destination_financial_account_id` sesuai arah (tetap `transfer`, tidak pernah menggelembungkan pengeluaran/pemasukan). Tambah `PocketAccountAutoLinkTest.php`.
 
 ## 2026-12-25

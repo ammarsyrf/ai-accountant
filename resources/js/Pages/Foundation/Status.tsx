@@ -292,8 +292,6 @@ export default function Status({
         ? `Periode ${periodFromDate} s.d. ${periodToDate} • Zona waktu ${displayTimezone}`
         : `Zona waktu ${displayTimezone}`;
 
-    const emailConnected = Boolean(props.emailHealth && props.emailHealth.connected > 0 && props.emailHealth.needs_reauth === 0);
-
     const greetingPart = (() => {
         try {
             const hour = Number(
@@ -376,13 +374,13 @@ export default function Status({
                 </p>
 
                 {/* Period Switcher */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pilih periode">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                    <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:pb-0" role="group" aria-label="Pilih periode">
                         {PERIOD_OPTIONS.map((p) => (
                             <Link
                                 key={p.id}
                                 href={`/?period=${p.id}`}
-                                className={`inline-flex min-h-9 items-center rounded-lg px-3 text-xs font-medium transition-colors ${activePeriod === p.id ? 'st-nav-active' : 'ui-btn-secondary min-h-9 py-1.5'}`}
+                                className={`inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-xs font-medium transition-colors sm:min-h-9 ${activePeriod === p.id ? 'st-nav-active' : 'ui-btn-secondary min-h-11 py-1.5 sm:min-h-9'}`}
                             >
                                 {p.label}
                             </Link>
@@ -469,49 +467,26 @@ export default function Status({
                         </div>
                     </article>
 
-                    <div className="flex flex-col gap-4 md:col-span-2 xl:col-span-3">
-                        <article className="ui-card flex flex-1 flex-col justify-between gap-3 p-4">
-                            <div className="flex items-start justify-between gap-2">
-                                <div>
-                                    <h2 className="text-[15px] font-semibold" style={{ fontFamily: 'var(--font-body)' }}>Antrean Review</h2>
-                                    <p className="text-xs ui-muted tabular-nums">
-                                        {pendingReviewCount} kandidat butuh konfirmasi
-                                    </p>
-                                </div>
-                                <span className={`${pendingReviewCount > 0 ? 'st-badge-warning' : 'st-badge-success'} inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium`}>
-                                    <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
-                                    {pendingReviewCount > 0 ? 'Perlu Review' : 'Bersih'}
-                                </span>
+                    <article className="ui-card flex h-full flex-col justify-between gap-4 p-4 sm:p-6 md:col-span-2 xl:col-span-3">
+                        <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                                <h2 className="text-[15px] font-semibold" style={{ fontFamily: 'var(--font-body)' }}>Antrean Review</h2>
+                                <p className="text-xs ui-muted tabular-nums">
+                                    {pendingReviewCount} kandidat butuh konfirmasi
+                                </p>
                             </div>
-                            <div className="st-border flex items-center justify-between border-t pt-2.5 text-xs">
-                                <span className="ui-muted">Gmail &amp; Dokumen</span>
-                                <Link href="/reconciliation" className="st-text-primary font-medium hover:underline">
-                                    Tinjau Antrean
-                                </Link>
-                            </div>
-                        </article>
-
-                        <article className="ui-card flex flex-1 flex-col justify-between gap-3 p-4">
-                            <div className="flex items-start justify-between gap-2">
-                                <div>
-                                    <h2 className="text-[15px] font-semibold" style={{ fontFamily: 'var(--font-body)' }}>Koneksi Email</h2>
-                                    <p className="text-xs ui-muted">
-                                        {emailConnected ? 'Auto-sync otomatis aktif' : 'Perlu koneksi ulang'}
-                                    </p>
-                                </div>
-                                <span className={`${emailConnected ? 'st-badge-success' : 'st-badge-warning'} inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium`}>
-                                    <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
-                                    {emailConnected ? 'Aktif' : 'Cek'}
-                                </span>
-                            </div>
-                            <div className="st-border flex items-center justify-between border-t pt-2.5 text-xs">
-                                <span className="ui-muted">OAuth Read-Only</span>
-                                <Link href="/integrations" className="st-text-primary font-medium hover:underline">
-                                    Kelola
-                                </Link>
-                            </div>
-                        </article>
-                    </div>
+                            <span className={`${pendingReviewCount > 0 ? 'st-badge-warning' : 'st-badge-success'} inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium`}>
+                                <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+                                {pendingReviewCount > 0 ? 'Perlu Review' : 'Bersih'}
+                            </span>
+                        </div>
+                        <div className="st-border flex items-center justify-between border-t pt-2.5 text-xs">
+                            <span className="ui-muted">Gmail &amp; Dokumen</span>
+                            <Link href="/reconciliation" className="st-text-primary inline-flex min-h-11 items-center font-medium hover:underline sm:min-h-0">
+                                Tinjau Antrean
+                            </Link>
+                        </div>
+                    </article>
                 </section>
 
                 {/* Row 2: 6-Month Cashflow Bar Chart (7) + Account Balances (5) — Stitch exact */}
@@ -596,22 +571,22 @@ export default function Status({
                         </div>
                     </article>
 
-                    <article className="ui-card flex h-full flex-col justify-between gap-4 p-6 xl:col-span-5">
+                    <article className="ui-card flex h-full min-w-0 flex-col justify-between gap-4 p-4 sm:p-6 xl:col-span-5">
                         <header className="flex items-center justify-between gap-2">
-                            <div>
+                            <div className="min-w-0">
                                 <h2 className="text-lg font-semibold" style={{ fontFamily: 'var(--font-body)' }}>
                                     Saldo Akun Keuangan
                                 </h2>
-                                <p className="text-xs ui-muted">Terdeteksi dari email &amp; input manual</p>
+                                <p className="text-xs ui-muted">Hanya akun yang memiliki saldo aktif</p>
                             </div>
-                            <Link href="/transactions" className="st-text-primary text-xs font-medium hover:underline">
+                            <Link href="/transactions" className="st-text-primary inline-flex min-h-11 shrink-0 items-center text-xs font-medium hover:underline sm:min-h-0">
                                 Lihat Semua
                             </Link>
                         </header>
 
                         {accountSummaries.length === 0 ? (
                             <p className="py-6 text-sm ui-muted">
-                                Belum ada akun keuangan terdaftar. Tambahkan di halaman Transaksi.
+                                Belum ada akun keuangan bersaldo. Catat saldo awal atau transaksi di halaman Transaksi.
                             </p>
                         ) : (
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -809,7 +784,7 @@ export default function Status({
 
                 {/* Top Merchants (Compact grid) */}
                 {topMerchants.length > 0 && (
-                    <section aria-labelledby="merchants-heading" className="ui-card p-6">
+                    <section aria-labelledby="merchants-heading" className="ui-card p-4 sm:p-6">
                         <div className="flex items-center justify-between gap-2">
                             <h2 id="merchants-heading" className="text-title-md font-title">
                                 Merchant teratas
@@ -818,13 +793,13 @@ export default function Status({
                                 <button
                                     type="button"
                                     onClick={() => setShowAllShops((prev) => !prev)}
-                                    className="st-text-primary text-label-md font-label hover:underline"
+                                    className="st-text-primary inline-flex min-h-11 items-center text-label-md font-label hover:underline sm:min-h-0"
                                 >
                                     {showAllShops ? 'Tampilkan 5' : `Lihat semua (${topMerchants.length})`}
                                 </button>
                             )}
                         </div>
-                        <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                        <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
                             {visibleMerchants.map((m) => (
                                 <li key={m.name} className="ui-card-subtle flex flex-col justify-between gap-2 p-3.5 text-sm">
                                     <div className="flex min-w-0 items-center gap-2.5">
@@ -845,12 +820,12 @@ export default function Status({
 
                 {/* Recurring */}
                 {recurringItems.length > 0 && (
-                    <section aria-labelledby="recurring-heading" className="ui-card p-6">
+                    <section aria-labelledby="recurring-heading" className="ui-card p-4 sm:p-6">
                         <div className="flex items-center justify-between gap-2">
                             <h2 id="recurring-heading" className="text-base font-semibold" style={{ fontFamily: 'var(--font-body)' }}>
                                 Tagihan &amp; pemasukan rutin
                             </h2>
-                            <Link href="/planning" className="st-text-primary text-xs font-medium hover:underline">
+                            <Link href="/planning" className="st-text-primary inline-flex min-h-11 shrink-0 items-center text-xs font-medium hover:underline sm:min-h-0">
                                 Anggaran &amp; target
                             </Link>
                         </div>
