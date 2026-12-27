@@ -74,4 +74,51 @@ describe('Assistant Index page', () => {
         expect(screen.getByText('Net Income is IDR 3500000.00.')).toBeInTheDocument();
         expect(screen.getByText(/Income Statement: Net IDR 3500000.00/)).toBeInTheDocument();
     });
+
+    it('masks monetary figures in chat messages and citations when hide-amounts mode is active', () => {
+        window.localStorage.setItem('ai_accountant_hide_amounts_v1', '1');
+        try {
+            const { container } = render(
+                <Index
+                    conversations={[
+                        {
+                            id: 1,
+                            title: 'Monthly summary',
+                            last_message_at: '2026-12-07T10:00:00Z',
+                            messages: [
+                                {
+                                    id: 1,
+                                    role: 'user',
+                                    content: 'Catat beli kopi Rp 25.000',
+                                    citations: [],
+                                    model: null,
+                                },
+                                {
+                                    id: 2,
+                                    role: 'assistant',
+                                    content: 'Net Income is IDR 3500000.00.',
+                                    model: 'deterministic-grounded',
+                                    citations: [
+                                        {
+                                            type: 'report',
+                                            id: 'income-statement:2026-12-01:2026-12-31',
+                                            label: 'Income Statement',
+                                            value: 'Net IDR 3500000.00',
+                                        },
+                                    ],
+                                },
+                            ],
+                        },
+                    ]}
+                />,
+            );
+
+            expect(screen.getByText('Mode samarkan nominal aktif')).toBeInTheDocument();
+            expect(container.textContent).not.toContain('3500000.00');
+            expect(container.textContent).not.toContain('25.000');
+            expect(container.textContent).toContain('••••••');
+        } finally {
+            window.localStorage.removeItem('ai_accountant_hide_amounts_v1');
+        }
+    });
 });

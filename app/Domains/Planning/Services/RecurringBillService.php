@@ -18,6 +18,124 @@ use Illuminate\Support\Facades\DB;
  */
 final class RecurringBillService
 {
+    public const DEFAULT_REMINDER_DAYS = 14;
+
+    /**
+     * @return array{enabled: bool, days: int}
+     */
+    public function reminderPreferences(User $owner): array
+    {
+        $prefs = is_array($owner->preferences) ? $owner->preferences : [];
+        $enabled = array_key_exists('bill_reminders_enabled', $prefs)
+            ? (bool) $prefs['bill_reminders_enabled']
+            : true;
+        $days = (int) ($prefs['bill_reminder_days'] ?? self::DEFAULT_REMINDER_DAYS);
+
+        return [
+            'enabled' => $enabled,
+            'days' => max(1, min(30, $days)),
+        ];
+    }
+
+    /**
+     * @return array{enabled: bool, days: int}
+     */
+    public function updateReminderPreferences(User $owner, bool $enabled, int $days): array
+    {
+        $prefs = is_array($owner->preferences) ? $owner->preferences : [];
+        $clampedDays = max(1, min(30, $days));
+        $prefs['bill_reminders_enabled'] = $enabled;
+        $prefs['bill_reminder_days'] = $clampedDays;
+
+        $owner->forceFill(['preferences' => $prefs])->save();
+
+        return [
+            'enabled' => $enabled,
+            'days' => $clampedDays,
+        ];
+    }
+
+    /**
+     * Return active in-app reminders for the owner, respecting preferences and dismissed cycles.
+     *
+     * @return list<array{id: int, name: string, date: string, amount: string, currency: string, status: string, bill_status: string, origin: string, cycle_key: string}>
+     */
+    public function remindersForOwner(User $owner, int $limit = 5): array
+    {
+        $prefs = $this->reminderPreferences($owner);
+        if (! $prefs['enabled']) {
+            return [];
+        }
+
+        $dismissed = is_array($owner->preferences['bill_reminder_dismissed'] ?? null)
+            ? $owner->preferences['bill_reminder_dismissed']
+            : [];
+
+        $mapItem = static function (object $bill, bool $isPast): array {
+            $dueDate = (string) $bill->next_due_date;
+
+            return [
+                'id' => (int) $bill->id,
+                'name' => (string) $bill->merchant_name,
+                'date' => $dueDate,
+                'amount' => (string) $bill->average_amount,
+                'currency' => (string) $bill->currency,
+                'status' => $isPast ? 'past_estimate' : 'upcoming_estimate',
+                'bill_status' => (string) $bill->status,
+                'origin' => $bill->status === 'suggested' ? 'pattern_estimate' : 'confirmed_bill',
+                'cycle_key' => $bill->id.':'.$dueDate,
+            ];
+        };
+
+        $items = $this->overdueForOwner($owner)
+            ->map(static fn (object $bill): array => $mapItem($bill, true))
+            ->concat(
+                $this->upcomingForOwner($owner, $prefs['days'])
+                    ->map(static fn (object $bill): array => $mapItem($bill, false))
+            )
+            ->filter(static fn (array $item): bool => ! array_key_exists($item['cycle_key'], $dismissed))
+            ->take($limit)
+            ->values()
+            ->all();
+
+        return $items;
+    }
+
+    /**
+     * Dismiss a single billing cycle reminder for the owner without altering the bill record.
+     */
+    public function dismissReminder(User $owner, int $billId, string $dueDate): void
+    {
+        $bill = DB::table('recurring_bills')->where('id', $billId)->first();
+        abort_if($bill === null, 404);
+        abort_unless((int) $bill->user_id === $owner->id, 403);
+
+        $prefs = is_array($owner->preferences) ? $owner->preferences : [];
+        $dismissed = is_array($prefs['bill_reminder_dismissed'] ?? null)
+            ? $prefs['bill_reminder_dismissed']
+            : [];
+
+        $cutoff = now('Asia/Jakarta')->subDays(90);
+        $pruned = [];
+        foreach ($dismissed as $key => $timestamp) {
+            if (! is_string($key) || ! is_string($timestamp)) {
+                continue;
+            }
+            try {
+                if (CarbonImmutable::parse($timestamp)->greaterThanOrEqualTo($cutoff)) {
+                    $pruned[$key] = $timestamp;
+                }
+            } catch (\Throwable) {
+                // Drop unparseable timestamps.
+            }
+        }
+
+        $pruned[$billId.':'.$dueDate] = now('Asia/Jakarta')->toIso8601String();
+        $prefs['bill_reminder_dismissed'] = $pruned;
+
+        $owner->forceFill(['preferences' => $prefs])->save();
+    }
+
     /**
      * Detect recurring expenses (>= 2 occurrences) and persist suggestions in recurring_bills.
      */
@@ -118,7 +236,7 @@ final class RecurringBillService
 
         return DB::table('recurring_bills')
             ->where('user_id', $owner->id)
-            ->whereIn('status', ['active', 'unpaid'])
+            ->whereIn('status', ['active', 'unpaid', 'overdue'])
             ->whereNotNull('next_due_date')
             ->where('next_due_date', '<', $today)
             ->orderBy('next_due_date')

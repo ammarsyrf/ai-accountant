@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
+import { maskAmount, useHideAmounts } from '@/lib/privacy';
 import type { SharedInertiaProps } from '@/types/identity';
 import type { DashboardReportDto, ExpenseAnalyticsDto } from '@/types/reports';
 
@@ -23,6 +24,7 @@ export interface ReportsPageProps {
 
 export default function Index({ report, expenses, transactionSummary }: ReportsPageProps) {
     const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
+    const [hideAmounts] = useHideAmounts();
     const [fromDate, setFromDate] = useState(report.period.from_date);
     const [toDate, setToDate] = useState(report.period.to_date);
     const [activeTab, setActiveTab] = useState<'all' | 'pnl' | 'balance-sheet' | 'cashflow'>('all');
@@ -73,7 +75,7 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                         <span>
                             {t('fx.partial_warning', activeLocale)}{' '}
                             {Object.entries(transactionSummary.unconverted_by_currency ?? {})
-                                .map(([cur, amt]) => `${cur} ${amt}`)
+                                .map(([cur, amt]) => `${cur} ${hideAmounts ? '••••' : amt}`)
                                 .join(', ')}
                         </span>
                     </div>
@@ -128,7 +130,7 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                                 <span className="material-symbols-outlined text-[20px] st-text-success" aria-hidden="true">arrow_downward</span>
                             </div>
                             <p className="font-headline text-headline-lg st-text-success tabular-nums">
-                                {currency} {Number(transactionSummary.income).toLocaleString('id-ID', { maximumFractionDigits: 2 })}
+                                {maskAmount(`${currency} ${Number(transactionSummary.income).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}
                             </p>
                             <span className="text-body-sm ui-muted">{report.period.from_date} s/d {report.period.to_date}</span>
                         </article>
@@ -139,7 +141,7 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                                 <span className="material-symbols-outlined text-[20px] st-text-error" aria-hidden="true">arrow_upward</span>
                             </div>
                             <p className="font-headline text-headline-lg st-text-error tabular-nums">
-                                {currency} {Number(transactionSummary.expenses).toLocaleString('id-ID', { maximumFractionDigits: 2 })}
+                                {maskAmount(`${currency} ${Number(transactionSummary.expenses).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}
                             </p>
                             <span className="text-body-sm ui-muted">{expenses.categories.length} kategori terpakai</span>
                         </article>
@@ -152,7 +154,7 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                                 </span>
                             </div>
                             <p className={`font-headline text-headline-lg tabular-nums ${txNetNum >= 0 ? 'st-text-primary' : 'st-text-error'}`}>
-                                {currency} {Number(transactionSummary.net).toLocaleString('id-ID', { maximumFractionDigits: 2 })}
+                                {maskAmount(`${currency} ${Number(transactionSummary.net).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}
                             </p>
                             <span className="text-body-sm ui-muted">
                                 {transactionSummary.unposted_count > 0
@@ -208,8 +210,8 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                         </div>
 
                         <div className="flex flex-wrap items-center gap-4 text-label-sm ui-muted">
-                            <span>Laba Bersih: <strong className="font-mono text-mono-sm tabular-nums">{currency} {report.income_statement.net_income}</strong></span>
-                            <span>Kekayaan Bersih: <strong className="font-mono text-mono-sm tabular-nums">{report.net_worth.currency_code} {report.net_worth.net_worth}</strong></span>
+                            <span>Laba Bersih: <strong className="font-mono text-mono-sm tabular-nums">{maskAmount(`${currency} ${report.income_statement.net_income}`, hideAmounts)}</strong></span>
+                            <span>Kekayaan Bersih: <strong className="font-mono text-mono-sm tabular-nums">{maskAmount(`${report.net_worth.currency_code} ${report.net_worth.net_worth}`, hideAmounts)}</strong></span>
                         </div>
                     </div>
 
@@ -226,15 +228,15 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                                     <tbody className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
                                         <tr className="st-border hover:bg-[var(--st-surface-low)]">
                                             <td className="px-5 py-3 text-body-md">Total Pendapatan</td>
-                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-success tabular-nums">{currency} {report.income_statement.total_income}</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-success tabular-nums">{maskAmount(`${currency} ${report.income_statement.total_income}`, hideAmounts)}</td>
                                         </tr>
                                         <tr className="st-border hover:bg-[var(--st-surface-low)]">
                                             <td className="px-5 py-3 text-body-md">Total Beban</td>
-                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-error tabular-nums">{currency} {report.income_statement.total_expenses}</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-error tabular-nums">{maskAmount(`${currency} ${report.income_statement.total_expenses}`, hideAmounts)}</td>
                                         </tr>
                                         <tr className="st-border font-semibold" style={{ backgroundColor: 'var(--st-surface-low)' }}>
                                             <td className="px-5 py-3 text-title-md font-title">Laba Bersih</td>
-                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-primary tabular-nums">{currency} {report.income_statement.net_income}</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-primary tabular-nums">{maskAmount(`${currency} ${report.income_statement.net_income}`, hideAmounts)}</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -254,15 +256,15 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                                     <tbody className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
                                         <tr className="st-border hover:bg-[var(--st-surface-low)]">
                                             <td className="px-5 py-3 text-body-md">Aset</td>
-                                            <td className="px-5 py-3 text-right font-mono text-mono-md tabular-nums">{currency} {report.balance_sheet.total_assets}</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md tabular-nums">{maskAmount(`${currency} ${report.balance_sheet.total_assets}`, hideAmounts)}</td>
                                         </tr>
                                         <tr className="st-border hover:bg-[var(--st-surface-low)]">
                                             <td className="px-5 py-3 text-body-md">Liabilitas</td>
-                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-error tabular-nums">{currency} {report.balance_sheet.total_liabilities}</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-error tabular-nums">{maskAmount(`${currency} ${report.balance_sheet.total_liabilities}`, hideAmounts)}</td>
                                         </tr>
                                         <tr className="st-border font-semibold" style={{ backgroundColor: 'var(--st-surface-low)' }}>
                                             <td className="px-5 py-3 text-title-md font-title">Ekuitas (termasuk Laba Ditahan)</td>
-                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-primary tabular-nums">{currency} {report.balance_sheet.total_equity}</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-primary tabular-nums">{maskAmount(`${currency} ${report.balance_sheet.total_equity}`, hideAmounts)}</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -279,19 +281,19 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                                     <tbody className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
                                         <tr className="st-border hover:bg-[var(--st-surface-low)]">
                                             <td className="px-5 py-3 text-body-md">Kas Awal</td>
-                                            <td className="px-5 py-3 text-right font-mono text-mono-md tabular-nums">{currency} {report.cash_flow.opening_cash}</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md tabular-nums">{maskAmount(`${currency} ${report.cash_flow.opening_cash}`, hideAmounts)}</td>
                                         </tr>
                                         <tr className="st-border hover:bg-[var(--st-surface-low)]">
                                             <td className="px-5 py-3 text-body-md">Arus Masuk</td>
-                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-success tabular-nums">{currency} {report.cash_flow.inflows}</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-success tabular-nums">{maskAmount(`${currency} ${report.cash_flow.inflows}`, hideAmounts)}</td>
                                         </tr>
                                         <tr className="st-border hover:bg-[var(--st-surface-low)]">
                                             <td className="px-5 py-3 text-body-md">Arus Keluar</td>
-                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-error tabular-nums">{currency} {report.cash_flow.outflows}</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-error tabular-nums">{maskAmount(`${currency} ${report.cash_flow.outflows}`, hideAmounts)}</td>
                                         </tr>
                                         <tr className="st-border font-semibold" style={{ backgroundColor: 'var(--st-surface-low)' }}>
                                             <td className="px-5 py-3 text-title-md font-title">Kas Akhir</td>
-                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-primary tabular-nums">{currency} {report.cash_flow.closing_cash}</td>
+                                            <td className="px-5 py-3 text-right font-mono text-mono-md st-text-primary tabular-nums">{maskAmount(`${currency} ${report.cash_flow.closing_cash}`, hideAmounts)}</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -304,7 +306,7 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                 <section aria-labelledby="exp-heading" className="ui-card overflow-hidden">
                     <div className="st-border flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5">
                         <h2 id="exp-heading" className="text-title-lg font-title">
-                            Pengeluaran per kategori ({currency} {Number(expenses.total_expenses).toLocaleString('id-ID', { maximumFractionDigits: 2 })})
+                            Pengeluaran per kategori ({maskAmount(`${currency} ${Number(expenses.total_expenses).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)})
                         </h2>
                     </div>
                     {expenses.categories.length === 0 ? (
@@ -322,7 +324,7 @@ export default function Index({ report, expenses, transactionSummary }: ReportsP
                                     <tr key={cat.category_name} className="st-border hover:bg-[var(--st-surface-low)]">
                                         <td className="px-5 py-3 text-body-md">{cat.category_name} ({cat.count})</td>
                                         <td className="px-5 py-3 text-right font-mono text-mono-md tabular-nums">
-                                            {currency} {Number(cat.total).toLocaleString('id-ID', { maximumFractionDigits: 2 })}
+                                            {maskAmount(`${currency} ${Number(cat.total).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}
                                         </td>
                                     </tr>
                                 ))}

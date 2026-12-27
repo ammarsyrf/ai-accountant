@@ -50,6 +50,7 @@ export default function Index({
     const [savingAccountEdit, setSavingAccountEdit] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [savingEdit, setSavingEdit] = useState(false);
+    const [revealEditAmount, setRevealEditAmount] = useState(false);
     const [editForm, setEditForm] = useState({
         description: '',
         amount: '',
@@ -550,7 +551,7 @@ export default function Index({
                                                 </div>
                                                 <div className="flex shrink-0 items-center gap-2">
                                                     <span className="text-sm font-semibold tabular-nums">
-                                                        {formatMoney(acc.ledger_balance, acc.currency_code, activeLocale)}
+                                                        {maskAmount(formatMoney(acc.ledger_balance, acc.currency_code, activeLocale), hideAmounts)}
                                                     </span>
                                                     <button
                                                         type="button"
@@ -916,10 +917,21 @@ export default function Index({
                                 </div>
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
-                                        <label htmlFor="tx-edit-amount" className="ui-label">Nominal ({selectedTransaction.currency_code})</label>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <label htmlFor="tx-edit-amount" className="ui-label">Nominal ({selectedTransaction.currency_code})</label>
+                                            {hideAmounts && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setRevealEditAmount((v) => !v)}
+                                                    className="text-xs font-medium st-text-primary hover:underline"
+                                                >
+                                                    {revealEditAmount ? 'Sembunyikan' : 'Tampilkan'}
+                                                </button>
+                                            )}
+                                        </div>
                                         <input
                                             id="tx-edit-amount"
-                                            type="text"
+                                            type={hideAmounts && !revealEditAmount ? 'password' : 'text'}
                                             inputMode="decimal"
                                             required
                                             value={formatMoneyInput(editForm.amount)}
@@ -1043,6 +1055,7 @@ export default function Index({
                                                     notes: selectedTransaction.notes ?? '',
                                                 });
                                                 setEditingId(selectedTransaction.id);
+                                                setRevealEditAmount(false);
                                             }}
                                             className="ui-btn-secondary w-full"
                                         >

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
 import { formatMoneyInput, parseMoneyInput } from '@/lib/moneyInput';
+import { maskAmount, useHideAmounts } from '@/lib/privacy';
 import type { SharedInertiaProps } from '@/types/identity';
 import type { BudgetItemDto, FinancialGoalItemDto } from '@/types/planning';
 
@@ -26,12 +27,18 @@ export interface UserRuleDto {
     is_active: boolean;
 }
 
+export interface BillReminderPreferencesDto {
+    enabled: boolean;
+    days: number;
+}
+
 export interface PlanningPageProps {
     budgets: BudgetItemDto[];
     goals: FinancialGoalItemDto[];
     categories: Array<{ id: number; name: string }>;
     recurringBills?: RecurringBillDto[];
     userRules?: UserRuleDto[];
+    billReminderPreferences?: BillReminderPreferencesDto;
 }
 
 const formatRp = (raw: string | number) => {
@@ -49,11 +56,28 @@ export function currentBudgetPeriod(now = new Date()): { start: string; end: str
     return { start: `${prefix}-01`, end: `${prefix}-${lastDay}` };
 }
 
-export default function Index({ budgets, goals, categories, recurringBills = [], userRules = [] }: PlanningPageProps) {
+export default function Index({
+    budgets,
+    goals,
+    categories,
+    recurringBills = [],
+    userRules = [],
+    billReminderPreferences = { enabled: true, days: 14 },
+}: PlanningPageProps) {
     const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
+    const [hideAmounts] = useHideAmounts();
+    const showRp = (raw: string | number) => maskAmount(formatRp(raw), hideAmounts);
     const [showBudgetForm, setShowBudgetForm] = useState(budgets.length === 0);
     const [showGoalForm, setShowGoalForm] = useState(goals.length === 0);
     const [filter, setFilter] = useState<'all' | 'safe' | 'warn'>('all');
+    const reminderForm = useForm({
+        enabled: billReminderPreferences.enabled,
+        days: billReminderPreferences.days,
+    });
+    const submitReminderPrefs = (e: React.FormEvent) => {
+        e.preventDefault();
+        reminderForm.post('/planning/bills/preferences', { preserveScroll: true });
+    };
 
     const ruleForm = useForm({
         match_type: 'merchant',
@@ -144,13 +168,13 @@ export default function Index({ budgets, goals, categories, recurringBills = [],
                 <section aria-label="Ringkasan Anggaran" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <article className="ui-card flex flex-col justify-between gap-2 p-4">
                         <span className="text-label-md font-label ui-muted">Total Rencana (Planned)</span>
-                        <p className="font-headline text-headline-md tabular-nums">{formatRp(totalPlanned)}</p>
+                        <p className="font-headline text-headline-md tabular-nums">{showRp(totalPlanned)}</p>
                         <span className="text-body-sm ui-muted">{budgets.length} pos anggaran aktif</span>
                     </article>
 
                     <article className="ui-card flex flex-col justify-between gap-2 p-4">
                         <span className="text-label-md font-label ui-muted">Realisasi (Actual)</span>
-                        <p className="font-headline text-headline-md st-text-primary tabular-nums">{formatRp(totalSpent)}</p>
+                        <p className="font-headline text-headline-md st-text-primary tabular-nums">{showRp(totalSpent)}</p>
                         <span className="text-body-sm ui-muted tabular-nums">{overallPct}% dari total rencana</span>
                     </article>
 
@@ -160,7 +184,7 @@ export default function Index({ budgets, goals, categories, recurringBills = [],
                             className="font-headline text-headline-md tabular-nums"
                             style={{ color: totalRemaining >= 0 ? 'var(--st-success)' : 'var(--st-error)' }}
                         >
-                            {totalRemaining < 0 ? '-' : ''}{formatRp(totalRemaining)}
+                            {hideAmounts ? maskAmount('', true) : `${totalRemaining < 0 ? '-' : ''}${formatRp(totalRemaining)}`}
                         </p>
                         <span className="text-body-sm ui-muted">Periode berjalan</span>
                     </article>
@@ -313,19 +337,19 @@ export default function Index({ budgets, goals, categories, recurringBills = [],
                                                     </p>
                                                 </td>
                                                 <td className="px-4 py-3 text-right font-mono text-mono-md tabular-nums whitespace-nowrap">
-                                                    {formatRp(b.amount_limit)}
+                                                    {showRp(b.amount_limit)}
                                                 </td>
                                                 <td
                                                     className="px-4 py-3 text-right font-mono text-mono-md tabular-nums whitespace-nowrap"
                                                     style={{ color: isWarn ? 'var(--st-warning)' : undefined }}
                                                 >
-                                                    {formatRp(b.spent_amount)}
+                                                    {showRp(b.spent_amount)}
                                                 </td>
                                                 <td
                                                     className="px-4 py-3 text-right font-mono text-mono-md tabular-nums whitespace-nowrap"
                                                     style={{ color: Number(b.remaining_amount) >= 0 ? 'var(--st-success)' : 'var(--st-error)' }}
                                                 >
-                                                    {formatRp(b.remaining_amount)}
+                                                    {showRp(b.remaining_amount)}
                                                 </td>
                                                 <td className="px-4 py-3">
                                                     <div className="flex items-center gap-3">
@@ -436,7 +460,7 @@ export default function Index({ budgets, goals, categories, recurringBills = [],
                                             <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: 'var(--st-primary)' }} />
                                         </div>
                                         <p className="font-mono text-mono-sm ui-muted tabular-nums">
-                                            {g.currency_code} {g.current_amount} / {g.target_amount}
+                                            {maskAmount(`${g.currency_code} ${g.current_amount} / ${g.target_amount}`, hideAmounts)}
                                         </p>
                                     </article>
                                 );
@@ -462,35 +486,83 @@ export default function Index({ budgets, goals, categories, recurringBills = [],
                             Deteksi ulang
                         </button>
                     </div>
+                    <form onSubmit={submitReminderPrefs} className="ui-card-subtle flex flex-wrap items-center justify-between gap-3 p-3.5 text-body-sm">
+                        <div className="flex flex-wrap items-center gap-4">
+                            <label className="inline-flex items-center gap-2 font-medium">
+                                <input
+                                    type="checkbox"
+                                    checked={reminderForm.data.enabled}
+                                    onChange={(e) => reminderForm.setData('enabled', e.target.checked)}
+                                />
+                                <span>Pengingat tagihan dalam aplikasi</span>
+                            </label>
+                            <label className="inline-flex items-center gap-2 text-xs ui-muted">
+                                <span>Muncul</span>
+                                <select
+                                    aria-label="Hari pengingat sebelum jatuh tempo"
+                                    value={reminderForm.data.days}
+                                    onChange={(e) => reminderForm.setData('days', Number(e.target.value))}
+                                    className="ui-select min-h-8 w-auto py-1 text-xs"
+                                >
+                                    {[3, 7, 14, 30].map((d) => (
+                                        <option key={d} value={d}>{d} hari</option>
+                                    ))}
+                                </select>
+                                <span>sebelum perkiraan</span>
+                            </label>
+                        </div>
+                        <button type="submit" disabled={reminderForm.processing} className="ui-btn-secondary min-h-8 px-3 py-1 text-xs">
+                            Simpan preferensi
+                        </button>
+                        <p className="w-full text-xs ui-muted">
+                            Pengingat tampil di Dashboard (dalam aplikasi). Pengiriman email otomatis belum aktif karena SMTP produksi belum dikonfigurasi.
+                        </p>
+                    </form>
                     {recurringBills.length === 0 ? (
                         <p className="text-body-md ui-muted">Belum ada tagihan rutin terdeteksi.</p>
                     ) : (
                         <div className="divide-y divide-stone-200 dark:divide-zinc-800">
-                            {recurringBills.map((bill) => (
-                                <div key={bill.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-body-sm">
-                                    <div>
-                                        <p className="font-semibold">{bill.merchant_name}</p>
-                                        <p className="text-xs ui-muted tabular-nums">
-                                            {bill.currency} {Number(bill.average_amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })} / ~{bill.interval_days} hari
-                                            {bill.next_due_date ? ` · Perkiraan tanggal: ${bill.next_due_date}` : ''}
-                                        </p>
+                            {recurringBills.map((bill) => {
+                                const originLabel = bill.status === 'suggested'
+                                    ? 'Perkiraan pola'
+                                    : bill.status === 'paid'
+                                        ? 'Lunas (konfirmasi)'
+                                        : 'Tagihan aktif';
+                                return (
+                                    <div key={bill.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-body-sm">
+                                        <div>
+                                            <p className="font-semibold">{bill.merchant_name}</p>
+                                            <p className="text-xs ui-muted tabular-nums">
+                                                {maskAmount(`${bill.currency} ${Number(bill.average_amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)} / ~{bill.interval_days} hari
+                                                {bill.next_due_date ? ` · Perkiraan tanggal: ${bill.next_due_date}` : ''}
+                                            </p>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="rounded bg-stone-100 px-2 py-0.5 text-[11px] font-medium uppercase dark:bg-zinc-800">
+                                                {originLabel}
+                                            </span>
+                                            {bill.status === 'suggested' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => router.patch(`/planning/bills/${bill.id}`, { status: 'active' }, { preserveScroll: true })}
+                                                    className="ui-btn-secondary text-xs"
+                                                >
+                                                    Konfirmasi tagihan
+                                                </button>
+                                            )}
+                                            {bill.status !== 'paid' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => router.patch(`/planning/bills/${bill.id}`, { status: 'paid' }, { preserveScroll: true })}
+                                                    className="ui-btn-primary text-xs"
+                                                >
+                                                    Tandai lunas
+                                                </button>
+                                            )}
+                                        </div>
                                     </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="rounded bg-stone-100 px-2 py-0.5 text-[11px] font-medium uppercase dark:bg-zinc-800">
-                                            {bill.status}
-                                        </span>
-                                        {bill.status !== 'paid' && (
-                                            <button
-                                                type="button"
-                                                onClick={() => router.patch(`/planning/bills/${bill.id}`, { status: 'paid' }, { preserveScroll: true })}
-                                                className="ui-btn-primary text-xs"
-                                            >
-                                                Tandai lunas
-                                            </button>
-                                        )}
-                                    </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
                 </section>

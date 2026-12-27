@@ -103,6 +103,8 @@ Route::middleware('auth')->group(function (): void {
     Route::put('/planning/rules/{ruleId}', [UserRuleController::class, 'update'])->name('planning.rules.update');
     Route::delete('/planning/rules/{ruleId}', [UserRuleController::class, 'destroy'])->name('planning.rules.destroy');
     Route::post('/planning/bills/detect', [PlanningWorkspaceController::class, 'detectBills'])->name('planning.bills.detect');
+    Route::post('/planning/bills/preferences', [PlanningWorkspaceController::class, 'updateReminderPreferences'])->name('planning.bills.preferences');
+    Route::post('/planning/bills/{billId}/dismiss', [PlanningWorkspaceController::class, 'dismissReminder'])->name('planning.bills.dismiss');
     Route::patch('/planning/bills/{billId}', [PlanningWorkspaceController::class, 'updateBillStatus'])->name('planning.bills.update');
 
     Route::get('/assistant', [AssistantWorkspaceController::class, 'index'])->name('assistant.index');

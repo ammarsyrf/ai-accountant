@@ -21,7 +21,7 @@ use Inertia\Response;
 
 final class PlanningWorkspaceController extends Controller
 {
-    public function index(Request $request, PlanningService $planning): Response
+    public function index(Request $request, PlanningService $planning, RecurringBillService $bills): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -74,6 +74,7 @@ final class PlanningWorkspaceController extends Controller
             ])->values()->all(),
             'recurringBills' => $recurringBills,
             'userRules' => $userRules,
+            'billReminderPreferences' => $bills->reminderPreferences($user),
         ]);
     }
 
@@ -142,5 +143,32 @@ final class PlanningWorkspaceController extends Controller
         ]);
 
         return back()->with('status', 'Status tagihan diperbarui.');
+    }
+
+    public function updateReminderPreferences(Request $request, RecurringBillService $bills): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $validated = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'days' => ['required', 'integer', 'min:1', 'max:30'],
+        ]);
+
+        $bills->updateReminderPreferences($user, (bool) $validated['enabled'], (int) $validated['days']);
+
+        return back()->with('status', 'Preferensi pengingat tagihan diperbarui.');
+    }
+
+    public function dismissReminder(Request $request, int $billId, RecurringBillService $bills): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $validated = $request->validate([
+            'due_date' => ['required', 'date_format:Y-m-d'],
+        ]);
+
+        $bills->dismissReminder($user, $billId, $validated['due_date']);
+
+        return back()->with('status', 'Pengingat siklus ini ditutup.');
     }
 }

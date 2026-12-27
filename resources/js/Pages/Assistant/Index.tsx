@@ -2,6 +2,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
+import { maskAmount, maskTextAmounts, useHideAmounts } from '@/lib/privacy';
 import type { AiConversationDto } from '@/types/assistant';
 import type { SharedInertiaProps } from '@/types/identity';
 
@@ -45,6 +46,7 @@ function renderMessageContent(content: string) {
 
 export default function Index({ conversations }: AssistantPageProps) {
     const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
+    const [hideAmounts] = useHideAmounts();
     const [searchQuery, setSearchQuery] = useState('');
     const activeConversation = conversations[0] ?? null;
 
@@ -134,9 +136,14 @@ export default function Index({ conversations }: AssistantPageProps) {
 
             <section aria-labelledby="history-heading" className="ui-card mt-4 p-4 sm:mt-6 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 id="history-heading" className="text-base font-semibold">
-                        Riwayat percakapan ({filteredConversations.length})
-                    </h2>
+                    <div>
+                        <h2 id="history-heading" className="text-base font-semibold">
+                            Riwayat percakapan ({filteredConversations.length})
+                        </h2>
+                        {hideAmounts && (
+                            <p className="mt-0.5 text-xs ui-muted">Mode samarkan nominal aktif</p>
+                        )}
+                    </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <input
                             type="search"
@@ -188,9 +195,9 @@ export default function Index({ conversations }: AssistantPageProps) {
                                                 {msg.role === 'user' ? 'Anda' : 'Asisten AI'}
                                             </p>
                                             {msg.role === 'user' ? (
-                                                <p className="mt-1 whitespace-pre-line">{msg.content}</p>
+                                                <p className="mt-1 whitespace-pre-line">{maskTextAmounts(msg.content, hideAmounts)}</p>
                                             ) : (
-                                                renderMessageContent(msg.content)
+                                                renderMessageContent(maskTextAmounts(msg.content, hideAmounts))
                                             )}
                                             {msg.citations.length > 0 && (
                                                 <div className="mt-3 border-t border-stone-200/80 pt-2.5 dark:border-white/[0.07]">
@@ -198,7 +205,7 @@ export default function Index({ conversations }: AssistantPageProps) {
                                                     <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs ui-muted">
                                                         {msg.citations.map((cit, idx) => (
                                                             <li key={`${cit.type}-${cit.id}-${idx}`}>
-                                                                {cit.label}: {cit.value}
+                                                                {cit.label}: {maskAmount(cit.value, hideAmounts)}
                                                             </li>
                                                         ))}
                                                     </ul>

@@ -2,17 +2,29 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-28 — Audit mode samarkan nominal & kontrol pengingat tagihan dalam aplikasi (Tahap C)
+- **Privasi (`useHideAmounts` / `maskAmount` / `maskTextAmounts`)**:
+  - `resources/js/lib/privacy.ts`: tambah helper `maskTextAmounts()` untuk menyamarkan nominal mata uang (`Rp`, kode ISO 4217, simbol `$`/`€`/`£`/`¥`) di teks bebas.
+  - Tutup kebocoran nominal di `Reports/Index.tsx` (KPI, P&L, Neraca, Arus Kas, kategori, peringatan kurs), `Planning/Index.tsx` (KPI anggaran, tabel anggaran, target keuangan, tagihan rutin), `Accounting/Index.tsx` (total debit/kredit draf, jurnal, baris jurnal), `Reconciliation/Index.tsx` (kandidat transfer, review item, detail, rincian baris, tabel), `Assistant/Index.tsx` (teks pesan & kutipan), dan `Transactions/Index.tsx` (saldo rekening `ledger_balance`).
+  - Input nominal yang otomatis terisi saat edit transaksi di `Transactions/Index.tsx` dan `Reconciliation/Index.tsx` kini memakai `type="password"` ketika mode samarkan nominal aktif, dengan tombol `Tampilkan` / `Sembunyikan` agar pengguna tetap bisa mengedit dengan aman.
+- **Tahap C (Pengingat tagihan dalam aplikasi)**:
+  - `RecurringBillService.php`: tambah preferensi pemilik (`bill_reminders_enabled`, `bill_reminder_days` 1–30 hari) dan penutupan siklus (`bill_reminder_dismissed` per `bill_id:next_due_date`, dipangkas >90 hari) di `users.preferences` JSON tanpa migrasi baru. Bedakan jelas `pattern_estimate` (`suggested`) vs `confirmed_bill` (`active`/`unpaid`/`overdue`).
+  - Tambah command `accountant:sync-recurring-bills` terjadwal harian pukul `04:00` (`routes/console.php`).
+  - Tambah route & controller `POST /planning/bills/preferences` dan `POST /planning/bills/{billId}/dismiss` dengan isolasi pemilik (`403` lintas user).
+  - UI `Planning/Index.tsx` dan `Foundation/Status.tsx`: kontrol preferensi pengingat, badge asal (`Perkiraan pola` / `Tagihan aktif` / `Lunas (konfirmasi)`), tombol `Konfirmasi tagihan`, tombol `Tutup siklus ini`, serta catatan jujur bahwa pengiriman email otomatis belum aktif karena `mail.default=log` / SMTP produksi belum dikonfigurasi.
+- **Verifikasi lokal (berurutan)**: `npm run build` PASS (`2.05s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **17/17 files (31 tests passed)**, `php artisan test` **170 passed (1583 assertions)**, `php vendor/bin/pint --test` (7 file PHP diubah/baru) **PASS**. Deploy: pending.
+
 ## 2026-12-27 — Audit AGY, privasi, kutipan AI, dan pengingat dalam aplikasi
 - File PHP utama `ec5567c` di server cocok dengan repo; dashboard akun uji dapat dibuka. Peringatan kurs dan nilai yang tersimpan di halaman kekayaan mengikuti mode samarkan nominal.
 - Kutipan AI memakai nominal dan mata uang asli transaksi; keterbatasan kurs pengeluaran dan nilai bersih dipisahkan agar tidak dicampur. Dashboard menampilkan maksimal lima perkiraan tagihan yang mendekat atau terlewat, tanpa mengirim notifikasi eksternal.
-- Verifikasi lokal: 169 tes backend (1529 assertions), 25 tes frontend, TypeScript, Pint pada file PHP yang diubah, dan build lulus. Deploy: pending.
+- Verifikasi lokal: 169 tes backend (1529 assertions), 25 tes frontend, TypeScript, Pint pada file PHP yang diubah, dan build lulus. **Live di produksi (`8348068`, backup `/home/zeneriem/backups/ai-accountant-20261227-8348068/` terverifikasi).**
 
 ## 2026-12-27 — Tutup gap transparansi A, B, E, & F
 - **A (Dashboard FX)**: `resources/js/Pages/Foundation/Status.tsx` sekarang menampilkan banner peringatan eksplisit saat `fxSummary.is_complete === false` (daftar mata uang & nominal yang belum memiliki kurs historis).
 - **B (Onboarding checklist di Dashboard)**: `FoundationStatusController.php` mengirim `onboarding` (`account_count`, `transaction_count` — saldo awal `Rp 0` tetap valid) dan `Status.tsx` menampilkan checklist 3 langkah ringkas selama `transaction_count === 0` (jalur manual utama, koneksi email opsional).
 - **E (Wealth FX)**: `resources/js/types/wealth.ts` & `resources/js/Pages/Wealth/Index.tsx` sekarang menampilkan banner peringatan saat `summary.is_complete === false` (aset/liabilitas valas tanpa kurs pada tanggal valuasi).
 - **F (Asisten AI transparan)**: `GroundedFinancialContextService.php` menyertakan `data_limitations` (`unposted_transaction_count`, `fx_missing_count`, `unconverted_by_currency`), dan `FinancialAssistantService::buildDeterministicSummary()` menampilkan keterbatasan tersebut saat non-nol.
-- Verifikasi lokal: `php artisan test` **167 passed + re-run `FinancialAssistantTest` 2/2 passed** (1 race sementara karena `npm run build` berjalan paralel menimpa `public/build/manifest.json`), `npx vitest run --no-file-parallelism` **16/16 (23/23)** (`36.24s`), `npx tsc --noEmit` **PASS**, `npm run build` **PASS** (`4.01s`), `php vendor/bin/pint --test` (3 file PHP) **PASS**. Deploy: pending.
+- Verifikasi lokal: `php artisan test` **167 passed + re-run `FinancialAssistantTest` 2/2 passed** (1 race sementara karena `npm run build` berjalan paralel menimpa `public/build/manifest.json`), `npx vitest run --no-file-parallelism` **16/16 (23/23)** (`36.24s`), `npx tsc --noEmit` **PASS**, `npm run build` **PASS** (`4.01s`), `php vendor/bin/pint --test` (3 file PHP) **PASS**. **Live di produksi (`ec5567c`).**
 
 ## 2026-12-27 — Fondasi onboarding, anggaran, dan pola tagihan
 - Panduan awal menawarkan pencatatan manual dan koneksi email sebagai pilihan; pengguna diarahkan memeriksa akun, saldo awal, dan hasil impor.

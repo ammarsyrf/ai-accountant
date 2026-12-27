@@ -85,4 +85,72 @@ describe('Planning Index page', () => {
         expect(screen.getByText('Emergency Fund')).toBeInTheDocument();
         expect(screen.getByText('active (50.00%)')).toBeInTheDocument();
     });
+
+    it('masks budget, goal, and recurring bill amounts and shows reminder controls when hide-amounts mode is active', () => {
+        window.localStorage.setItem('ai_accountant_hide_amounts_v1', '1');
+        try {
+            const { container } = render(
+                <Index
+                    categories={[]}
+                    budgets={[
+                        {
+                            id: 1,
+                            category_id: null,
+                            category_name: null,
+                            name: 'Monthly Dining',
+                            period_type: 'monthly',
+                            start_date: '2026-12-01',
+                            end_date: '2026-12-31',
+                            amount_limit: '2000000.00',
+                            spent_amount: '500000.00',
+                            remaining_amount: '1500000.00',
+                            utilization_percent: '25.00',
+                            alert_threshold_percent: 80,
+                            is_over_budget: false,
+                            is_near_limit: false,
+                            currency_code: 'IDR',
+                            is_active: true,
+                        },
+                    ]}
+                    goals={[
+                        {
+                            id: 1,
+                            linked_financial_account_id: null,
+                            name: 'Emergency Fund',
+                            target_amount: '50000000.00',
+                            current_amount: '25000000.00',
+                            remaining_amount: '25000000.00',
+                            progress_percent: '50.00',
+                            currency_code: 'IDR',
+                            target_date: '2027-12-31',
+                            status: 'active',
+                            notes: null,
+                        },
+                    ]}
+                    recurringBills={[
+                        {
+                            id: 9,
+                            merchant_name: 'Internet Rumah',
+                            category_id: null,
+                            average_amount: '375000.00',
+                            currency: 'IDR',
+                            interval_days: 30,
+                            next_due_date: '2027-01-02',
+                            status: 'suggested',
+                        },
+                    ]}
+                    billReminderPreferences={{ enabled: true, days: 7 }}
+                />,
+            );
+
+            expect(container.textContent).not.toContain('2.000.000');
+            expect(container.textContent).not.toContain('50000000.00');
+            expect(container.textContent).not.toContain('375.000');
+            expect(screen.getByText('Pengingat tagihan dalam aplikasi')).toBeInTheDocument();
+            expect(screen.getByText('Perkiraan pola')).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Konfirmasi tagihan' })).toBeInTheDocument();
+        } finally {
+            window.localStorage.removeItem('ai_accountant_hide_amounts_v1');
+        }
+    });
 });

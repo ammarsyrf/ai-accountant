@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
+import { maskAmount, useHideAmounts } from '@/lib/privacy';
 import type { SharedInertiaProps } from '@/types/identity';
 import type {
     ReconciliationMatchItemDto,
@@ -99,11 +100,14 @@ export default function Index({
     pagination,
 }: ReconciliationPageProps) {
     const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
+    const [hideAmounts] = useHideAmounts();
+    const showCurrency = (currency: string, raw: string | null) => maskAmount(formatCurrency(currency, raw), hideAmounts);
     const [activeTab, setActiveTab] = useState<'all' | 'review' | 'resolved'>('all');
     const [search, setSearch] = useState('');
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [inspectedMatch, setInspectedMatch] = useState<ReconciliationMatchItemDto | null>(null);
     const [editTx, setEditTx] = useState<ReconciliationTransactionSummaryDto | null>(null);
+    const [revealEditAmount, setRevealEditAmount] = useState(false);
     const [editForm, setEditForm] = useState({
         transaction_date: '',
         amount: '',
@@ -117,6 +121,7 @@ export default function Index({
 
     const openInspector = (match: ReconciliationMatchItemDto) => {
         setInspectedMatch(match);
+        setRevealEditAmount(false);
         const tx = match.matched_transaction ?? match.source_transaction ?? null;
         setEditTx(tx);
         if (tx) {
@@ -275,7 +280,7 @@ export default function Index({
                             {transferCandidates.map((tc) => (
                                 <div key={`${tc.outgoing_id}-${tc.incoming_id}`} className="ui-card-subtle flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-body-sm">
                                     <span className="tabular-nums">
-                                        Tx #{tc.outgoing_id} → Tx #{tc.incoming_id} · {formatCurrency(tc.currency, tc.amount)} ({tc.day_diff} hari)
+                                        Tx #{tc.outgoing_id} → Tx #{tc.incoming_id} · {showCurrency(tc.currency, tc.amount)} ({tc.day_diff} hari)
                                     </span>
                                     <button
                                         type="button"
@@ -424,7 +429,7 @@ export default function Index({
                                                     </div>
                                                     <span className="shrink-0 font-mono text-mono-md font-semibold tabular-nums">
                                                         {match.extraction_item
-                                                            ? formatCurrency(match.extraction_item.currency, match.extraction_item.amount)
+                                                            ? showCurrency(match.extraction_item.currency, match.extraction_item.amount)
                                                             : '—'}
                                                     </span>
                                                 </div>
@@ -466,7 +471,7 @@ export default function Index({
                                             </div>
                                             {selectedReview.extraction_item && (
                                                 <span className="font-headline text-headline-md tabular-nums">
-                                                    {formatCurrency(selectedReview.extraction_item.currency, selectedReview.extraction_item.amount)}
+                                                    {showCurrency(selectedReview.extraction_item.currency, selectedReview.extraction_item.amount)}
                                                 </span>
                                             )}
                                         </header>
@@ -488,7 +493,7 @@ export default function Index({
                                                     <span className="text-label-md font-label">Data baru (email / ekstraksi)</span>
                                                     {selectedReview.extraction_item && (
                                                         <span className="font-mono text-mono-sm font-semibold tabular-nums">
-                                                            {formatCurrency(selectedReview.extraction_item.currency, selectedReview.extraction_item.amount)}
+                                                            {showCurrency(selectedReview.extraction_item.currency, selectedReview.extraction_item.amount)}
                                                         </span>
                                                     )}
                                                 </div>
@@ -565,7 +570,7 @@ export default function Index({
                                                         <p className="font-semibold">Rincian pembelian</p>
                                                         {selectedReview.extraction_item?.line_items?.map((item, index) => (
                                                             <div key={`${index}-${item.name}`} className="flex justify-between gap-4 py-1">
-                                                                <span>{item.name}</span><span>{formatCurrency(item.currency, item.amount)}</span>
+                                                                <span>{item.name}</span><span>{showCurrency(item.currency, item.amount)}</span>
                                                             </div>
                                                         ))}
                                                     </div>
@@ -580,7 +585,7 @@ export default function Index({
                                                     </span>
                                                     {selectedReview.matched_transaction && (
                                                         <span className="font-mono text-mono-sm font-semibold tabular-nums">
-                                                            {formatCurrency(selectedReview.matched_transaction.currency_code, selectedReview.matched_transaction.amount)}
+                                                            {showCurrency(selectedReview.matched_transaction.currency_code, selectedReview.matched_transaction.amount)}
                                                         </span>
                                                     )}
                                                 </div>
@@ -747,7 +752,7 @@ export default function Index({
                                                         {match.matched_transaction_id ? `Transaksi #${match.matched_transaction_id}` : '—'}
                                                     </td>
                                                     <td className="px-4 py-3 font-mono text-mono-sm tabular-nums whitespace-nowrap">
-                                                        {rowAmount !== null ? formatCurrency(rowCurrency, rowAmount) : '—'}
+                                                        {rowAmount !== null ? showCurrency(rowCurrency, rowAmount) : '—'}
                                                     </td>
                                                     <td className="px-4 py-3 font-mono text-mono-sm ui-muted tabular-nums whitespace-nowrap">
                                                         {formatConfidence(match.confidence)}
@@ -853,7 +858,7 @@ export default function Index({
                                         <div>
                                             <dt className="text-label-sm ui-muted">Nominal</dt>
                                             <dd className="mt-0.5 font-mono font-semibold tabular-nums">
-                                                {formatCurrency(inspectedMatch.extraction_item.currency, inspectedMatch.extraction_item.amount)}
+                                                {showCurrency(inspectedMatch.extraction_item.currency, inspectedMatch.extraction_item.amount)}
                                             </dd>
                                         </div>
                                         <div>
@@ -924,10 +929,21 @@ export default function Index({
 
                                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                                 <div>
-                                                    <label htmlFor="edit-amount" className="ui-label">Nominal ({editTx.currency_code})</label>
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <label htmlFor="edit-amount" className="ui-label">Nominal ({editTx.currency_code})</label>
+                                                        {hideAmounts && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setRevealEditAmount((v) => !v)}
+                                                                className="text-xs font-medium st-text-primary hover:underline"
+                                                            >
+                                                                {revealEditAmount ? 'Sembunyikan' : 'Tampilkan'}
+                                                            </button>
+                                                        )}
+                                                    </div>
                                                     <input
                                                         id="edit-amount"
-                                                        type="number"
+                                                        type={hideAmounts && !revealEditAmount ? 'password' : 'number'}
                                                         step="0.01"
                                                         min="0.01"
                                                         required

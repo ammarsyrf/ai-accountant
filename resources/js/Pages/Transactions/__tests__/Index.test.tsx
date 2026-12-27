@@ -52,4 +52,39 @@ describe('Transactions page', () => {
         expect(screen.getByText(/belum ada rekening keuangan/i)).toBeInTheDocument();
         expect(screen.getByText(/belum ada transaksi tercatat/i)).toBeInTheDocument();
     });
+
+    it('masks financial account balances when hide-amounts mode is active', () => {
+        window.localStorage.setItem('ai_accountant_hide_amounts_v1', '1');
+        try {
+            const { container } = render(
+                <Index
+                    financialAccounts={[
+                        {
+                            id: 1,
+                            chart_of_account_id: 10,
+                            name: 'BCA Utama',
+                            account_type: 'bank',
+                            institution: 'BCA',
+                            account_number_masked: '••••1234',
+                            currency_code: 'IDR',
+                            opening_balance: '1000000.00',
+                            opening_balance_date: '2026-12-01',
+                            ledger_balance: '4250000.00',
+                            is_active: true,
+                        },
+                    ]}
+                    categories={[]}
+                    transactions={[]}
+                    accountTypes={['cash', 'bank', 'ewallet']}
+                    transactionTypes={['income', 'expense', 'transfer', 'refund']}
+                    todayUtc="2026-12-07"
+                />,
+            );
+
+            expect(container.textContent).not.toContain('4.250.000');
+            expect(container.textContent).toContain('Rp ••••••');
+        } finally {
+            window.localStorage.removeItem('ai_accountant_hide_amounts_v1');
+        }
+    });
 });

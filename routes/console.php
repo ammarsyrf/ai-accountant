@@ -22,3 +22,9 @@ Schedule::command('accountant:gmail-watch-renew')
     ->dailyAt('03:15')
     ->withoutOverlapping(5)
     ->runInBackground();
+
+// Refresh recurring bill estimates daily for users with in-app reminders enabled.
+Schedule::command('accountant:sync-recurring-bills')
+    ->dailyAt('04:00')
+    ->withoutOverlapping(5)
+    ->runInBackground();

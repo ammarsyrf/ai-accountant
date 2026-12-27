@@ -40,3 +40,9 @@ export function useHideAmounts(): [boolean, () => void] {
 export function maskAmount(formatted: string, hidden: boolean): string {
     return hidden ? 'Rp ••••••' : formatted;
 }
+
+const TEXT_AMOUNT_RE = /(?:Rp\.?\s*[\d.,]+(?:\s*(?:rb|jt|m|k))?\b|(?:IDR|USD|SGD|EUR|GBP|JPY|MYR|AUD|CNY|KRW|THB|VND|PHP|HKD)\s+[\d.,]+\b|[+-]?\s*(?:\$|€|£|¥)\s*[\d.,]+\b)/gi;
+
+export function maskTextAmounts(text: string, hidden: boolean): string {
+    return hidden ? text.replace(TEXT_AMOUNT_RE, '••••••') : text;
+}

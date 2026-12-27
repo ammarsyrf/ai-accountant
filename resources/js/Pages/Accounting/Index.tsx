@@ -2,6 +2,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
+import { maskAmount, useHideAmounts } from '@/lib/privacy';
 import type { SharedInertiaProps } from '@/types/identity';
 import type {
     AccountingPeriodItem,
@@ -69,6 +70,7 @@ export default function Index({
         supportedCurrencies?: string[];
     };
     const activeLocale = pageProps.auth?.user?.locale ?? 'id';
+    const [hideAmounts] = useHideAmounts();
     const baseCurrency = pageProps.baseCurrency ?? 'IDR';
     const supportedCurrencies = pageProps.supportedCurrencies ?? ['IDR', 'USD', 'SGD', 'EUR'];
     const activeAccounts = useMemo(
@@ -353,9 +355,9 @@ export default function Index({
 
                     <div className="flex flex-col gap-3 border-t border-stone-200 pt-4 dark:border-zinc-800 sm:flex-row sm:items-center sm:justify-between">
                         <div className="text-sm tabular-nums">
-                            <span>Debit: {formatCents(totals.debit)}</span>
+                            <span>Debit: {maskAmount(formatCents(totals.debit), hideAmounts)}</span>
                             <span className="mx-2 ui-muted">|</span>
-                            <span>Kredit: {formatCents(totals.credit)}</span>
+                            <span>Kredit: {maskAmount(formatCents(totals.credit), hideAmounts)}</span>
                             <span className="mx-2 ui-muted">|</span>
                             <span className={totals.balanced ? 'font-semibold text-teal-800 dark:text-teal-300' : 'font-semibold text-red-800 dark:text-red-300'}>
                                 {totals.balanced ? 'Seimbang' : 'Belum seimbang'}
@@ -395,7 +397,7 @@ export default function Index({
 
                                     <div className="flex flex-wrap items-center gap-3">
                                         <span className="text-sm font-semibold tabular-nums">
-                                            {journal.currency_code} {journal.total_debit}
+                                            {maskAmount(`${journal.currency_code} ${journal.total_debit}`, hideAmounts)}
                                         </span>
                                         <span className="rounded-md border border-stone-300 bg-stone-100 px-2 py-0.5 text-xs font-semibold uppercase text-stone-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
                                             {journal.status}
@@ -420,7 +422,7 @@ export default function Index({
                                     {journal.lines.map((line) => (
                                         <li key={line.id} className="flex flex-wrap justify-between gap-2">
                                             <span>{line.account_code} {line.account_name}</span>
-                                            <span className="tabular-nums">Dr {line.debit} / Cr {line.credit}</span>
+                                            <span className="tabular-nums">{maskAmount(`Dr ${line.debit} / Cr ${line.credit}`, hideAmounts)}</span>
                                         </li>
                                     ))}
                                 </ul>

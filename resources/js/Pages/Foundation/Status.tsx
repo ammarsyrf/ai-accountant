@@ -87,7 +87,16 @@ export interface StatusPageProps {
     postedTransactionCount?: number;
     unpostedTransactionCount?: number;
     pendingReviewCount?: number;
-    dueBillReminders?: Array<{ id: number; name: string; date: string; status: 'past_estimate' | 'upcoming_estimate' }>;
+    dueBillReminders?: Array<{
+        id: number;
+        name: string;
+        date: string;
+        amount?: string;
+        currency?: string;
+        status: 'past_estimate' | 'upcoming_estimate';
+        origin?: 'pattern_estimate' | 'confirmed_bill';
+        cycle_key?: string;
+    }>;
     activePeriod?: string;
     periodFromDate?: string;
     periodToDate?: string;
@@ -455,7 +464,31 @@ export default function Status({
                         <h2 id="due-bills-heading" className="text-sm font-semibold">Perkiraan tagihan yang perlu dicek</h2>
                         <p className="mt-1 text-xs ui-muted">Tanggal berasal dari pola transaksi, bukan bukti tagihan atau status pembayaran. Periksa sebelum bertindak.</p>
                         <ul className="mt-3 space-y-2 text-sm">
-                            {dueBillReminders.map((bill) => <li key={bill.id}>{bill.name} · {bill.status === 'past_estimate' ? 'Perkiraan tanggal terlewat' : 'Perkiraan tanggal'}: {bill.date}</li>)}
+                            {dueBillReminders.map((bill) => (
+                                <li key={bill.cycle_key ?? `${bill.id}-${bill.date}`} className="flex flex-wrap items-center justify-between gap-2">
+                                    <span>
+                                        <span className="font-medium">{bill.name}</span>
+                                        {' · '}
+                                        <span className="text-xs ui-muted">
+                                            {bill.origin === 'confirmed_bill' ? 'Tagihan aktif' : 'Perkiraan pola'}
+                                        </span>
+                                        {' · '}
+                                        <span>{bill.status === 'past_estimate' ? 'Perkiraan tanggal terlewat' : 'Perkiraan tanggal'}: {bill.date}</span>
+                                        {bill.amount !== undefined && (
+                                            <span className="ml-2 font-mono text-xs tabular-nums">
+                                                {maskAmount(`${bill.currency ?? baseCurrency} ${Number(bill.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}
+                                            </span>
+                                        )}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => router.post(`/planning/bills/${bill.id}/dismiss`, { due_date: bill.date }, { preserveScroll: true })}
+                                        className="text-xs font-medium st-text-primary hover:underline"
+                                    >
+                                        Tutup siklus ini
+                                    </button>
+                                </li>
+                            ))}
                         </ul>
                         <Link href="/planning#bills-heading" className="st-text-primary mt-3 inline-block text-xs font-medium hover:underline">Lihat tagihan rutin</Link>
                     </section>

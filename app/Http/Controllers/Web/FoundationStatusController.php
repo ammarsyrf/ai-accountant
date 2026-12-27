@@ -309,17 +309,8 @@ final class FoundationStatusController extends Controller
             ])->values()->all(),
             'topMerchants' => $topMerchants,
             'recurringItems' => $recurringItems,
-            'dueBillReminders' => $bills->overdueForOwner($user)->map(static fn ($bill): array => [
-                'id' => $bill->id,
-                'name' => $bill->merchant_name,
-                'date' => $bill->next_due_date,
-                'status' => 'past_estimate',
-            ])->concat($bills->upcomingForOwner($user, 14)->map(static fn ($bill): array => [
-                'id' => $bill->id,
-                'name' => $bill->merchant_name,
-                'date' => $bill->next_due_date,
-                'status' => 'upcoming_estimate',
-            ]))->take(5)->values()->all(),
+            'dueBillReminders' => $bills->remindersForOwner($user, 5),
+            'billReminderPreferences' => $bills->reminderPreferences($user),
             'postedTransactionCount' => Transaction::query()->forOwner($user)->counted()->whereBetween('transaction_date', [$fromDate, $toDate])->count(),
             'unpostedTransactionCount' => Transaction::query()->forOwner($user)
                 ->where('status', TransactionStatus::Confirmed)
