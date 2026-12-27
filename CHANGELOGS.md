@@ -6,6 +6,7 @@ Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah 
 - Tambah parser receipt Steam IDR: satu invoice menjadi satu pengeluaran, dengan rincian nama game dan total harga per item yang disimpan pada bukti terenkripsi. Total item harus cocok dengan total invoice; format tidak cocok ditandai gagal tanpa menebak.
 - Scan riwayat Gmail tersedia untuk 90, 180, 365, atau 730 hari dengan cursor terpisah dari sinkronisasi rutin, kelanjutan per batch, dan kunci per pemilik agar sinkronisasi email tidak bertabrakan. Pencarian Steam spesifik pengirim/subjek; pengirim yang belum dipercaya tetap masuk tinjauan.
 - Cek regresi: 166 tes backend, 22 tes frontend, TypeScript, Pint, dan build lulus; tes tambahan mencakup receipt HTML, pemindaian ulang, salinan invoice, paginasi, dan total yang tidak cocok. Deploy: pending.
+- Kompatibilitas job lama: job yang sudah mengantre sebelum rilis tetap menggunakan scan normal; tes deserialisasi dan 9 tes sinkronisasi terkait lulus.
 
 ## 2026-12-27 — Konsistensi anggaran dan status sinkronisasi
 - Anggaran menghitung pengeluaran terkonfirmasi dan terposting; dashboard menjelaskan transaksi yang belum masuk buku besar. Jurnal yang telah ada tetap tidak berubah.

@@ -32,10 +32,14 @@ final class SyncConnectedAccountJob implements ShouldQueue
      */
     public array $backoff = [10, 60, 300];
 
+    public ?int $lookbackDays = null;
+
     public function __construct(
         public readonly int $syncRunId,
-        public readonly ?int $lookbackDays = null,
-    ) {}
+        ?int $lookbackDays = null,
+    ) {
+        $this->lookbackDays = $lookbackDays;
+    }
 
     public function handle(
         OAuthTokenManager $tokenManager,
