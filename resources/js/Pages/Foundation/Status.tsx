@@ -72,6 +72,8 @@ export interface StatusPageProps {
         count: number;
         last_date: string | null;
         amount: string;
+        currency?: string;
+        source?: 'estimate' | 'history';
     }>;
     postedTransactionCount?: number;
     unpostedTransactionCount?: number;
@@ -350,13 +352,13 @@ export default function Status({
                         Seluruh transaksi Anda dalam satu tempat.
                     </h2>
                     <p id="welcome-description" className="mt-2 text-sm leading-6 ui-muted">
-                        Hubungkan email finansial untuk menangkap transaksi secara otomatis, lalu tinjau hasilnya sebelum masuk ke laporan.
+                        Mulai dengan mencatat akun dan transaksi, atau hubungkan email untuk membantu menemukan transaksi secara otomatis.
                     </p>
                     <div className="st-border mt-6 space-y-4 border-t pt-5">
                         {[
-                            ['01', 'Kendali penuh di tangan Anda', 'Akses email bersifat baca-saja dan dapat diputus kapan saja.'],
-                            ['02', 'Hanya pengirim finansial terdaftar', 'Pencarian dibatasi pada bank dan e-wallet resmi.'],
-                            ['03', 'Tinjau sebelum dibukukan', 'Data yang ambigu masuk ke Antrean Review agar buku besar tetap bersih.'],
+                            ['01', 'Siapkan akun keuangan', 'Periksa akun dan saldo awal agar ringkasan sesuai kondisi Anda.'],
+                            ['02', 'Catat transaksi', 'Masukkan transaksi secara manual atau hubungkan email sebagai pilihan.'],
+                            ['03', 'Tinjau hasil impor', 'Periksa data yang membutuhkan konfirmasi sebelum digunakan dalam laporan.'],
                         ].map(([num, heading, body]) => (
                             <div key={num} className="flex gap-3.5">
                                 <span aria-hidden="true" className="ui-card-subtle flex h-8 w-8 shrink-0 items-center justify-center font-mono text-xs font-semibold">
@@ -370,9 +372,10 @@ export default function Status({
                         ))}
                     </div>
                     <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-                        <Link href="/integrations" onClick={closeWelcome} className="ui-btn-primary">
-                            Lihat Koneksi Email
+                        <Link href="/transactions" onClick={closeWelcome} className="ui-btn-primary">
+                            Mulai catat transaksi
                         </Link>
+                        <Link href="/integrations" onClick={closeWelcome} className="ui-btn-secondary">Hubungkan email</Link>
                         <button type="button" onClick={closeWelcome} className="ui-btn-secondary">
                             Buka Ringkasan
                         </button>
@@ -893,12 +896,13 @@ export default function Status({
                                         <div className="min-w-0">
                                             <p className="truncate font-medium">{item.name}</p>
                                             <p className="text-xs ui-muted tabular-nums">
-                                                {item.kind === 'salary' ? 'Pemasukan rutin' : 'Tagihan rutin'} • {item.count}x
-                                                {item.last_date ? ` • ${item.last_date}` : ''}
+                                                {item.source === 'estimate' ? 'Perkiraan tagihan' : 'Pola transaksi'}
+                                                {item.source !== 'estimate' ? ` • ${item.count}x` : ''}
+                                                {item.last_date ? ` • ${item.source === 'estimate' ? 'Perkiraan tanggal' : 'Terakhir'}: ${item.last_date}` : ''}
                                             </p>
                                         </div>
                                     </div>
-                                    <span className="shrink-0 font-mono text-[13px] font-medium tabular-nums">{showRp(item.amount)}</span>
+                                    <span className="shrink-0 font-mono text-[13px] font-medium tabular-nums">{maskAmount(`${item.currency ?? baseCurrency} ${Number(item.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)}</span>
                                 </li>
                             ))}
                         </ul>

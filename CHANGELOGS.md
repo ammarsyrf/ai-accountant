@@ -2,6 +2,11 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-27 — Fondasi onboarding, anggaran, dan pola tagihan
+- Panduan awal menawarkan pencatatan manual dan koneksi email sebagai pilihan; pengguna diarahkan memeriksa akun, saldo awal, dan hasil impor.
+- Periode awal anggaran mengikuti bulan berjalan di Jakarta. Pola tagihan ditampilkan sebagai perkiraan dalam mata uang asli; estimasi berstatus lunas tidak ditampilkan sebagai tagihan aktif di dashboard.
+- Verifikasi lokal: 168 tes backend (1517 assertions), 23 tes frontend, TypeScript, Pint untuk file PHP yang diubah, dan build lulus. Deploy: pending.
+
 ## 2026-12-27 — Receipt Steam dan scan riwayat Gmail
 - Tambah parser receipt Steam IDR: satu invoice menjadi satu pengeluaran, dengan rincian nama game dan total harga per item yang disimpan pada bukti terenkripsi. Total item harus cocok dengan total invoice; format tidak cocok ditandai gagal tanpa menebak.
 - Scan riwayat Gmail tersedia untuk 90, 180, 365, atau 730 hari dengan cursor terpisah dari sinkronisasi rutin, kelanjutan per batch, dan kunci per pemilik agar sinkronisasi email tidak bertabrakan. Pencarian Steam spesifik pengirim/subjek; pengirim yang belum dipercaya tetap masuk tinjauan.

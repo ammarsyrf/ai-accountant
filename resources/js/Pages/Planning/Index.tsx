@@ -40,6 +40,15 @@ const formatRp = (raw: string | number) => {
     return `Rp ${Math.abs(num).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 };
 
+export function currentBudgetPeriod(now = new Date()): { start: string; end: string } {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit' }).formatToParts(now);
+    const year = Number(parts.find((part) => part.type === 'year')?.value);
+    const month = Number(parts.find((part) => part.type === 'month')?.value);
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const prefix = `${year}-${String(month).padStart(2, '0')}`;
+    return { start: `${prefix}-01`, end: `${prefix}-${lastDay}` };
+}
+
 export default function Index({ budgets, goals, categories, recurringBills = [], userRules = [] }: PlanningPageProps) {
     const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
     const [showBudgetForm, setShowBudgetForm] = useState(budgets.length === 0);
@@ -61,11 +70,12 @@ export default function Index({ budgets, goals, categories, recurringBills = [],
         });
     };
 
+    const period = currentBudgetPeriod();
     const budgetForm = useForm({
         name: '',
         category_id: '',
-        start_date: '2026-12-01',
-        end_date: '2026-12-31',
+        start_date: period.start,
+        end_date: period.end,
         amount_limit: '',
     });
 
@@ -442,7 +452,7 @@ export default function Index({ budgets, goals, categories, recurringBills = [],
                             <h2 id="bills-heading" className="text-title-lg font-title">
                                 Tagihan rutin ({recurringBills.length})
                             </h2>
-                            <p className="text-body-sm ui-muted">Terdeteksi dari pola transaksi; invoice belum dibayar tidak dianggap lunas.</p>
+                            <p className="text-body-sm ui-muted">Jumlah dan tanggal adalah perkiraan dari riwayat transaksi, bukan bukti tagihan atau pembayaran.</p>
                         </div>
                         <button
                             type="button"
@@ -461,8 +471,8 @@ export default function Index({ budgets, goals, categories, recurringBills = [],
                                     <div>
                                         <p className="font-semibold">{bill.merchant_name}</p>
                                         <p className="text-xs ui-muted tabular-nums">
-                                            {formatRp(bill.average_amount)} / ~{bill.interval_days} hari
-                                            {bill.next_due_date ? ` · Jatuh tempo: ${bill.next_due_date}` : ''}
+                                            {bill.currency} {Number(bill.average_amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })} / ~{bill.interval_days} hari
+                                            {bill.next_due_date ? ` · Perkiraan tanggal: ${bill.next_due_date}` : ''}
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2">

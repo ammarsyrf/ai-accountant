@@ -107,7 +107,7 @@ final class FoundationStatusController extends Controller
 
         $recurringBillRows = DB::table('recurring_bills')
             ->where('user_id', $user->id)
-            ->orderByRaw('CASE status WHEN "overdue" THEN 0 WHEN "upcoming" THEN 1 ELSE 2 END')
+            ->whereIn('status', ['suggested', 'active', 'unpaid'])
             ->orderBy('next_due_date')
             ->limit(6)
             ->get()
@@ -117,6 +117,8 @@ final class FoundationStatusController extends Controller
                 'count' => 1,
                 'last_date' => $row->next_due_date ? (string) $row->next_due_date : null,
                 'amount' => (string) $row->average_amount,
+                'currency' => (string) $row->currency,
+                'source' => 'estimate',
             ])
             ->all();
 
@@ -142,7 +144,9 @@ final class FoundationStatusController extends Controller
                     'kind' => $latest->transaction_type === TransactionType::Income ? 'salary' : 'bill',
                     'count' => $group->count(),
                     'last_date' => $latest->transaction_date?->toDateString(),
-                    'amount' => (string) ($latest->base_amount ?? $latest->amount),
+                    'amount' => (string) $latest->amount,
+                    'currency' => (string) $latest->currency_code,
+                    'source' => 'history',
                 ];
             })
             ->filter(static fn (array $item): bool => ! isset($recurringSeen[mb_strtolower($item['name']).'|'.$item['kind']]))

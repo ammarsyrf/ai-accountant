@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import Index from '../Index';
+import Index, { currentBudgetPeriod } from '../Index';
 
 vi.mock('@inertiajs/react', () => ({
     Head: ({ title }: { title: string }) => <title>{title}</title>,
@@ -34,6 +34,10 @@ vi.mock('@inertiajs/react', () => ({
 }));
 
 describe('Planning Index page', () => {
+    it('uses the current Jakarta month, including leap years and timezone boundaries', () => {
+        expect(currentBudgetPeriod(new Date('2028-02-15T00:00:00Z'))).toEqual({ start: '2028-02-01', end: '2028-02-29' });
+        expect(currentBudgetPeriod(new Date('2027-12-31T18:00:00Z'))).toEqual({ start: '2028-01-01', end: '2028-01-31' });
+    });
     it('renders budget utilization and financial goal progress', () => {
         render(
             <Index

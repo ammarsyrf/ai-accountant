@@ -48,6 +48,7 @@ describe('Workspace Status page', () => {
                 aiEnabled={false}
                 recentAuditLogs={[]}
                 unpostedTransactionCount={1}
+                recurringItems={[{ name: 'Example', kind: 'bill', count: 1, last_date: '2027-01-02', amount: '9.99', currency: 'USD', source: 'estimate' }]}
             />,
         );
 
@@ -60,5 +61,7 @@ describe('Workspace Status page', () => {
         expect(screen.getAllByText('IDR').length).toBeGreaterThan(0);
         expect(screen.getByText('Belum ada catatan audit.')).toBeInTheDocument();
         expect(screen.getByText(/1 transaksi tercatat belum dibukukan/)).toBeInTheDocument();
+        expect(screen.getByText(/Perkiraan tagihan/)).toHaveTextContent('Perkiraan tanggal: 2027-01-02');
+        expect(screen.getByText('USD 9,99')).toBeInTheDocument();
     });
 });
