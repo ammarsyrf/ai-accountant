@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Web\Planning;
 
 use App\Domains\Planning\Models\Budget;
 use App\Domains\Planning\Models\FinancialGoal;
+use App\Domains\Planning\Services\BillReminderDeliveryService;
 use App\Domains\Planning\Services\PlanningService;
 use App\Domains\Planning\Services\RecurringBillService;
 use App\Domains\Transactions\Models\Category;
@@ -21,7 +22,7 @@ use Inertia\Response;
 
 final class PlanningWorkspaceController extends Controller
 {
-    public function index(Request $request, PlanningService $planning, RecurringBillService $bills): Response
+    public function index(Request $request, PlanningService $planning, RecurringBillService $bills, BillReminderDeliveryService $delivery): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -75,6 +76,7 @@ final class PlanningWorkspaceController extends Controller
             'recurringBills' => $recurringBills,
             'userRules' => $userRules,
             'billReminderPreferences' => $bills->reminderPreferences($user),
+            'billReminderChannels' => $delivery->channelStatus(),
         ]);
     }
 
@@ -145,16 +147,30 @@ final class PlanningWorkspaceController extends Controller
         return back()->with('status', 'Status tagihan diperbarui.');
     }
 
-    public function updateReminderPreferences(Request $request, RecurringBillService $bills): RedirectResponse
+    public function updateReminderPreferences(Request $request, RecurringBillService $bills, BillReminderDeliveryService $delivery): RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
         $validated = $request->validate([
             'enabled' => ['required', 'boolean'],
             'days' => ['required', 'integer', 'min:1', 'max:30'],
+            'channels' => ['nullable', 'array'],
+            'channels.in_app' => ['sometimes', 'boolean'],
+            'channels.email' => ['sometimes', 'boolean'],
+            'channels.push' => ['sometimes', 'boolean'],
         ]);
 
-        $bills->updateReminderPreferences($user, (bool) $validated['enabled'], (int) $validated['days']);
+        $channels = null;
+        if (isset($validated['channels']) && is_array($validated['channels'])) {
+            $status = $delivery->channelStatus();
+            $channels = [
+                'in_app' => (bool) ($validated['channels']['in_app'] ?? true),
+                'email' => $status['email']['configured'] && (bool) ($validated['channels']['email'] ?? false),
+                'push' => $status['push']['configured'] && (bool) ($validated['channels']['push'] ?? false),
+            ];
+        }
+
+        $bills->updateReminderPreferences($user, (bool) $validated['enabled'], (int) $validated['days'], $channels);
 
         return back()->with('status', 'Preferensi pengingat tagihan diperbarui.');
     }

@@ -27,9 +27,26 @@ export interface UserRuleDto {
     is_active: boolean;
 }
 
+export interface BillReminderChannelStatusDto {
+    configured: boolean;
+    active: boolean;
+    reason: string | null;
+}
+
+export interface BillReminderChannelsDto {
+    in_app: BillReminderChannelStatusDto;
+    email: BillReminderChannelStatusDto;
+    push: BillReminderChannelStatusDto;
+}
+
 export interface BillReminderPreferencesDto {
     enabled: boolean;
     days: number;
+    channels?: {
+        in_app: boolean;
+        email: boolean;
+        push: boolean;
+    };
 }
 
 export interface PlanningPageProps {
@@ -39,6 +56,7 @@ export interface PlanningPageProps {
     recurringBills?: RecurringBillDto[];
     userRules?: UserRuleDto[];
     billReminderPreferences?: BillReminderPreferencesDto;
+    billReminderChannels?: BillReminderChannelsDto;
 }
 
 const formatRp = (raw: string | number) => {
@@ -63,6 +81,7 @@ export default function Index({
     recurringBills = [],
     userRules = [],
     billReminderPreferences = { enabled: true, days: 14 },
+    billReminderChannels,
 }: PlanningPageProps) {
     const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
     const [hideAmounts] = useHideAmounts();
@@ -514,8 +533,20 @@ export default function Index({
                         <button type="submit" disabled={reminderForm.processing} className="ui-btn-secondary min-h-8 px-3 py-1 text-xs">
                             Simpan preferensi
                         </button>
+                        <div className="flex w-full flex-wrap items-center gap-2 text-xs">
+                            <span className="st-badge-success rounded-full px-2.5 py-0.5 font-medium">
+                                Dalam aplikasi: {billReminderChannels?.in_app.active === false ? 'Belum aktif' : 'Aktif'}
+                            </span>
+                            <span className={`${billReminderChannels?.email.active ? 'st-badge-success' : 'st-badge-warning'} rounded-full px-2.5 py-0.5 font-medium`}>
+                                Email: {billReminderChannels?.email.active ? 'Aktif' : 'Belum aktif'}
+                            </span>
+                            <span className={`${billReminderChannels?.push.active ? 'st-badge-success' : 'st-badge-warning'} rounded-full px-2.5 py-0.5 font-medium`}>
+                                Push: {billReminderChannels?.push.active ? 'Aktif' : 'Belum aktif'}
+                            </span>
+                        </div>
                         <p className="w-full text-xs ui-muted">
-                            Pengingat tampil di Dashboard (dalam aplikasi). Pengiriman email otomatis belum aktif karena SMTP produksi belum dikonfigurasi.
+                            {billReminderChannels?.email.reason ?? 'Pengingat tampil di Dashboard (dalam aplikasi). Pengiriman email otomatis belum aktif karena SMTP produksi belum dikonfigurasi.'}
+                            {billReminderChannels?.push.reason ? ` ${billReminderChannels.push.reason}` : ''}
                         </p>
                     </form>
                     {recurringBills.length === 0 ? (

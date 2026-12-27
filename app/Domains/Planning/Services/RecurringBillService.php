@@ -22,7 +22,7 @@ final class RecurringBillService
     public const DEFAULT_REMINDER_DAYS = 14;
 
     /**
-     * @return array{enabled: bool, days: int}
+     * @return array{enabled: bool, days: int, channels: array{in_app: bool, email: bool, push: bool}}
      */
     public function reminderPreferences(User $owner): array
     {
@@ -31,28 +31,49 @@ final class RecurringBillService
             ? (bool) $prefs['bill_reminders_enabled']
             : true;
         $days = (int) ($prefs['bill_reminder_days'] ?? self::DEFAULT_REMINDER_DAYS);
+        $channels = is_array($prefs['bill_reminder_channels'] ?? null)
+            ? $prefs['bill_reminder_channels']
+            : [];
 
         return [
             'enabled' => $enabled,
             'days' => max(1, min(30, $days)),
+            'channels' => [
+                'in_app' => array_key_exists('in_app', $channels) ? (bool) $channels['in_app'] : true,
+                'email' => (bool) ($channels['email'] ?? false),
+                'push' => (bool) ($channels['push'] ?? false),
+            ],
         ];
     }
 
     /**
-     * @return array{enabled: bool, days: int}
+     * @param  array{in_app?: bool, email?: bool, push?: bool}|null  $channels
+     * @return array{enabled: bool, days: int, channels: array{in_app: bool, email: bool, push: bool}}
      */
-    public function updateReminderPreferences(User $owner, bool $enabled, int $days): array
+    public function updateReminderPreferences(User $owner, bool $enabled, int $days, ?array $channels = null): array
     {
         $prefs = is_array($owner->preferences) ? $owner->preferences : [];
         $clampedDays = max(1, min(30, $days));
+        $currentChannels = $this->reminderPreferences($owner)['channels'];
+
+        if ($channels !== null) {
+            $currentChannels = [
+                'in_app' => array_key_exists('in_app', $channels) ? (bool) $channels['in_app'] : $currentChannels['in_app'],
+                'email' => array_key_exists('email', $channels) ? (bool) $channels['email'] : $currentChannels['email'],
+                'push' => array_key_exists('push', $channels) ? (bool) $channels['push'] : $currentChannels['push'],
+            ];
+        }
+
         $prefs['bill_reminders_enabled'] = $enabled;
         $prefs['bill_reminder_days'] = $clampedDays;
+        $prefs['bill_reminder_channels'] = $currentChannels;
 
         $owner->forceFill(['preferences' => $prefs])->save();
 
         return [
             'enabled' => $enabled,
             'days' => $clampedDays,
+            'channels' => $currentChannels,
         ];
     }
 

@@ -140,6 +140,11 @@ describe('Planning Index page', () => {
                         },
                     ]}
                     billReminderPreferences={{ enabled: true, days: 7 }}
+                    billReminderChannels={{
+                        in_app: { configured: true, active: true, reason: null },
+                        email: { configured: false, active: false, reason: 'SMTP produksi belum dikonfigurasi.' },
+                        push: { configured: false, active: false, reason: 'Web Push belum dikonfigurasi.' },
+                    }}
                 />,
             );
 
@@ -147,6 +152,9 @@ describe('Planning Index page', () => {
             expect(container.textContent).not.toContain('50000000.00');
             expect(container.textContent).not.toContain('375.000');
             expect(screen.getByText('Pengingat tagihan dalam aplikasi')).toBeInTheDocument();
+            expect(screen.getByText('Dalam aplikasi: Aktif')).toBeInTheDocument();
+            expect(screen.getByText('Email: Belum aktif')).toBeInTheDocument();
+            expect(screen.getByText('Push: Belum aktif')).toBeInTheDocument();
             expect(screen.getByText('Perkiraan pola')).toBeInTheDocument();
             expect(screen.getByRole('button', { name: 'Konfirmasi tagihan' })).toBeInTheDocument();
         } finally {

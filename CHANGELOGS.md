@@ -2,10 +2,23 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-28 — Observabilitas scheduler tagihan & fondasi pengingat email/push (opt-in, belum aktif)
+- **Tugas 1 (Verifikasi & ketahanan eksekusi otomatis `accountant:sync-recurring-bills`)**:
+  - Audit produksi per `2026-12-28 00:02 WIB` (`2026-12-27 17:02 UTC`): cron server `*/8 * * * * ... schedule:run`, `schedule:list` menampilkan `0 21 * * *` (`04:00 WIB`, next due ~3 jam lagi), `recurring_bills_count=0`, belum ada log eksekusi karena jadwal pertama pasca-rilis belum tiba. Command tidak dijalankan manual di produksi.
+  - `SyncRecurringBillsCommand.php`: tambah observabilitas aman (`scheduler:sync_recurring_bills:last_run` & log terstruktur tanpa PII/nominal), guard sekali-per-hari WIB (`scheduler:sync_recurring_bills:last_date`, opsi `--force`), dan penanganan `LockTimeoutException` per pemilik agar satu lock tidak menghentikan user lain.
+  - `routes/console.php`: ubah jadwal ke jendela `04:00–04:30 WIB` (`everyMinute()->between('04:00', '04:30')->timezone('Asia/Jakarta')`) agar tahan drift cron `*/8` DomaiNesia tanpa risiko eksekusi ganda harian.
+- **Tugas 2 (Fondasi pengingat email/push — aman tanpa kredensial)**:
+  - `BillReminderNotification.php`: notifikasi antrean (`ShouldQueue`, `$tries=3`, backoff `[60, 300, 900]`) minimal-privasi (tanpa nominal/nomor rekening), membedakan jelas `pattern_estimate` vs `confirmed_bill`.
+  - `BillReminderDeliveryService.php`: deteksi konfigurasi kanal jujur (`channelStatus()`), pengiriman opt-in per pemilik dengan kunci dan deduplikasi per `(user, bill, due_date, email)` (`bill_reminder_sent`, dipangkas >90 hari), dukungan `--dry-run`, dan penanganan gagal tanpa menandai siklus sebagai terkirim.
+  - `DispatchBillRemindersCommand.php`: command `accountant:dispatch-bill-reminders {--dry-run}` (sengaja belum dijadwalkan di `routes/console.php` sampai SMTP produksi aktif dan terverifikasi).
+  - `RecurringBillService.php` & `PlanningWorkspaceController.php`: perluas preferensi `channels` (`in_app` default `true`, `email`/`push` default `false`); tolak aktivasi diam-diam untuk kanal eksternal yang belum terkonfigurasi.
+  - `Planning/Index.tsx`: tampilkan badge status kanal jujur (`Dalam aplikasi: Aktif`, `Email: Belum aktif`, `Push: Belum aktif`) dan alasan konfigurasi.
+- **Verifikasi lokal (berurutan)**: `npm run build` PASS (`2.12s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **18/18 files (32 tests passed)**, `php artisan test` **177 passed (1624 assertions)**, `php vendor/bin/pint --test` (8 file PHP diubah/baru) **PASS**. Deploy: pending.
+
 ## 2026-12-28 — Audit privasi asisten dan deteksi tagihan terjadwal
 - Teks, judul, dan sumber percakapan asisten (termasuk panel mengambang) disembunyikan saat mode privasi aktif; teks bebas tidak lagi mengandalkan deteksi nominal berbasis regex.
 - Deteksi tagihan mengabaikan kelompok beda mata uang, transaksi masa depan, dan pasangan pada hari yang sama; menjaga tagihan aktif yang telah dikonfirmasi, dan membuka ulang siklus lunas sebagai perkiraan hanya bila ada transaksi lebih baru. Kunci per pemilik mencegah deteksi manual dan terjadwal berjalan bersamaan.
-- Jadwal sinkronisasi tagihan ditetapkan pukul 04.00 Asia/Jakarta. Backend 171 tes penuh lulus; dua tes tambahan terkait siklus lunas dan kunci lulus bersama tes Planning. Frontend 32 tes, TypeScript, Pint file terkait, dan build lulus. Deploy: pending.
+- Jadwal sinkronisasi tagihan ditetapkan pukul 04.00 Asia/Jakarta. Backend 171 tes penuh lulus; dua tes tambahan terkait siklus lunas dan kunci lulus bersama tes Planning. Frontend 32 tes, TypeScript, Pint file terkait, dan build lulus. **Live di produksi (`e046871`, backup `/home/zeneriem/backups/ai-accountant-20261227-e046871/` terverifikasi).**
 
 ## 2026-12-28 — Audit mode samarkan nominal & kontrol pengingat tagihan dalam aplikasi (Tahap C)
 - **Privasi (`useHideAmounts` / `maskAmount` / `maskTextAmounts`)**:
@@ -17,7 +30,7 @@ Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah 
   - Tambah command `accountant:sync-recurring-bills` terjadwal harian pukul `04:00` (`routes/console.php`).
   - Tambah route & controller `POST /planning/bills/preferences` dan `POST /planning/bills/{billId}/dismiss` dengan isolasi pemilik (`403` lintas user).
   - UI `Planning/Index.tsx` dan `Foundation/Status.tsx`: kontrol preferensi pengingat, badge asal (`Perkiraan pola` / `Tagihan aktif` / `Lunas (konfirmasi)`), tombol `Konfirmasi tagihan`, tombol `Tutup siklus ini`, serta catatan jujur bahwa pengiriman email otomatis belum aktif karena `mail.default=log` / SMTP produksi belum dikonfigurasi.
-- **Verifikasi lokal (berurutan)**: `npm run build` PASS (`2.05s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **17/17 files (31 tests passed)**, `php artisan test` **170 passed (1583 assertions)**, `php vendor/bin/pint --test` (7 file PHP diubah/baru) **PASS**. Deploy: pending.
+- **Verifikasi lokal (berurutan)**: `npm run build` PASS (`2.05s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **17/17 files (31 tests passed)**, `php artisan test` **170 passed (1583 assertions)**, `php vendor/bin/pint --test` (7 file PHP diubah/baru) **PASS**. **Live di produksi (`53adb14`, backup `/home/zeneriem/backups/ai-accountant-20261228-53adb14/` terverifikasi).**
 
 ## 2026-12-27 — Audit AGY, privasi, kutipan AI, dan pengingat dalam aplikasi
 - File PHP utama `ec5567c` di server cocok dengan repo; dashboard akun uji dapat dibuka. Peringatan kurs dan nilai yang tersimpan di halaman kekayaan mengikuti mode samarkan nominal.

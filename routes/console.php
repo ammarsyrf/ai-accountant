@@ -24,8 +24,10 @@ Schedule::command('accountant:gmail-watch-renew')
     ->runInBackground();
 
 // Refresh recurring bill estimates daily for users with in-app reminders enabled.
+// Window 04:00-04:30 WIB absorbs DomaiNesia */8 cron drift; the command guards against duplicate daily runs.
 Schedule::command('accountant:sync-recurring-bills')
-    ->dailyAt('04:00')
+    ->everyMinute()
+    ->between('04:00', '04:30')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping(5)
     ->runInBackground();
