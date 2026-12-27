@@ -8,16 +8,50 @@ use App\Domains\Planning\Services\BillReminderDeliveryService;
 use App\Domains\Planning\Services\RecurringBillService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
-it('records scheduler metadata, guards against duplicate daily runs, and skips locked owners', function (): void {
-    $todayJakarta = now('Asia/Jakarta')->toDateString();
+it('records scheduler metadata, guards against duplicate daily runs, and respects Jakarta midnight rollover', function (): void {
     Cache::forget(SyncRecurringBillsCommand::LAST_DATE_CACHE_KEY);
     Cache::forget(SyncRecurringBillsCommand::LAST_RUN_CACHE_KEY);
 
-    $owner = User::factory()->create();
+    User::factory()->create();
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-28 04:08:00', 'Asia/Jakarta'));
+    $this->artisan('accountant:sync-recurring-bills')->assertSuccessful();
+
+    $summary = Cache::get(SyncRecurringBillsCommand::LAST_RUN_CACHE_KEY);
+    expect($summary)->toBeArray()
+        ->and($summary['status'])->toBe('completed')
+        ->and($summary['date_jakarta'])->toBe('2026-12-28')
+        ->and($summary['users_processed'])->toBe(1)
+        ->and($summary['skipped_locked'])->toBe(0)
+        ->and($summary['failed_users'])->toBe(0)
+        ->and($summary['forced'])->toBeFalse()
+        ->and(Cache::get(SyncRecurringBillsCommand::LAST_DATE_CACHE_KEY))->toBe('2026-12-28');
+
+    // Second run same Jakarta day skips cleanly without --force.
+    $this->artisan('accountant:sync-recurring-bills')->assertSuccessful();
+    expect(Cache::get(SyncRecurringBillsCommand::LAST_RUN_CACHE_KEY)['ran_at'])->toBe($summary['ran_at']);
+
+    // --force runs again explicitly.
+    $this->artisan('accountant:sync-recurring-bills --force')->assertSuccessful();
+    expect(Cache::get(SyncRecurringBillsCommand::LAST_RUN_CACHE_KEY)['forced'])->toBeTrue();
+
+    // Midnight Jakarta rollover allows next day's automatic run.
+    $this->travelTo(CarbonImmutable::parse('2026-12-29 00:05:00', 'Asia/Jakarta'));
+    $this->artisan('accountant:sync-recurring-bills')->assertSuccessful();
+    expect(Cache::get(SyncRecurringBillsCommand::LAST_DATE_CACHE_KEY))->toBe('2026-12-29')
+        ->and(Cache::get(SyncRecurringBillsCommand::LAST_RUN_CACHE_KEY)['forced'])->toBeFalse();
+});
+
+it('marks scheduler run as partial without setting daily guard when an owner is locked', function (): void {
+    Cache::forget(SyncRecurringBillsCommand::LAST_DATE_CACHE_KEY);
+    Cache::forget(SyncRecurringBillsCommand::LAST_RUN_CACHE_KEY);
+
+    User::factory()->create();
     $locked = User::factory()->create();
 
     $lock = Cache::lock('recurring-bills-owner-'.$locked->id, 60);
@@ -30,20 +64,24 @@ it('records scheduler metadata, guards against duplicate daily runs, and skips l
     }
 
     $summary = Cache::get(SyncRecurringBillsCommand::LAST_RUN_CACHE_KEY);
-    expect($summary)->toBeArray()
-        ->and($summary['status'])->toBe('completed')
-        ->and($summary['date_jakarta'])->toBe($todayJakarta)
+    expect($summary['status'])->toBe('partial')
         ->and($summary['users_processed'])->toBe(1)
         ->and($summary['skipped_locked'])->toBe(1)
-        ->and($summary['forced'])->toBeFalse();
+        ->and(Cache::get(SyncRecurringBillsCommand::LAST_DATE_CACHE_KEY))->toBeNull();
+});
 
-    // Second run same Jakarta day skips cleanly without --force.
-    $this->artisan('accountant:sync-recurring-bills')->assertSuccessful();
-    expect(Cache::get(SyncRecurringBillsCommand::LAST_RUN_CACHE_KEY)['ran_at'])->toBe($summary['ran_at']);
+it('skips concurrent scheduler execution without overwriting last run metadata', function (): void {
+    Cache::forever(SyncRecurringBillsCommand::LAST_RUN_CACHE_KEY, ['status' => 'completed', 'marker' => 'keep']);
+    $lock = Cache::lock(SyncRecurringBillsCommand::RUNNING_LOCK_KEY, 60);
+    expect($lock->get())->toBeTrue();
 
-    // --force runs again explicitly.
-    $this->artisan('accountant:sync-recurring-bills --force')->assertSuccessful();
-    expect(Cache::get(SyncRecurringBillsCommand::LAST_RUN_CACHE_KEY)['forced'])->toBeTrue();
+    try {
+        $this->artisan('accountant:sync-recurring-bills')->assertSuccessful();
+    } finally {
+        $lock->release();
+    }
+
+    expect(Cache::get(SyncRecurringBillsCommand::LAST_RUN_CACHE_KEY)['marker'] ?? null)->toBe('keep');
 });
 
 it('reports channel configuration accurately and blocks unconfigured external opt-in', function (): void {
@@ -72,7 +110,7 @@ it('reports channel configuration accurately and blocks unconfigured external op
         ->and($prefs['channels']['push'])->toBeFalse();
 });
 
-it('dispatches privacy-minimal email reminders once per cycle with dry-run and failure safety', function (): void {
+it('tracks queued -> sent -> failed delivery lifecycle, prevents duplicates, and blocks stale jobs', function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-12-28 08:00:00', 'Asia/Jakarta'));
     Notification::fake();
 
@@ -85,6 +123,7 @@ it('dispatches privacy-minimal email reminders once per cycle with dry-run and f
 
     $owner = User::factory()->create([
         'preferences' => [
+            'base_currency' => 'USD',
             'bill_reminders_enabled' => true,
             'bill_reminder_days' => 14,
             'bill_reminder_channels' => ['in_app' => true, 'email' => true, 'push' => false],
@@ -104,7 +143,7 @@ it('dispatches privacy-minimal email reminders once per cycle with dry-run and f
         'updated_at' => now(),
     ]);
 
-    DB::table('recurring_bills')->insert([
+    $activeId = DB::table('recurring_bills')->insertGetId([
         'user_id' => $owner->id,
         'merchant_name' => 'Internet Rumah',
         'average_amount' => '350000.00',
@@ -144,18 +183,27 @@ it('dispatches privacy-minimal email reminders once per cycle with dry-run and f
 
     $delivery = app(BillReminderDeliveryService::class);
 
-    // Dry run sends nothing and records nothing.
+    // Dry run queues nothing and writes nothing.
     $dry = $delivery->dispatchForOwner($owner->fresh(), true);
-    expect($dry['would_send'])->toBe(2)->and($dry['sent'])->toBe(0);
+    expect($dry['would_send'])->toBe(2)->and($dry['queued'])->toBe(0);
     Notification::assertNothingSent();
 
-    // Real dispatch sends once per bill/cycle.
+    // First dispatch marks cycles as 'queued' (NOT 'sent') and preserves unrelated preferences.
     $first = $delivery->dispatchForOwner($owner->fresh());
-    expect($first['sent'])->toBe(2)->and($first['skipped_duplicate'])->toBe(0);
+    expect($first['queued'])->toBe(2)->and($first['skipped_duplicate'])->toBe(0);
     Notification::assertSentToTimes($owner, BillReminderNotification::class, 2);
     Notification::assertNotSentTo($nonOptedIn, BillReminderNotification::class);
 
-    // Verify privacy-minimal copy distinguishes pattern estimate vs confirmed bill and hides amounts.
+    $freshOwner = $owner->fresh();
+    expect($freshOwner->preferences['base_currency'])->toBe('USD')
+        ->and($delivery->deliveryState($freshOwner, "email:{$patternId}:2026-12-30")['status'])->toBe('queued')
+        ->and($delivery->deliveryState($freshOwner, "email:{$activeId}:2026-12-31")['status'])->toBe('queued');
+
+    // Immediate re-dispatch skips already-queued cycles.
+    $second = $delivery->dispatchForOwner($freshOwner);
+    expect($second['queued'])->toBe(0)->and($second['skipped_queued'])->toBe(2);
+
+    // Privacy-minimal copy check.
     Notification::assertSentTo($owner, BillReminderNotification::class, function (BillReminderNotification $n) use ($owner): bool {
         $mail = $n->toMail($owner);
         $joined = implode(' ', $mail->introLines);
@@ -166,14 +214,30 @@ it('dispatches privacy-minimal email reminders once per cycle with dry-run and f
         return str_contains($mail->subject, 'Pengingat') && str_contains($joined, 'aktif') && ! str_contains($joined, '350000');
     });
 
-    // Second run same cycle skips duplicates.
-    $second = $delivery->dispatchForOwner($owner->fresh());
-    expect($second['sent'])->toBe(0)->and($second['skipped_duplicate'])->toBe(2);
+    // Actual NotificationSent event transitions pattern cycle to 'sent'.
+    $patternNotification = new BillReminderNotification('Kopi Rutin', '2026-12-30', 'pattern_estimate', 'upcoming_estimate', $patternId, "email:{$patternId}:2026-12-30", $owner->id);
+    event(new NotificationSent($freshOwner, $patternNotification, 'mail'));
+    expect($delivery->deliveryState($owner->fresh(), "email:{$patternId}:2026-12-30")['status'])->toBe('sent');
 
-    // Advancing due date to next cycle triggers a fresh reminder.
-    DB::table('recurring_bills')->where('id', $patternId)->update(['next_due_date' => '2027-01-02']);
-    $third = $delivery->dispatchForOwner($owner->fresh());
-    expect($third['sent'])->toBe(1)->and($third['skipped_duplicate'])->toBe(1);
+    // Stale queued job check: already-sent cycle returns empty via().
+    expect($patternNotification->via($owner->fresh()))->toBe([]);
+
+    // Failed notification transitions active cycle to 'failed' so retry is allowed.
+    $activeNotification = new BillReminderNotification('Internet Rumah', '2026-12-31', 'confirmed_bill', 'upcoming_estimate', $activeId, "email:{$activeId}:2026-12-31", $owner->id);
+    $activeNotification->failed(new RuntimeException('SMTP timeout'));
+    expect($delivery->deliveryState($owner->fresh(), "email:{$activeId}:2026-12-31")['status'])->toBe('failed');
+
+    // Retry queues only the failed cycle; already-sent pattern cycle is skipped.
+    $retry = $delivery->dispatchForOwner($owner->fresh());
+    expect($retry['queued'])->toBe(1)->and($retry['skipped_duplicate'])->toBe(1);
+
+    // Stale queued job check: marking bill paid cancels delivery via().
+    DB::table('recurring_bills')->where('id', $activeId)->update(['status' => 'paid']);
+    expect($activeNotification->via($owner->fresh()))->toBe([]);
+
+    // Legacy serialized job without billId/dedupKey still works cleanly.
+    $legacy = new BillReminderNotification('Legacy Bill', '2026-12-31', 'pattern_estimate', 'upcoming_estimate');
+    expect($legacy->via($owner->fresh()))->toBe(['mail']);
 });
 
 it('command returns success without sending when mail driver is log', function (): void {

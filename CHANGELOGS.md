@@ -2,6 +2,17 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-28 — Audit keandalan scheduler & state machine pengiriman notifikasi
+- **Tugas 1 (Status jujur & konkurensi `accountant:sync-recurring-bills`)**:
+  - Audit produksi per `2026-12-28 00:13 WIB` (`2026-12-27 17:13 UTC`): jendela `04:00–04:30 WIB` belum lewat, `last_run=null`, `last_date=null`, belum ada log eksekusi otomatis (`cache_store=database`, `queue.default=database`, `mail.default=log`).
+  - `SyncRecurringBillsCommand.php`: tambah lock global non-blocking (`scheduler:sync_recurring_bills:running`), log `recurring_bills.sync.started` sebelum proses, tangkap kegagalan per pemilik (`failed_users`), dan bedakan status jujur `completed` / `partial` / `failed`. `last_date` hanya disimpan jika `completed` sehingga kegagalan sebagian otomatis dicoba ulang di tick berikutnya dalam jendela `04:00–04:30 WIB`.
+- **Tugas 2 (State machine `queued → sent/failed`, guard job basi, & atomic preferences)**:
+  - `User::updatePreferencesAtomically()`: mutasi JSON `users.preferences` dalam `DB::transaction()` + `lockForUpdate()` agar update paralel dari web dan queue worker tidak saling menimpa. Dipakai di `RecurringBillService` dan `BillReminderDeliveryService`.
+  - `BillReminderDeliveryService.php`: ganti status langsung "sent" saat enqueue menjadi `bill_reminder_deliveries` (`queued` → `sent` via listener `NotificationSent` di `AppServiceProvider`, atau `failed` via `BillReminderNotification::failed()`). Tambah `shouldDeliver()` untuk re-check live DB (status kanal, opt-in, pemilik, belum lunas, `next_due_date`, belum dismissed, belum `sent`) sehingga job basi otomatis dibatalkan di `via()`. Jaminan pengiriman didokumentasikan jujur sebagai *best-effort deduplicated (at-least-once)*, bukan exactly-once.
+  - Kompatibilitas job lama: default `billId=0, dedupKey='', userId=0` pada `BillReminderNotification`.
+  - `DispatchBillRemindersCommand.php`: laporan output memakai `queued` & `skipped_queued` (bukan `sent`). Command sengaja tetap belum dijadwalkan sampai SMTP produksi aktif.
+- **Verifikasi lokal**: `php artisan test` **179 passed (1645 assertions)**, `php vendor/bin/pint --test` (8 file PHP) **PASS**. Deploy: pending.
+
 ## 2026-12-28 — Observabilitas scheduler tagihan & fondasi pengingat email/push (opt-in, belum aktif)
 - **Tugas 1 (Verifikasi & ketahanan eksekusi otomatis `accountant:sync-recurring-bills`)**:
   - Audit produksi per `2026-12-28 00:02 WIB` (`2026-12-27 17:02 UTC`): cron server `*/8 * * * * ... schedule:run`, `schedule:list` menampilkan `0 21 * * *` (`04:00 WIB`, next due ~3 jam lagi), `recurring_bills_count=0`, belum ada log eksekusi karena jadwal pertama pasca-rilis belum tiba. Command tidak dijalankan manual di produksi.
@@ -13,7 +24,7 @@ Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah 
   - `DispatchBillRemindersCommand.php`: command `accountant:dispatch-bill-reminders {--dry-run}` (sengaja belum dijadwalkan di `routes/console.php` sampai SMTP produksi aktif dan terverifikasi).
   - `RecurringBillService.php` & `PlanningWorkspaceController.php`: perluas preferensi `channels` (`in_app` default `true`, `email`/`push` default `false`); tolak aktivasi diam-diam untuk kanal eksternal yang belum terkonfigurasi.
   - `Planning/Index.tsx`: tampilkan badge status kanal jujur (`Dalam aplikasi: Aktif`, `Email: Belum aktif`, `Push: Belum aktif`) dan alasan konfigurasi.
-- **Verifikasi lokal (berurutan)**: `npm run build` PASS (`2.12s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **18/18 files (32 tests passed)**, `php artisan test` **177 passed (1624 assertions)**, `php vendor/bin/pint --test` (8 file PHP diubah/baru) **PASS**. Deploy: pending.
+- **Verifikasi lokal (berurutan)**: `npm run build` PASS (`2.12s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **18/18 files (32 tests passed)**, `php artisan test` **177 passed (1624 assertions)**, `php vendor/bin/pint --test` (8 file PHP diubah/baru) **PASS**. **Live di produksi (`88f9465`, backup `/home/zeneriem/backups/ai-accountant-20261228-88f9465/` terverifikasi).**
 
 ## 2026-12-28 — Audit privasi asisten dan deteksi tagihan terjadwal
 - Teks, judul, dan sumber percakapan asisten (termasuk panel mengambang) disembunyikan saat mode privasi aktif; teks bebas tidak lagi mengandalkan deteksi nominal berbasis regex.

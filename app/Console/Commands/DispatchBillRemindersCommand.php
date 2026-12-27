@@ -11,9 +11,9 @@ use Illuminate\Support\Facades\Log;
 
 final class DispatchBillRemindersCommand extends Command
 {
-    protected $signature = 'accountant:dispatch-bill-reminders {--dry-run : Preview eligible external reminders without sending}';
+    protected $signature = 'accountant:dispatch-bill-reminders {--dry-run : Preview eligible external reminders without queueing}';
 
-    protected $description = 'Dispatch opted-in external bill reminders when a real delivery channel is configured.';
+    protected $description = 'Enqueue opted-in external bill reminders when a real delivery channel is configured.';
 
     public function handle(BillReminderDeliveryService $delivery): int
     {
@@ -26,10 +26,11 @@ final class DispatchBillRemindersCommand extends Command
 
         $dryRun = (bool) $this->option('dry-run');
         $totals = [
-            'sent' => 0,
+            'queued' => 0,
             'would_send' => 0,
             'skipped_unconfigured' => 0,
             'skipped_duplicate' => 0,
+            'skipped_queued' => 0,
             'failed' => 0,
         ];
 
@@ -50,10 +51,11 @@ final class DispatchBillRemindersCommand extends Command
         ]);
 
         $this->info(sprintf(
-            'Bill reminders dispatch complete (dry_run=%s): sent=%d, would_send=%d, skipped_dup=%d, failed=%d.',
+            'Bill reminders dispatch complete (dry_run=%s): queued=%d, would_send=%d, skipped_queued=%d, skipped_dup=%d, failed=%d.',
             $dryRun ? 'yes' : 'no',
-            $totals['sent'],
+            $totals['queued'],
             $totals['would_send'],
+            $totals['skipped_queued'],
             $totals['skipped_duplicate'],
             $totals['failed'],
         ));

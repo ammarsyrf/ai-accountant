@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Domains\Planning\Notifications;
 
+use App\Domains\Planning\Services\BillReminderDeliveryService;
+use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Privacy-minimal queued reminder for recurring bills.
@@ -24,6 +27,9 @@ final class BillReminderNotification extends Notification implements ShouldQueue
         public readonly string $dueDate,
         public readonly string $origin,
         public readonly string $urgency,
+        public readonly int $billId = 0,
+        public readonly string $dedupKey = '',
+        public readonly int $userId = 0,
     ) {}
 
     /**
@@ -39,6 +45,16 @@ final class BillReminderNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
+        if (! $notifiable instanceof User) {
+            return [];
+        }
+
+        if ($this->billId > 0 && $this->dedupKey !== '') {
+            if (! app(BillReminderDeliveryService::class)->shouldDeliver($notifiable, $this->billId, $this->dueDate, $this->dedupKey)) {
+                return [];
+            }
+        }
+
         return ['mail'];
     }
 
@@ -63,5 +79,22 @@ final class BillReminderNotification extends Notification implements ShouldQueue
             ->line("{$urgencyLabel}: {$this->dueDate}")
             ->line('Nominal dan detail rekening tidak dicantumkan demi privasi.')
             ->action('Tinjau di AI Accountant', url('/planning#bills-heading'));
+    }
+
+    public function failed(\Throwable $e): void
+    {
+        Log::warning('bill_reminder.delivery.failed', [
+            'user_id' => $this->userId,
+            'bill_id' => $this->billId,
+            'channel' => 'email',
+            'error' => class_basename($e),
+        ]);
+
+        if ($this->userId > 0 && $this->dedupKey !== '') {
+            $user = User::query()->find($this->userId);
+            if ($user !== null) {
+                app(BillReminderDeliveryService::class)->markFailed($user, $this->dedupKey, class_basename($e));
+            }
+        }
     }
 }

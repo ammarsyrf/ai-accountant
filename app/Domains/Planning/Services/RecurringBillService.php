@@ -52,28 +52,40 @@ final class RecurringBillService
      */
     public function updateReminderPreferences(User $owner, bool $enabled, int $days, ?array $channels = null): array
     {
-        $prefs = is_array($owner->preferences) ? $owner->preferences : [];
         $clampedDays = max(1, min(30, $days));
-        $currentChannels = $this->reminderPreferences($owner)['channels'];
-
-        if ($channels !== null) {
+        $updated = $owner->updatePreferencesAtomically(function (array $prefs) use ($enabled, $clampedDays, $channels): array {
+            $existingChannels = is_array($prefs['bill_reminder_channels'] ?? null)
+                ? $prefs['bill_reminder_channels']
+                : [];
             $currentChannels = [
-                'in_app' => array_key_exists('in_app', $channels) ? (bool) $channels['in_app'] : $currentChannels['in_app'],
-                'email' => array_key_exists('email', $channels) ? (bool) $channels['email'] : $currentChannels['email'],
-                'push' => array_key_exists('push', $channels) ? (bool) $channels['push'] : $currentChannels['push'],
+                'in_app' => array_key_exists('in_app', $existingChannels) ? (bool) $existingChannels['in_app'] : true,
+                'email' => (bool) ($existingChannels['email'] ?? false),
+                'push' => (bool) ($existingChannels['push'] ?? false),
             ];
-        }
 
-        $prefs['bill_reminders_enabled'] = $enabled;
-        $prefs['bill_reminder_days'] = $clampedDays;
-        $prefs['bill_reminder_channels'] = $currentChannels;
+            if ($channels !== null) {
+                $currentChannels = [
+                    'in_app' => array_key_exists('in_app', $channels) ? (bool) $channels['in_app'] : $currentChannels['in_app'],
+                    'email' => array_key_exists('email', $channels) ? (bool) $channels['email'] : $currentChannels['email'],
+                    'push' => array_key_exists('push', $channels) ? (bool) $channels['push'] : $currentChannels['push'],
+                ];
+            }
 
-        $owner->forceFill(['preferences' => $prefs])->save();
+            $prefs['bill_reminders_enabled'] = $enabled;
+            $prefs['bill_reminder_days'] = $clampedDays;
+            $prefs['bill_reminder_channels'] = $currentChannels;
+
+            return $prefs;
+        });
 
         return [
-            'enabled' => $enabled,
-            'days' => $clampedDays,
-            'channels' => $currentChannels,
+            'enabled' => (bool) ($updated['bill_reminders_enabled'] ?? $enabled),
+            'days' => (int) ($updated['bill_reminder_days'] ?? $clampedDays),
+            'channels' => [
+                'in_app' => (bool) ($updated['bill_reminder_channels']['in_app'] ?? true),
+                'email' => (bool) ($updated['bill_reminder_channels']['email'] ?? false),
+                'push' => (bool) ($updated['bill_reminder_channels']['push'] ?? false),
+            ],
         ];
     }
 
@@ -132,30 +144,31 @@ final class RecurringBillService
         abort_if($bill === null, 404);
         abort_unless((int) $bill->user_id === $owner->id, 403);
 
-        $prefs = is_array($owner->preferences) ? $owner->preferences : [];
-        $dismissed = is_array($prefs['bill_reminder_dismissed'] ?? null)
-            ? $prefs['bill_reminder_dismissed']
-            : [];
+        $owner->updatePreferencesAtomically(static function (array $prefs) use ($billId, $dueDate): array {
+            $dismissed = is_array($prefs['bill_reminder_dismissed'] ?? null)
+                ? $prefs['bill_reminder_dismissed']
+                : [];
 
-        $cutoff = now('Asia/Jakarta')->subDays(90);
-        $pruned = [];
-        foreach ($dismissed as $key => $timestamp) {
-            if (! is_string($key) || ! is_string($timestamp)) {
-                continue;
-            }
-            try {
-                if (CarbonImmutable::parse($timestamp)->greaterThanOrEqualTo($cutoff)) {
-                    $pruned[$key] = $timestamp;
+            $cutoff = now('Asia/Jakarta')->subDays(90);
+            $pruned = [];
+            foreach ($dismissed as $key => $timestamp) {
+                if (! is_string($key) || ! is_string($timestamp)) {
+                    continue;
                 }
-            } catch (\Throwable) {
-                // Drop unparseable timestamps.
+                try {
+                    if (CarbonImmutable::parse($timestamp)->greaterThanOrEqualTo($cutoff)) {
+                        $pruned[$key] = $timestamp;
+                    }
+                } catch (\Throwable) {
+                    // Drop unparseable timestamps.
+                }
             }
-        }
 
-        $pruned[$billId.':'.$dueDate] = now('Asia/Jakarta')->toIso8601String();
-        $prefs['bill_reminder_dismissed'] = $pruned;
+            $pruned[$billId.':'.$dueDate] = now('Asia/Jakarta')->toIso8601String();
+            $prefs['bill_reminder_dismissed'] = $pruned;
 
-        $owner->forceFill(['preferences' => $prefs])->save();
+            return $prefs;
+        });
     }
 
     /**

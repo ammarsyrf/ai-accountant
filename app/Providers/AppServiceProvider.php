@@ -41,8 +41,10 @@ use App\Domains\Integrations\Models\ConnectedAccount;
 use App\Domains\Integrations\Policies\ConnectedAccountPolicy;
 use App\Domains\Planning\Models\Budget;
 use App\Domains\Planning\Models\FinancialGoal;
+use App\Domains\Planning\Notifications\BillReminderNotification;
 use App\Domains\Planning\Policies\BudgetPolicy;
 use App\Domains\Planning\Policies\FinancialGoalPolicy;
+use App\Domains\Planning\Services\BillReminderDeliveryService;
 use App\Domains\Reconciliation\Models\ReconciliationMatch;
 use App\Domains\Reconciliation\Policies\ReconciliationMatchPolicy;
 use App\Domains\Transactions\Models\Category;
@@ -58,6 +60,8 @@ use App\Domains\Wealth\Models\Liability;
 use App\Domains\Wealth\Policies\AssetPolicy;
 use App\Domains\Wealth\Policies\LiabilityPolicy;
 use App\Models\User;
+use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -105,5 +109,16 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Transaction::class, TransactionPolicy::class);
         Gate::policy(Asset::class, AssetPolicy::class);
         Gate::policy(Liability::class, LiabilityPolicy::class);
+
+        Event::listen(NotificationSent::class, static function (NotificationSent $event): void {
+            if (
+                $event->notification instanceof BillReminderNotification
+                && $event->notifiable instanceof User
+                && $event->channel === 'mail'
+                && $event->notification->dedupKey !== ''
+            ) {
+                app(BillReminderDeliveryService::class)->markSent($event->notifiable, $event->notification->dedupKey);
+            }
+        });
     }
 }
