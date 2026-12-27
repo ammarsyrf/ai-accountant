@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\Money\MoneyDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -141,11 +142,18 @@ final class RecurringBillService
      */
     public function detectAndSync(User $owner): int
     {
+        return Cache::lock('recurring-bills-owner-'.$owner->id, 600)
+            ->block(5, fn (): int => $this->syncEstimates($owner));
+    }
+
+    private function syncEstimates(User $owner): int
+    {
         $txns = Transaction::query()
             ->with('merchant')
             ->forOwner($owner)
             ->counted()
             ->where('transaction_type', TransactionType::Expense)
+            ->whereDate('transaction_date', '<=', now('Asia/Jakarta')->toDateString())
             ->orderBy('transaction_date')
             ->orderBy('id')
             ->get();
@@ -154,7 +162,7 @@ final class RecurringBillService
         $synced = 0;
 
         foreach ($groups as $group) {
-            if ($group->count() < 2) {
+            if ($group->count() < 2 || $group->pluck('currency_code')->unique()->count() !== 1) {
                 continue;
             }
 
@@ -163,6 +171,9 @@ final class RecurringBillService
             /** @var Transaction $last */
             $last = $group->last();
             $merchantName = (string) ($last->merchant?->name ?? $last->description);
+            if (trim($merchantName) === '' || $first->transaction_date->isSameDay($last->transaction_date)) {
+                continue;
+            }
 
             $sum = MoneyDecimal::zero();
             foreach ($group as $item) {
@@ -180,13 +191,20 @@ final class RecurringBillService
                 ->first();
 
             if ($existing !== null) {
-                DB::table('recurring_bills')->where('id', $existing->id)->update([
+                if (! in_array($existing->status, ['suggested', 'paid'], true)) {
+                    continue;
+                }
+                if ($existing->status === 'paid' && (! $existing->last_seen_at || $last->transaction_date->toDateString() <= substr((string) $existing->last_seen_at, 0, 10))) {
+                    continue;
+                }
+                DB::table('recurring_bills')->where('id', $existing->id)->where('status', $existing->status)->update([
                     'category_id' => $last->category_id,
                     'average_amount' => $avg,
                     'currency' => $last->currency_code,
                     'interval_days' => $intervalDays,
                     'next_due_date' => $nextDue,
                     'last_seen_at' => $last->transaction_date,
+                    'status' => 'suggested',
                     'updated_at' => now(),
                 ]);
             } else {

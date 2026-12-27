@@ -83,13 +83,13 @@ describe('Assistant Index page', () => {
                     conversations={[
                         {
                             id: 1,
-                            title: 'Monthly summary',
+                            title: 'Saldo 7654321',
                             last_message_at: '2026-12-07T10:00:00Z',
                             messages: [
                                 {
                                     id: 1,
                                     role: 'user',
-                                    content: 'Catat beli kopi Rp 25.000',
+                                    content: 'Catat beli kopi 25000',
                                     citations: [],
                                     model: null,
                                 },
@@ -102,7 +102,7 @@ describe('Assistant Index page', () => {
                                         {
                                             type: 'report',
                                             id: 'income-statement:2026-12-01:2026-12-31',
-                                            label: 'Income Statement',
+                                            label: 'Saldo 1234567',
                                             value: 'Net IDR 3500000.00',
                                         },
                                     ],
@@ -115,8 +115,10 @@ describe('Assistant Index page', () => {
 
             expect(screen.getByText('Mode samarkan nominal aktif')).toBeInTheDocument();
             expect(container.textContent).not.toContain('3500000.00');
-            expect(container.textContent).not.toContain('25.000');
-            expect(container.textContent).toContain('••••••');
+            expect(container.textContent).not.toContain('25000');
+            expect(container.textContent).not.toContain('7654321');
+            expect(container.textContent).not.toContain('1234567');
+            expect(container.textContent).toContain('Isi percakapan disamarkan');
         } finally {
             window.localStorage.removeItem('ai_accountant_hide_amounts_v1');
         }

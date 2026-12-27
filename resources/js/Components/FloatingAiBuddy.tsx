@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useHideAmounts } from '@/lib/privacy';
 
 interface BuddyMessage {
     id: string;
@@ -17,6 +18,7 @@ const QUICK_PROMPTS = [
 ];
 
 export default function FloatingAiBuddy() {
+    const [hideAmounts] = useHideAmounts();
     const [hidden, setHidden] = useState<boolean>(() => {
         if (typeof window === 'undefined') {
             return false;
@@ -179,8 +181,8 @@ export default function FloatingAiBuddy() {
                                         : 'mr-6 ui-card-subtle px-3 py-2'
                                 }
                             >
-                                <p className="whitespace-pre-wrap leading-relaxed">{m.content}</p>
-                                {m.citations && m.citations.length > 0 && (
+                                <p className="whitespace-pre-wrap leading-relaxed">{hideAmounts ? 'Isi percakapan disamarkan' : m.content}</p>
+                                {!hideAmounts && m.citations && m.citations.length > 0 && (
                                     <p className="mt-1.5 text-[11px] ui-muted">
                                         Sumber: {m.citations.map((c) => c.label ?? c.source).filter(Boolean).join(', ')}
                                     </p>
@@ -219,7 +221,7 @@ export default function FloatingAiBuddy() {
                         </label>
                         <input
                             id="floating-ai-input"
-                            type="text"
+                            type={hideAmounts ? 'password' : 'text'}
                             value={question}
                             onChange={(e) => setQuestion(e.target.value)}
                             placeholder="Tanya soal keuangan Anda..."

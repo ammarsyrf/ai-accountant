@@ -2,7 +2,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
-import { maskAmount, maskTextAmounts, useHideAmounts } from '@/lib/privacy';
+import { useHideAmounts } from '@/lib/privacy';
 import type { AiConversationDto } from '@/types/assistant';
 import type { SharedInertiaProps } from '@/types/identity';
 
@@ -95,7 +95,7 @@ export default function Index({ conversations }: AssistantPageProps) {
                     </label>
                     <input
                         id="assistant-question"
-                        type="text"
+                        type={hideAmounts ? 'password' : 'text'}
                         placeholder="Contoh: beli kopi 8k"
                         value={askForm.data.question}
                         onChange={(e) => askForm.setData('question', e.target.value)}
@@ -172,7 +172,7 @@ export default function Index({ conversations }: AssistantPageProps) {
                         {filteredConversations.map((conv) => (
                             <div key={conv.id} className="ui-card-subtle p-4 sm:p-5">
                                 <div className="flex items-center justify-between gap-2">
-                                    <h3 className="text-sm font-semibold">{conv.title}</h3>
+                                    <h3 className="text-sm font-semibold">{hideAmounts ? 'Percakapan disamarkan' : conv.title}</h3>
                                     <button
                                         type="button"
                                         onClick={() => deleteConversation(conv.id)}
@@ -194,10 +194,12 @@ export default function Index({ conversations }: AssistantPageProps) {
                                             <p className="text-[11px] font-semibold uppercase tracking-wider opacity-75">
                                                 {msg.role === 'user' ? 'Anda' : 'Asisten AI'}
                                             </p>
-                                            {msg.role === 'user' ? (
-                                                <p className="mt-1 whitespace-pre-line">{maskTextAmounts(msg.content, hideAmounts)}</p>
+                                            {hideAmounts ? (
+                                                <p className="mt-1">Isi percakapan disamarkan</p>
+                                            ) : msg.role === 'user' ? (
+                                                <p className="mt-1 whitespace-pre-line">{msg.content}</p>
                                             ) : (
-                                                renderMessageContent(maskTextAmounts(msg.content, hideAmounts))
+                                                renderMessageContent(msg.content)
                                             )}
                                             {msg.citations.length > 0 && (
                                                 <div className="mt-3 border-t border-stone-200/80 pt-2.5 dark:border-white/[0.07]">
@@ -205,7 +207,7 @@ export default function Index({ conversations }: AssistantPageProps) {
                                                     <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs ui-muted">
                                                         {msg.citations.map((cit, idx) => (
                                                             <li key={`${cit.type}-${cit.id}-${idx}`}>
-                                                                {cit.label}: {maskAmount(cit.value, hideAmounts)}
+                                                                {hideAmounts ? 'Sumber disamarkan' : `${cit.label}: ${cit.value}`}
                                                             </li>
                                                         ))}
                                                     </ul>

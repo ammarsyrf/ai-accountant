@@ -2,6 +2,11 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-28 — Audit privasi asisten dan deteksi tagihan terjadwal
+- Teks, judul, dan sumber percakapan asisten (termasuk panel mengambang) disembunyikan saat mode privasi aktif; teks bebas tidak lagi mengandalkan deteksi nominal berbasis regex.
+- Deteksi tagihan mengabaikan kelompok beda mata uang, transaksi masa depan, dan pasangan pada hari yang sama; menjaga tagihan aktif yang telah dikonfirmasi, dan membuka ulang siklus lunas sebagai perkiraan hanya bila ada transaksi lebih baru. Kunci per pemilik mencegah deteksi manual dan terjadwal berjalan bersamaan.
+- Jadwal sinkronisasi tagihan ditetapkan pukul 04.00 Asia/Jakarta. Backend 171 tes penuh lulus; dua tes tambahan terkait siklus lunas dan kunci lulus bersama tes Planning. Frontend 32 tes, TypeScript, Pint file terkait, dan build lulus. Deploy: pending.
+
 ## 2026-12-28 — Audit mode samarkan nominal & kontrol pengingat tagihan dalam aplikasi (Tahap C)
 - **Privasi (`useHideAmounts` / `maskAmount` / `maskTextAmounts`)**:
   - `resources/js/lib/privacy.ts`: tambah helper `maskTextAmounts()` untuk menyamarkan nominal mata uang (`Rp`, kode ISO 4217, simbol `$`/`€`/`£`/`¥`) di teks bebas.
