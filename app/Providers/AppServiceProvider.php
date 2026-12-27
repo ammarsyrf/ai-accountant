@@ -35,6 +35,7 @@ use App\Domains\Ingestion\Parsers\GojekReceiptParser;
 use App\Domains\Ingestion\Parsers\JagoPaymentParser;
 use App\Domains\Ingestion\Parsers\OcbcCardAlertParser;
 use App\Domains\Ingestion\Parsers\ParserPipeline;
+use App\Domains\Ingestion\Parsers\SteamReceiptParser;
 use App\Domains\Ingestion\Policies\IngestionEventPolicy;
 use App\Domains\Integrations\Models\ConnectedAccount;
 use App\Domains\Integrations\Policies\ConnectedAccountPolicy;
@@ -72,6 +73,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(ParserPipeline::class, static fn (): ParserPipeline => new ParserPipeline([
             // Sender-specific parsers first; generic ones only catch the rest.
+            new SteamReceiptParser,
             new BcaJournalParser,
             new JagoPaymentParser,
             new OcbcCardAlertParser,

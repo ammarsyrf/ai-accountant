@@ -26,19 +26,23 @@ final class EmailIngestionService
     ) {}
 
     /**
-     * @return array{scanned: int, processed: int}
+     * @return array{scanned: int, processed: int, has_more: bool}
      */
-    public function syncAccount(ConnectedAccount $account, SyncRun $syncRun, string $accessToken): array
+    public function syncAccount(ConnectedAccount $account, SyncRun $syncRun, string $accessToken, ?int $lookbackDays = null): array
     {
         $fetcher = $this->fetchers->forProvider($account->provider->value);
         $limit = max(1, (int) config('ingestion.batch_limit', 50));
 
+        $cursorKey = $lookbackDays === null ? self::CURSOR_KEY : 'email_backfill_'.$lookbackDays;
         $cursorRecord = SyncCursor::query()
             ->where('connected_account_id', $account->id)
-            ->where('cursor_key', self::CURSOR_KEY)
+            ->where('cursor_key', $cursorKey)
             ->first();
 
         $cursor = $cursorRecord?->cursor_value;
+        if ($lookbackDays !== null && $cursor === null) {
+            $cursor = json_encode(['after_timestamp' => now()->utc()->subDays($lookbackDays)->timestamp], JSON_THROW_ON_ERROR);
+        }
         $scanned = 0;
         $processed = 0;
         $page = 0;
@@ -62,7 +66,7 @@ final class EmailIngestionService
                 SyncCursor::query()->updateOrCreate(
                     [
                         'connected_account_id' => $account->id,
-                        'cursor_key' => self::CURSOR_KEY,
+                        'cursor_key' => $cursorKey,
                     ],
                     [
                         'cursor_value' => $batch->nextCursor,
@@ -74,9 +78,14 @@ final class EmailIngestionService
             $page++;
         } while ($batch->hasMore && $page < self::MAX_PAGES_PER_RUN);
 
+        if ($lookbackDays !== null && ! $batch->hasMore) {
+            SyncCursor::query()->where('connected_account_id', $account->id)->where('cursor_key', $cursorKey)->delete();
+        }
+
         return [
             'scanned' => $scanned,
             'processed' => $processed,
+            'has_more' => $batch->hasMore,
         ];
     }
 

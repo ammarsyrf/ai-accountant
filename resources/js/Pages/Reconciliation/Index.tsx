@@ -560,6 +560,16 @@ export default function Index({
                                                         </div>
                                                     )}
                                                 </dl>
+                                                {(selectedReview.extraction_item?.line_items?.length ?? 0) > 0 && (
+                                                    <div className="border-t pt-2 text-body-sm">
+                                                        <p className="font-semibold">Rincian pembelian</p>
+                                                        {selectedReview.extraction_item?.line_items?.map((item, index) => (
+                                                            <div key={`${index}-${item.name}`} className="flex justify-between gap-4 py-1">
+                                                                <span>{item.name}</span><span>{formatCurrency(item.currency, item.amount)}</span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
                                             </div>
 
                                             {/* Right: Existing Matched Transaction */}

@@ -32,6 +32,10 @@ final class ParserPipeline
 
             $parsed = $parser->parse($email);
             if ($parsed === null) {
+                if ($parser instanceof SteamReceiptParser) {
+                    return null;
+                }
+
                 continue;
             }
 

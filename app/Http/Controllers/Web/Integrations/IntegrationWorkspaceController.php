@@ -9,12 +9,11 @@ use App\Domains\Identity\Services\AuditLogger;
 use App\Domains\Ingestion\Enums\SourceMessageStatus;
 use App\Domains\Ingestion\Models\SenderRegistry;
 use App\Domains\Ingestion\Models\SourceMessage;
-use App\Domains\Ingestion\Services\EmailIngestionService;
 use App\Domains\Integrations\Enums\ConnectionStatus;
+use App\Domains\Integrations\Enums\IntegrationProvider;
 use App\Domains\Integrations\Enums\SyncRunStatus;
 use App\Domains\Integrations\Jobs\SyncConnectedAccountJob;
 use App\Domains\Integrations\Models\ConnectedAccount;
-use App\Domains\Integrations\Models\SyncCursor;
 use App\Domains\Integrations\Models\SyncRun;
 use App\Domains\Integrations\Services\IntegrationService;
 use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
@@ -120,18 +119,11 @@ final class IntegrationWorkspaceController extends Controller
         }
 
         $isFullRescan = $request->boolean('full_rescan');
-        if ($isFullRescan) {
-            SyncCursor::query()
-                ->where('connected_account_id', $connectedAccount->id)
-                ->where('cursor_key', EmailIngestionService::CURSOR_KEY)
-                ->delete();
-
-            SourceMessage::query()
-                ->where('connected_account_id', $connectedAccount->id)
-                ->where('processing_status', SourceMessageStatus::Failed)
-                ->update(['processing_status' => SourceMessageStatus::Queued]);
+        $validated = $request->validate(['lookback_days' => ['nullable', 'integer', 'in:90,180,365,730']]);
+        $lookbackDays = $isFullRescan ? (int) ($validated['lookback_days'] ?? 90) : null;
+        if ($lookbackDays !== null && $connectedAccount->provider !== IntegrationProvider::Gmail) {
+            return back()->withErrors(['integration' => 'Pilihan rentang scan hanya tersedia untuk Gmail.']);
         }
-
         $correlationId = $request->attributes->get('correlation_id');
         $syncRun = SyncRun::query()->create([
             'connected_account_id' => $connectedAccount->id,
@@ -140,7 +132,7 @@ final class IntegrationWorkspaceController extends Controller
         ]);
 
         // Run inline so manual sync finishes immediately on shared hosting without waiting for cron queue:work.
-        SyncConnectedAccountJob::dispatchSync($syncRun->id);
+        SyncConnectedAccountJob::dispatchSync($syncRun->id, $lookbackDays);
         $syncRun->refresh();
 
         if ($syncRun->status !== SyncRunStatus::Completed) {
@@ -149,7 +141,7 @@ final class IntegrationWorkspaceController extends Controller
             ]);
         }
 
-        $label = $isFullRescan ? 'Scan ulang 90 hari' : 'Sinkronisasi';
+        $label = $isFullRescan ? "Scan ulang {$lookbackDays} hari" : 'Sinkronisasi';
         $detail = $syncRun->error_message ? " ({$syncRun->error_message})" : '';
         $message = $syncRun->items_processed > 0
             ? "{$label} {$connectedAccount->display_name} berhasil: {$syncRun->items_scanned} dipindai, {$syncRun->items_processed} email baru diproses.{$detail}"

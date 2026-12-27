@@ -1017,6 +1017,17 @@ export default function Index({
                                     ))}
                                 </dl>
 
+                                {(selectedTransaction.line_items?.length ?? 0) > 0 && (
+                                    <section className="mt-4" aria-label="Rincian pembelian">
+                                        <h3 className="text-sm font-semibold">Rincian pembelian</h3>
+                                        {selectedTransaction.line_items?.map((item, index) => (
+                                            <div key={`${index}-${item.name}`} className="flex justify-between gap-4 py-1 text-sm">
+                                                <span>{item.name}</span><span>{item.currency} {item.amount}</span>
+                                            </div>
+                                        ))}
+                                    </section>
+                                )}
+
                                 {(selectedTransaction.status === 'confirmed' || selectedTransaction.status === 'candidate') && (
                                     <div className="mt-6 space-y-2.5">
                                         <button

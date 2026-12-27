@@ -18,6 +18,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 final class SyncConnectedAccountJob implements ShouldQueue
@@ -33,6 +34,7 @@ final class SyncConnectedAccountJob implements ShouldQueue
 
     public function __construct(
         public readonly int $syncRunId,
+        public readonly ?int $lookbackDays = null,
     ) {}
 
     public function handle(
@@ -51,6 +53,13 @@ final class SyncConnectedAccountJob implements ShouldQueue
             return;
         }
 
+        $lock = Cache::lock('email-sync-owner-'.$syncRun->connectedAccount->user_id, 3600);
+        if (! $lock->get()) {
+            $syncRun->forceFill(['status' => SyncRunStatus::Failed, 'finished_at' => now(), 'error_code' => 'SYNC_BUSY', 'error_message' => 'Sinkronisasi lain masih berjalan. Coba lagi setelah selesai.'])->save();
+
+            return;
+        }
+
         $syncRun->forceFill([
             'status' => SyncRunStatus::Running,
             'started_at' => now(),
@@ -58,8 +67,13 @@ final class SyncConnectedAccountJob implements ShouldQueue
 
         try {
             $account = $syncRun->connectedAccount;
+            if ($this->lookbackDays !== null) {
+                SourceMessage::query()->where('connected_account_id', $account->id)
+                    ->where('processing_status', SourceMessageStatus::Failed)
+                    ->update(['processing_status' => SourceMessageStatus::Queued]);
+            }
             $accessToken = $tokenManager->ensureValidAccessToken($account);
-            $stats = $ingestionService->syncAccount($account, $syncRun, $accessToken);
+            $stats = $ingestionService->syncAccount($account, $syncRun, $accessToken, $this->lookbackDays);
             $processor->processQueuedForAccount($account);
 
             $account->forceFill(['last_synced_at' => now()])->save();
@@ -79,6 +93,11 @@ final class SyncConnectedAccountJob implements ShouldQueue
                 ->count();
 
             $notes = [];
+            if ($stats['has_more']) {
+                $notes[] = $this->lookbackDays === null
+                    ? 'masih ada halaman; sinkronisasi berikutnya akan melanjutkan'
+                    : 'masih ada halaman; ulangi scan dengan rentang yang sama untuk melanjutkan';
+            }
             if ($skippedCount > 0) {
                 $notes[] = "{$skippedCount} terfilter/sudah ada";
             }
@@ -107,6 +126,8 @@ final class SyncConnectedAccountJob implements ShouldQueue
                 'error_code' => 'SYNC_FAILED',
                 'error_message' => mb_substr($e->getMessage(), 0, 1000),
             ])->save();
+        } finally {
+            $lock->release();
         }
     }
 }

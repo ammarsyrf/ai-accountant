@@ -169,10 +169,10 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
         $universalClause = 'subject:(receipt OR invoice OR payment OR transaction OR transaksi OR pembayaran OR transfer OR mutasi OR statement OR tagihan OR struk OR deposit OR withdrawal OR dividend OR dividen OR refund)';
 
         if ($parts === []) {
-            return $universalClause;
+            return '((from:steampowered.com subject:"Steam purchase") OR '.$universalClause.')';
         }
 
-        return '('.implode(' OR ', $parts).' OR '.$universalClause.')';
+        return '('.implode(' OR ', $parts).' OR (from:steampowered.com subject:"Steam purchase") OR '.$universalClause.')';
     }
 
     /**

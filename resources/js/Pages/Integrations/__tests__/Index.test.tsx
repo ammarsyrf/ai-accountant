@@ -103,10 +103,11 @@ describe('Integrations page', () => {
         expect(screen.getByText('Transaksi: 3')).toBeInTheDocument();
         expect(screen.getByText(/6 terfilter\/sudah ada · 1 gagal diproses · 2 perlu ditinjau/i)).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole('button', { name: /Scan ulang 90 hari/i }));
+        fireEvent.change(screen.getByLabelText('Rentang scan'), { target: { value: '365' } });
+        fireEvent.click(screen.getByRole('button', { name: /Scan riwayat/i }));
         expect(router.post).toHaveBeenCalledWith(
             '/integrations/2/sync',
-            { full_rescan: true },
+            { full_rescan: true, lookback_days: 365 },
             expect.objectContaining({ preserveScroll: true }),
         );
     });

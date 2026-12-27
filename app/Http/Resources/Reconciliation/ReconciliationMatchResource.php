@@ -50,6 +50,7 @@ final class ReconciliationMatchResource extends JsonResource
                     'payment_status' => $item->payment_status,
                     'suggested_category' => $item->suggested_category,
                     'reference' => $item->reference,
+                    'line_items' => $result?->model === 'template:SteamReceiptParser:v1' && is_array($item->raw_item_json['line_items'] ?? null) ? $item->raw_item_json['line_items'] : [],
                     'source_subject' => $sourceMessage?->subject,
                     'source_sender' => $sourceMessage?->sender,
                     'source_snippet' => $sourceMessage?->snippet,

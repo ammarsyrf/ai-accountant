@@ -50,6 +50,7 @@ export interface ReconciliationMatchItemDto {
         payment_status?: string | null;
         suggested_category?: string | null;
         reference: string | null;
+        line_items?: Array<{ name: string; amount: string; currency: string }>;
         source_subject?: string | null;
         source_sender?: string | null;
         source_snippet?: string | null;

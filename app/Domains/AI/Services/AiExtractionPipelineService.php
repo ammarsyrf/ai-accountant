@@ -16,6 +16,7 @@ use App\Domains\Identity\Services\AuditLogger;
 use App\Domains\Ingestion\Models\SourceMessage;
 use App\Domains\Ingestion\Parsers\NormalizedEmail;
 use App\Domains\Ingestion\Parsers\ParserPipeline;
+use App\Domains\Ingestion\Parsers\SteamReceiptParser;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -87,6 +88,19 @@ final class AiExtractionPipelineService
         $parsed = $this->parserPipeline->run($normalized);
         if ($parsed !== null) {
             return $this->persistValidatedResponse($owner, null, $message->id, $parsed['response'], $request);
+        }
+
+        if ((new SteamReceiptParser)->supports($normalized)) {
+            return ExtractionResult::query()->create([
+                'user_id' => $owner->id,
+                'source_message_id' => $message->id,
+                'provider' => 'template',
+                'model' => 'steam',
+                'validation_status' => ExtractionValidationStatus::Failed,
+                'error_code' => 'STEAM_RECEIPT_UNPARSED',
+                'error_message' => 'Steam receipt requires manual review: item amounts or invoice total could not be verified.',
+                'processed_at' => now(),
+            ])->load('items');
         }
 
         // Without AI, an unrecognised email (promo, newsletter, notice) must not

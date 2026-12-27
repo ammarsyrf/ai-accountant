@@ -27,6 +27,7 @@ final readonly class ParsedTransaction
         public ?string $suggestedCategory = null,
         public ?string $feeAmount = null,
         public ?string $paymentStatus = null,
+        public array $lineItems = [],
     ) {}
 
     public function toExtractionResponse(string $parserClass, int $parserVersion): AiExtractionResponse
@@ -55,6 +56,7 @@ final readonly class ParsedTransaction
                 'fee_amount' => $this->feeAmount,
                 'suggested_category' => $this->suggestedCategory,
                 'confidence' => round($this->confidence, 4),
+                'line_items' => $this->lineItems,
             ],
         );
     }

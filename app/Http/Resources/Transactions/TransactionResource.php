@@ -70,6 +70,16 @@ final class TransactionResource extends JsonResource
             'status' => $this->status->value,
             'external_reference' => $this->external_reference,
             'notes' => $this->notes,
+            'line_items' => $this->whenLoaded('sources', function () use ($user): array {
+                foreach ($this->sources as $source) {
+                    $item = $source->source_type === 'extraction_item' && $source->relationLoaded('extractionItem') ? $source->extractionItem : null;
+                    if ($item !== null && $item->user_id === $user?->id && $item->relationLoaded('extractionResult') && $item->extractionResult?->model === 'template:SteamReceiptParser:v1') {
+                        return is_array($item->raw_item_json['line_items'] ?? null) ? $item->raw_item_json['line_items'] : [];
+                    }
+                }
+
+                return [];
+            }, []),
             'sources' => $this->whenLoaded(
                 'sources',
                 fn () => TransactionSourceResource::collection($this->sources)->resolve($request),

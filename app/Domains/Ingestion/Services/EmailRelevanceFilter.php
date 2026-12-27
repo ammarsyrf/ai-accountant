@@ -18,6 +18,10 @@ final class EmailRelevanceFilter
             return false;
         }
 
+        if ($senderDomain === 'steampowered.com' && preg_match('/thank you for your steam purchase/i', (string) $message->subject) === 1) {
+            return true;
+        }
+
         // Fast-path: known providers in SenderRegistry (adaptive knowledge base) or config.
         $knownDomains = array_unique(array_merge(
             SenderRegistry::activeFromPatterns(),

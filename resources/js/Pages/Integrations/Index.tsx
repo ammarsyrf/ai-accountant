@@ -58,6 +58,7 @@ export default function Index({
     const errors = (props.errors ?? {}) as Record<string, string | undefined>;
     const flashStatus = props.flash?.status ?? null;
     const [syncing, setSyncing] = useState<{ id: number; mode: 'sync' | 'full' } | null>(null);
+    const [scanDays, setScanDays] = useState<Record<number, number>>({});
     const [dismissedNotice, setDismissedNotice] = useState<string | null>(null);
 
     const activeNotice = flashStatus && flashStatus !== dismissedNotice ? flashStatus : null;
@@ -66,7 +67,7 @@ export default function Index({
         setDismissedNotice(null);
         router.post(
             `/integrations/${id}/sync`,
-            fullRescan ? { full_rescan: true } : {},
+            fullRescan ? { full_rescan: true, lookback_days: scanDays[id] ?? 90 } : {},
             {
                 preserveScroll: true,
                 onStart: () => setSyncing({ id, mode: fullRescan ? 'full' : 'sync' }),
@@ -232,14 +233,23 @@ export default function Index({
                                                 >
                                                     {isSyncingAccount && syncing.mode === 'sync' ? 'Menyinkronkan...' : 'Sinkronkan'}
                                                 </button>
+                                                {acc.provider === 'gmail' && <>
+                                                <label htmlFor={`scan-days-${acc.id}`} className="text-xs ui-muted">Rentang scan</label>
+                                                <select id={`scan-days-${acc.id}`} value={scanDays[acc.id] ?? 90} onChange={(e) => setScanDays((current) => ({ ...current, [acc.id]: Number(e.target.value) }))} disabled={isSyncingAccount} className="ui-input text-xs">
+                                                    <option value={90}>90 hari</option>
+                                                    <option value={180}>180 hari</option>
+                                                    <option value={365}>1 tahun</option>
+                                                    <option value={730}>2 tahun</option>
+                                                </select>
                                                 <button
                                                     type="button"
                                                     disabled={isSyncingAccount}
                                                     onClick={() => triggerSync(acc.id, true)}
                                                     className="ui-btn-secondary text-xs disabled:opacity-60"
                                                 >
-                                                    {isSyncingAccount && syncing.mode === 'full' ? 'Memindai 90 hari...' : 'Scan ulang 90 hari'}
+                                                    {isSyncingAccount && syncing.mode === 'full' ? 'Memindai...' : 'Scan riwayat'}
                                                 </button>
+                                                </>}
                                             </>
                                         )}
 

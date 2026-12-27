@@ -53,7 +53,7 @@ final class TransactionWorkspaceController extends Controller
 
         $transactionsPaginator = Transaction::query()
             ->forOwner($user)
-            ->with(['financialAccount', 'destinationFinancialAccount', 'category', 'merchant', 'sources', 'journalEntries'])
+            ->with(['financialAccount', 'destinationFinancialAccount', 'category', 'merchant', 'sources.extractionItem.extractionResult', 'journalEntries'])
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
             ->paginate(50)

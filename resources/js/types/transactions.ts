@@ -68,5 +68,6 @@ export interface TransactionItem {
     status: TransactionStatus;
     external_reference: string | null;
     notes: string | null;
+    line_items?: Array<{ name: string; amount: string; currency: string }>;
     sources: TransactionSourceItem[];
 }
