@@ -281,6 +281,10 @@ final class FoundationStatusController extends Controller
             'milestone' => 'M14 V1 Release Candidate',
             'baseCurrency' => $baseCurrency,
             'fxSummary' => $periodFxMissing,
+            'onboarding' => [
+                'account_count' => $allAccounts->count(),
+                'transaction_count' => Transaction::query()->forOwner($user)->count(),
+            ],
             'storageTimezone' => (string) config('app.timezone', 'UTC'),
             'displayTimezone' => (string) ($user->timezone ?? config('accountant.display_timezone', 'Asia/Jakarta')),
             'queueDriver' => (string) config('queue.default', 'database'),

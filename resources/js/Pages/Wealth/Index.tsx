@@ -212,6 +212,23 @@ export default function Index({
                 </div>
             )}
 
+            {summary.is_complete === false && (
+                <div
+                    role="status"
+                    className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border px-4 py-2.5 text-xs"
+                    style={{ borderColor: 'var(--st-warning)', color: 'var(--st-warning)' }}
+                >
+                    <span className="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">warning</span>
+                    <span>
+                        {summary.missing_count ?? 1} aset/liabilitas valas belum memiliki kurs pada tanggal valuasi sehingga belum masuk nilai bersih:{' '}
+                        {Object.entries(summary.unconverted_by_currency ?? {})
+                            .map(([cur, amt]) => `${cur} ${amt}`)
+                            .join(', ')}
+                        .
+                    </span>
+                </div>
+            )}
+
             <section aria-labelledby="net-worth-heading" className="ui-card mt-6 overflow-hidden">
                 <div className="st-border flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
                     <h2 id="net-worth-heading" className="text-base font-semibold">

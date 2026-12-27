@@ -35,6 +35,15 @@ export interface StatusPageProps {
     appName: string;
     milestone: string;
     baseCurrency: string;
+    fxSummary?: {
+        missing_count: number;
+        is_complete: boolean;
+        unconverted_by_currency: Record<string, string>;
+    };
+    onboarding?: {
+        account_count: number;
+        transaction_count: number;
+    };
     storageTimezone: string;
     displayTimezone: string;
     queueDriver: string;
@@ -119,6 +128,8 @@ export default function Status({
     appName,
     milestone,
     baseCurrency,
+    fxSummary,
+    onboarding,
     storageTimezone,
     displayTimezone,
     queueDriver,
@@ -388,6 +399,54 @@ export default function Status({
                 <p className="font-headline text-lg font-semibold tracking-tight sm:text-headline-md">
                     {greetingText}
                 </p>
+
+                {onboarding && onboarding.transaction_count === 0 && (
+                    <section aria-labelledby="onboarding-checklist-heading" className="ui-card p-4 sm:p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 id="onboarding-checklist-heading" className="text-sm font-semibold">
+                                Mulai cepat (manual atau email opsional)
+                            </h2>
+                            <span className="text-xs ui-muted">Saldo awal Rp 0 tetap valid</span>
+                        </div>
+                        <ol className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                            <li className="ui-card-subtle flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                                <span>{onboarding.account_count > 0 ? '✓' : '1.'} Akun &amp; saldo awal ({onboarding.account_count})</span>
+                                <Link href="/transactions#accounts-heading" className="st-text-primary shrink-0 font-medium hover:underline">
+                                    Atur
+                                </Link>
+                            </li>
+                            <li className="ui-card-subtle flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                                <span>2. Catat / impor transaksi</span>
+                                <Link href="/transactions#record-txn-heading" className="st-text-primary shrink-0 font-medium hover:underline">
+                                    Catat
+                                </Link>
+                            </li>
+                            <li className="ui-card-subtle flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                                <span>3. Koneksi email (opsional)</span>
+                                <Link href="/integrations" className="st-text-primary shrink-0 font-medium hover:underline">
+                                    Kelola
+                                </Link>
+                            </li>
+                        </ol>
+                    </section>
+                )}
+
+                {fxSummary && !fxSummary.is_complete && (
+                    <div
+                        role="status"
+                        className="flex flex-wrap items-center gap-2 rounded-lg border px-4 py-2.5 text-xs"
+                        style={{ borderColor: 'var(--st-warning)', color: 'var(--st-warning)' }}
+                    >
+                        <span className="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">warning</span>
+                        <span>
+                            {fxSummary.missing_count} transaksi valas belum memiliki kurs historis sehingga belum masuk total:{' '}
+                            {Object.entries(fxSummary.unconverted_by_currency)
+                                .map(([cur, amt]) => `${cur} ${amt}`)
+                                .join(', ')}
+                            .
+                        </span>
+                    </div>
+                )}
 
                 {/* Period Switcher */}
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">

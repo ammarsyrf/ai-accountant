@@ -112,6 +112,20 @@ final class GroundedFinancialContextService
             ];
         }
 
+        $unpostedCount = Transaction::query()
+            ->forOwner($owner)
+            ->where('status', TransactionStatus::Confirmed)
+            ->whereDate('transaction_date', '<=', $toDate)
+            ->count();
+
+        $fxMissingCount = (int) ($expenses['missing_count'] ?? 0) + (int) ($dashboard['net_worth']['missing_count'] ?? 0);
+        $unconverted = [];
+        foreach ([$expenses['unconverted_by_currency'] ?? [], $dashboard['net_worth']['unconverted_by_currency'] ?? []] as $bucket) {
+            foreach ($bucket as $cur => $amt) {
+                $unconverted[$cur] = bcadd($unconverted[$cur] ?? '0.00', (string) $amt, 2);
+            }
+        }
+
         return [
             'snapshot' => [
                 'period' => ['from_date' => $fromDate, 'to_date' => $toDate],
@@ -131,6 +145,11 @@ final class GroundedFinancialContextService
                 'upcoming_bills' => $upcomingBills,
                 'overdue_bills' => $overdueBills,
                 'anomalies' => $detectedAnomalies,
+                'data_limitations' => [
+                    'unposted_transaction_count' => $unpostedCount,
+                    'fx_missing_count' => $fxMissingCount,
+                    'unconverted_by_currency' => $unconverted,
+                ],
                 'recent_posted_transactions' => $txnList,
             ],
             'citations' => $citations,

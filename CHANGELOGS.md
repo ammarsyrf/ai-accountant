@@ -2,10 +2,17 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-27 — Tutup gap transparansi A, B, E, & F
+- **A (Dashboard FX)**: `resources/js/Pages/Foundation/Status.tsx` sekarang menampilkan banner peringatan eksplisit saat `fxSummary.is_complete === false` (daftar mata uang & nominal yang belum memiliki kurs historis).
+- **B (Onboarding checklist di Dashboard)**: `FoundationStatusController.php` mengirim `onboarding` (`account_count`, `transaction_count` — saldo awal `Rp 0` tetap valid) dan `Status.tsx` menampilkan checklist 3 langkah ringkas selama `transaction_count === 0` (jalur manual utama, koneksi email opsional).
+- **E (Wealth FX)**: `resources/js/types/wealth.ts` & `resources/js/Pages/Wealth/Index.tsx` sekarang menampilkan banner peringatan saat `summary.is_complete === false` (aset/liabilitas valas tanpa kurs pada tanggal valuasi).
+- **F (Asisten AI transparan)**: `GroundedFinancialContextService.php` menyertakan `data_limitations` (`unposted_transaction_count`, `fx_missing_count`, `unconverted_by_currency`), dan `FinancialAssistantService::buildDeterministicSummary()` menampilkan keterbatasan tersebut saat non-nol.
+- Verifikasi lokal: `php artisan test` **167 passed + re-run `FinancialAssistantTest` 2/2 passed** (1 race sementara karena `npm run build` berjalan paralel menimpa `public/build/manifest.json`), `npx vitest run --no-file-parallelism` **16/16 (23/23)** (`36.24s`), `npx tsc --noEmit` **PASS**, `npm run build` **PASS** (`4.01s`), `php vendor/bin/pint --test` (3 file PHP) **PASS**. Deploy: pending.
+
 ## 2026-12-27 — Fondasi onboarding, anggaran, dan pola tagihan
 - Panduan awal menawarkan pencatatan manual dan koneksi email sebagai pilihan; pengguna diarahkan memeriksa akun, saldo awal, dan hasil impor.
 - Periode awal anggaran mengikuti bulan berjalan di Jakarta. Pola tagihan ditampilkan sebagai perkiraan dalam mata uang asli; estimasi berstatus lunas tidak ditampilkan sebagai tagihan aktif di dashboard.
-- Verifikasi lokal: 168 tes backend (1517 assertions), 23 tes frontend, TypeScript, Pint untuk file PHP yang diubah, dan build lulus. Deploy: pending.
+- Verifikasi lokal: 168 tes backend (1517 assertions), 23 tes frontend, TypeScript, Pint untuk file PHP yang diubah, dan build lulus. **Live di produksi (`ce36ec1`, backup `/home/zeneriem/backups/ai-accountant-20261227-ce36ec1/`).**
 
 ## 2026-12-27 — Receipt Steam dan scan riwayat Gmail
 - Tambah parser receipt Steam IDR: satu invoice menjadi satu pengeluaran, dengan rincian nama game dan total harga per item yang disimpan pada bukti terenkripsi. Total item harus cocok dengan total invoice; format tidak cocok ditandai gagal tanpa menebak.

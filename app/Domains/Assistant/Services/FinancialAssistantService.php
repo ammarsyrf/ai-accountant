@@ -426,6 +426,14 @@ final class FinancialAssistantService
             '- Recent posted transactions cited: '.count($snapshot['recent_posted_transactions']),
         ];
 
+        $limits = is_array($snapshot['data_limitations'] ?? null) ? $snapshot['data_limitations'] : [];
+        if (($limits['unposted_transaction_count'] ?? 0) > 0) {
+            $lines[] = "- Limitation: {$limits['unposted_transaction_count']} confirmed transaction(s) are not posted to the ledger yet.";
+        }
+        if (($limits['fx_missing_count'] ?? 0) > 0) {
+            $lines[] = "- Limitation: {$limits['fx_missing_count']} foreign-currency item(s) lack historical FX rates and are excluded from base totals.";
+        }
+
         return implode("\n", $lines);
     }
 

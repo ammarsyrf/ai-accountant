@@ -11,6 +11,9 @@ export interface NetWorthSummary {
     total_assets: string;
     total_liabilities: string;
     net_worth: string;
+    is_complete?: boolean;
+    missing_count?: number;
+    unconverted_by_currency?: Record<string, string>;
 }
 
 export interface AssetValuationItem {
