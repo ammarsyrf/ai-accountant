@@ -238,6 +238,45 @@ it('tracks queued -> sent -> failed delivery lifecycle, prevents duplicates, and
     // Legacy serialized job without billId/dedupKey still works cleanly.
     $legacy = new BillReminderNotification('Legacy Bill', '2026-12-31', 'pattern_estimate', 'upcoming_estimate');
     expect($legacy->via($owner->fresh()))->toBe(['mail']);
+
+    // markCancelled must NEVER overwrite an already 'sent' record.
+    $delivery->markCancelled($owner->fresh(), "email:{$patternId}:2026-12-30");
+    expect($delivery->deliveryState($owner->fresh(), "email:{$patternId}:2026-12-30")['status'])->toBe('sent');
+
+    // Cancelled queued cycle transitions to 'cancelled' (not stuck in 'queued') and can re-queue if reopened.
+    $reopenId = DB::table('recurring_bills')->insertGetId([
+        'user_id' => $owner->id,
+        'merchant_name' => 'Langganan Musik',
+        'average_amount' => '55000.00',
+        'currency' => 'IDR',
+        'interval_days' => 30,
+        'next_due_date' => '2027-01-01',
+        'status' => 'active',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $reopenKey = "email:{$reopenId}:2027-01-01";
+    $queuedRes = $delivery->dispatchForOwner($owner->fresh());
+    expect($queuedRes['queued'])->toBe(1)
+        ->and($delivery->deliveryState($owner->fresh(), $reopenKey)['status'])->toBe('queued');
+
+    // Simulate user marking bill paid before queue worker executes via().
+    DB::table('recurring_bills')->where('id', $reopenId)->update(['status' => 'paid']);
+    $reopenNotification = new BillReminderNotification('Langganan Musik', '2027-01-01', 'confirmed_bill', 'upcoming_estimate', $reopenId, $reopenKey, $owner->id);
+    expect($reopenNotification->via($owner->fresh()))->toBe([])
+        ->and($delivery->deliveryState($owner->fresh(), $reopenKey)['status'])->toBe('cancelled');
+
+    // Reopening the bill allows immediate re-queue without hitting skipped_queued.
+    DB::table('recurring_bills')->where('id', $reopenId)->update(['status' => 'active']);
+    $requeued = $delivery->dispatchForOwner($owner->fresh());
+    expect($requeued['queued'])->toBe(1)->and($requeued['skipped_queued'])->toBe(0);
+
+    // Changing base_currency atomically preserves bill reminder preferences and delivery state.
+    $this->actingAs($owner->fresh())->post('/settings/currency', ['base_currency' => 'SGD'])->assertRedirect();
+    $afterCurrency = $owner->fresh();
+    expect($afterCurrency->preferences['base_currency'])->toBe('SGD')
+        ->and($afterCurrency->preferences['bill_reminder_channels']['email'])->toBeTrue()
+        ->and($delivery->deliveryState($afterCurrency, $reopenKey)['status'])->toBe('queued');
 });
 
 it('command returns success without sending when mail driver is log', function (): void {

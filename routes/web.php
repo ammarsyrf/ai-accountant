@@ -137,10 +137,11 @@ Route::middleware('auth')->group(function (): void {
         $currency = strtoupper($validated['base_currency']);
         abort_unless(in_array($currency, $allowed, true), 422, 'Unsupported currency.');
 
-        $user = $request->user();
-        $prefs = is_array($user->preferences) ? $user->preferences : [];
-        $prefs['base_currency'] = $currency;
-        $user->forceFill(['preferences' => $prefs])->save();
+        $request->user()->updatePreferencesAtomically(static function (array $prefs) use ($currency): array {
+            $prefs['base_currency'] = $currency;
+
+            return $prefs;
+        });
 
         return back()->with('status', "Mata uang dasar diperbarui ke {$currency}.");
     })->name('settings.currency');

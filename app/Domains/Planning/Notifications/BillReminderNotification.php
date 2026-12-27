@@ -50,7 +50,10 @@ final class BillReminderNotification extends Notification implements ShouldQueue
         }
 
         if ($this->billId > 0 && $this->dedupKey !== '') {
-            if (! app(BillReminderDeliveryService::class)->shouldDeliver($notifiable, $this->billId, $this->dueDate, $this->dedupKey)) {
+            $delivery = app(BillReminderDeliveryService::class);
+            if (! $delivery->shouldDeliver($notifiable, $this->billId, $this->dueDate, $this->dedupKey)) {
+                $delivery->markCancelled($notifiable, $this->dedupKey);
+
                 return [];
             }
         }

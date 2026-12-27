@@ -249,6 +249,33 @@ final class BillReminderDeliveryService
     }
 
     /**
+     * Transition a queued cycle to 'cancelled' without overwriting an already 'sent' record.
+     */
+    public function markCancelled(User $owner, string $dedupKey): void
+    {
+        $owner->updatePreferencesAtomically(static function (array $prefs) use ($dedupKey): array {
+            $deliveries = is_array($prefs['bill_reminder_deliveries'] ?? null)
+                ? $prefs['bill_reminder_deliveries']
+                : [];
+            $existing = $deliveries[$dedupKey] ?? null;
+
+            if (! is_array($existing) || ($existing['status'] ?? null) !== 'queued') {
+                return $prefs;
+            }
+
+            $now = now('Asia/Jakarta')->toIso8601String();
+            $deliveries[$dedupKey] = [
+                'status' => 'cancelled',
+                'cancelled_at' => $now,
+                'updated_at' => $now,
+            ];
+            $prefs['bill_reminder_deliveries'] = $deliveries;
+
+            return $prefs;
+        });
+    }
+
+    /**
      * @return array{status: string, queued_at: ?string}
      */
     public function deliveryState(User $owner, string $dedupKey): array

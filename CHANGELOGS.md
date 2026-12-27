@@ -2,6 +2,12 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-28 — Perbaikan status `cancelled` pada job batal & penulis atomik `base_currency`
+- Audit produksi per `2026-12-28 00:18 WIB` (`2026-12-27 17:18 UTC`): jadwal `accountant:sync-recurring-bills` terdaftar (`04:00–04:30 WIB`), **belum ada bukti eksekusi otomatis** (`last_run=null`, `last_date=null`, 0 baris log `recurring_bills.sync`). `mail.default=log`, SMTP & Push belum aktif.
+- `BillReminderDeliveryService::markCancelled()` & `BillReminderNotification::via()`: saat job antrean dibatalkan oleh `shouldDeliver()`, status siklus bertransisi dari `queued` ke `cancelled` (tidak macet di `queued`, dan tidak pernah menimpa `sent`). Jika tagihan dibuka ulang, dispatch berikutnya langsung bisa antre ulang.
+- `routes/web.php`: `POST /settings/currency` sekarang memakai `User::updatePreferencesAtomically()` agar seluruh penulis `users.preferences` di aplikasi aman dari race condition.
+- Verifikasi lokal: `php artisan test` **179 passed (1656 assertions)**, `php vendor/bin/pint --test` (4 file PHP) **PASS**. Deploy: pending.
+
 ## 2026-12-28 — Audit keandalan scheduler & state machine pengiriman notifikasi
 - **Tugas 1 (Status jujur & konkurensi `accountant:sync-recurring-bills`)**:
   - Audit produksi per `2026-12-28 00:13 WIB` (`2026-12-27 17:13 UTC`): jendela `04:00–04:30 WIB` belum lewat, `last_run=null`, `last_date=null`, belum ada log eksekusi otomatis (`cache_store=database`, `queue.default=database`, `mail.default=log`).
@@ -11,7 +17,7 @@ Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah 
   - `BillReminderDeliveryService.php`: ganti status langsung "sent" saat enqueue menjadi `bill_reminder_deliveries` (`queued` → `sent` via listener `NotificationSent` di `AppServiceProvider`, atau `failed` via `BillReminderNotification::failed()`). Tambah `shouldDeliver()` untuk re-check live DB (status kanal, opt-in, pemilik, belum lunas, `next_due_date`, belum dismissed, belum `sent`) sehingga job basi otomatis dibatalkan di `via()`. Jaminan pengiriman didokumentasikan jujur sebagai *best-effort deduplicated (at-least-once)*, bukan exactly-once.
   - Kompatibilitas job lama: default `billId=0, dedupKey='', userId=0` pada `BillReminderNotification`.
   - `DispatchBillRemindersCommand.php`: laporan output memakai `queued` & `skipped_queued` (bukan `sent`). Command sengaja tetap belum dijadwalkan sampai SMTP produksi aktif.
-- **Verifikasi lokal**: `php artisan test` **179 passed (1645 assertions)**, `php vendor/bin/pint --test` (8 file PHP) **PASS**. Deploy: pending.
+- **Verifikasi lokal**: `php artisan test` **179 passed (1645 assertions)**, `php vendor/bin/pint --test` (8 file PHP) **PASS**. **Live di produksi (`16ab053`, backup `/home/zeneriem/backups/ai-accountant-20261228-16ab053/` terverifikasi).**
 
 ## 2026-12-28 — Observabilitas scheduler tagihan & fondasi pengingat email/push (opt-in, belum aktif)
 - **Tugas 1 (Verifikasi & ketahanan eksekusi otomatis `accountant:sync-recurring-bills`)**:
