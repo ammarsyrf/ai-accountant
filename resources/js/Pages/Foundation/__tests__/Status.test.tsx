@@ -36,6 +36,14 @@ vi.mock('@inertiajs/react', () => ({
 }));
 
 describe('Workspace Status page', () => {
+    it('hides unconverted currency amounts when privacy mode is active', () => {
+        localStorage.setItem('ai_accountant_hide_amounts_v1', '1');
+        const { unmount } = render(<Status appName="AI Accountant" milestone="M1" baseCurrency="IDR" storageTimezone="UTC" displayTimezone="Asia/Jakarta" queueDriver="database" aiEnabled={false} recentAuditLogs={[]} fxSummary={{ missing_count: 1, is_complete: false, unconverted_by_currency: { USD: '9876.54' } }} />);
+        expect(screen.getByText(/USD ••••/)).toBeInTheDocument();
+        expect(screen.queryByText(/9876\.54/)).not.toBeInTheDocument();
+        unmount();
+        localStorage.removeItem('ai_accountant_hide_amounts_v1');
+    });
     it('renders M1 runtime configuration facts and honest empty audit state', () => {
         render(
             <Status

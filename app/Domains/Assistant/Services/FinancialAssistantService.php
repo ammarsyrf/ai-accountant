@@ -430,8 +430,11 @@ final class FinancialAssistantService
         if (($limits['unposted_transaction_count'] ?? 0) > 0) {
             $lines[] = "- Limitation: {$limits['unposted_transaction_count']} confirmed transaction(s) are not posted to the ledger yet.";
         }
-        if (($limits['fx_missing_count'] ?? 0) > 0) {
-            $lines[] = "- Limitation: {$limits['fx_missing_count']} foreign-currency item(s) lack historical FX rates and are excluded from base totals.";
+        if (($limits['expense_fx_missing_count'] ?? 0) > 0) {
+            $lines[] = "- Limitation: {$limits['expense_fx_missing_count']} expense item(s) lack historical FX rates and are excluded from expense analytics.";
+        }
+        if (($limits['net_worth_fx_missing_count'] ?? 0) > 0) {
+            $lines[] = "- Limitation: {$limits['net_worth_fx_missing_count']} asset or liability item(s) lack historical FX rates and are excluded from net worth.";
         }
 
         return implode("\n", $lines);

@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Domains\Accounting\Services\FxRateService;
 use App\Domains\Identity\Models\AuditLog;
+use App\Domains\Planning\Services\RecurringBillService;
 use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
 use App\Domains\Reconciliation\Models\ReconciliationMatch;
 use App\Domains\Reports\Services\FinancialReportService;
@@ -30,6 +31,7 @@ final class FoundationStatusController extends Controller
         FinancialReportService $reports,
         NetWorthService $netWorth,
         FxRateService $fx,
+        RecurringBillService $bills,
     ): Response {
         /** @var User $user */
         $user = $request->user();
@@ -307,6 +309,17 @@ final class FoundationStatusController extends Controller
             ])->values()->all(),
             'topMerchants' => $topMerchants,
             'recurringItems' => $recurringItems,
+            'dueBillReminders' => $bills->overdueForOwner($user)->map(static fn ($bill): array => [
+                'id' => $bill->id,
+                'name' => $bill->merchant_name,
+                'date' => $bill->next_due_date,
+                'status' => 'past_estimate',
+            ])->concat($bills->upcomingForOwner($user, 14)->map(static fn ($bill): array => [
+                'id' => $bill->id,
+                'name' => $bill->merchant_name,
+                'date' => $bill->next_due_date,
+                'status' => 'upcoming_estimate',
+            ]))->take(5)->values()->all(),
             'postedTransactionCount' => Transaction::query()->forOwner($user)->counted()->whereBetween('transaction_date', [$fromDate, $toDate])->count(),
             'unpostedTransactionCount' => Transaction::query()->forOwner($user)
                 ->where('status', TransactionStatus::Confirmed)

@@ -2,6 +2,11 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-27 — Audit AGY, privasi, kutipan AI, dan pengingat dalam aplikasi
+- File PHP utama `ec5567c` di server cocok dengan repo; dashboard akun uji dapat dibuka. Peringatan kurs dan nilai yang tersimpan di halaman kekayaan mengikuti mode samarkan nominal.
+- Kutipan AI memakai nominal dan mata uang asli transaksi; keterbatasan kurs pengeluaran dan nilai bersih dipisahkan agar tidak dicampur. Dashboard menampilkan maksimal lima perkiraan tagihan yang mendekat atau terlewat, tanpa mengirim notifikasi eksternal.
+- Verifikasi lokal: 169 tes backend (1529 assertions), 25 tes frontend, TypeScript, Pint pada file PHP yang diubah, dan build lulus. Deploy: pending.
+
 ## 2026-12-27 — Tutup gap transparansi A, B, E, & F
 - **A (Dashboard FX)**: `resources/js/Pages/Foundation/Status.tsx` sekarang menampilkan banner peringatan eksplisit saat `fxSummary.is_complete === false` (daftar mata uang & nominal yang belum memiliki kurs historis).
 - **B (Onboarding checklist di Dashboard)**: `FoundationStatusController.php` mengirim `onboarding` (`account_count`, `transaction_count` — saldo awal `Rp 0` tetap valid) dan `Status.tsx` menampilkan checklist 3 langkah ringkas selama `transaction_count === 0` (jalur manual utama, koneksi email opsional).

@@ -35,6 +35,14 @@ vi.mock('@inertiajs/react', () => ({
 }));
 
 describe('Wealth page', () => {
+    it('masks saved wealth values and missing FX amounts in privacy mode', () => {
+        localStorage.setItem('ai_accountant_hide_amounts_v1', '1');
+        const { unmount } = render(<Index summary={{ as_of_date: '2026-12-07', currency_code: 'IDR', liquid_accounts: '1234567.00', tracked_assets: '0.00', total_assets: '1234567.00', total_liabilities: '0.00', net_worth: '1234567.00', is_complete: false, missing_count: 1, unconverted_by_currency: { USD: '9876.54' } }} history={[]} assets={[]} liabilities={[]} assetTypes={['property']} liabilityTypes={['loan']} valuationMethods={['manual']} todayUtc="2026-12-07" />);
+        expect(screen.queryByText(/1234567\.00|9876\.54/)).not.toBeInTheDocument();
+        expect(screen.getByText(/USD ••••/)).toBeInTheDocument();
+        unmount();
+        localStorage.removeItem('ai_accountant_hide_amounts_v1');
+    });
     it('renders net worth summary and honest empty states for assets and liabilities', () => {
         render(
             <Index

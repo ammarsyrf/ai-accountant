@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('shows only the owner’s unpaid bill estimates in their original currency', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-27 12:00:00', 'Asia/Jakarta'));
     $owner = User::factory()->create();
     $other = User::factory()->create();
 
@@ -29,5 +31,8 @@ it('shows only the owner’s unpaid bill estimates in their original currency', 
         ->has('recurringItems', 1)
         ->where('recurringItems.0.name', 'Unpaid')
         ->where('recurringItems.0.currency', 'USD')
-        ->where('recurringItems.0.source', 'estimate'));
+        ->where('recurringItems.0.source', 'estimate')
+        ->has('dueBillReminders', 1)
+        ->where('dueBillReminders.0.name', 'Unpaid')
+        ->where('dueBillReminders.0.status', 'upcoming_estimate'));
 });

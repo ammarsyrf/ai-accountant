@@ -3,13 +3,37 @@
 declare(strict_types=1);
 
 use App\Domains\AI\Models\AiUsageLog;
+use App\Domains\Assistant\Services\GroundedFinancialContextService;
 use App\Domains\Transactions\Enums\FinancialAccountType;
+use App\Domains\Transactions\Enums\TransactionStatus;
 use App\Domains\Transactions\Enums\TransactionType;
 use App\Domains\Transactions\Models\Transaction;
 use App\Domains\Transactions\Services\FinancialAccountService;
 use App\Domains\Transactions\Services\TransactionService;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
+
+it('cites original transaction currency and separates missing exchange rates by report', function (): void {
+    $owner = User::factory()->create(['preferences' => ['base_currency' => 'IDR']]);
+    Transaction::query()->create([
+        'user_id' => $owner->id,
+        'transaction_type' => TransactionType::Expense,
+        'status' => TransactionStatus::Posted,
+        'transaction_date' => '2026-12-05',
+        'description' => 'Foreign purchase',
+        'amount' => '10.00',
+        'base_amount' => '150000.00',
+        'currency_code' => 'USD',
+    ]);
+
+    $context = app(GroundedFinancialContextService::class)->gather($owner, '2026-12-01', '2026-12-31');
+    expect($context['snapshot']['recent_posted_transactions'][0]['amount'])->toBe('10.00')
+        ->and($context['snapshot']['recent_posted_transactions'][0]['currency'])->toBe('USD')
+        ->and(collect($context['citations'])->firstWhere('type', 'transaction')['value'])->toBe('USD 10.00')
+        ->and($context['snapshot']['data_limitations']['expense_fx_missing_count'])->toBe(1)
+        ->and($context['snapshot']['data_limitations']['expense_unconverted_by_currency'])->toBe(['USD' => '10.00'])
+        ->and($context['snapshot']['data_limitations']['net_worth_fx_missing_count'])->toBe(0);
+});
 
 it('answers financial questions using read-only queries and cites underlying records', function (): void {
     config([

@@ -87,6 +87,7 @@ export interface StatusPageProps {
     postedTransactionCount?: number;
     unpostedTransactionCount?: number;
     pendingReviewCount?: number;
+    dueBillReminders?: Array<{ id: number; name: string; date: string; status: 'past_estimate' | 'upcoming_estimate' }>;
     activePeriod?: string;
     periodFromDate?: string;
     periodToDate?: string;
@@ -145,6 +146,7 @@ export default function Status({
     postedTransactionCount = 0,
     unpostedTransactionCount = 0,
     pendingReviewCount = 0,
+    dueBillReminders = [],
     activePeriod = 'month',
     periodFromDate,
     periodToDate,
@@ -441,11 +443,22 @@ export default function Status({
                         <span>
                             {fxSummary.missing_count} transaksi valas belum memiliki kurs historis sehingga belum masuk total:{' '}
                             {Object.entries(fxSummary.unconverted_by_currency)
-                                .map(([cur, amt]) => `${cur} ${amt}`)
+                                .map(([cur, amt]) => `${cur} ${hideAmounts ? '••••' : amt}`)
                                 .join(', ')}
                             .
                         </span>
                     </div>
+                )}
+
+                {dueBillReminders.length > 0 && (
+                    <section aria-labelledby="due-bills-heading" className="ui-card p-4 sm:p-5">
+                        <h2 id="due-bills-heading" className="text-sm font-semibold">Perkiraan tagihan yang perlu dicek</h2>
+                        <p className="mt-1 text-xs ui-muted">Tanggal berasal dari pola transaksi, bukan bukti tagihan atau status pembayaran. Periksa sebelum bertindak.</p>
+                        <ul className="mt-3 space-y-2 text-sm">
+                            {dueBillReminders.map((bill) => <li key={bill.id}>{bill.name} · {bill.status === 'past_estimate' ? 'Perkiraan tanggal terlewat' : 'Perkiraan tanggal'}: {bill.date}</li>)}
+                        </ul>
+                        <Link href="/planning#bills-heading" className="st-text-primary mt-3 inline-block text-xs font-medium hover:underline">Lihat tagihan rutin</Link>
+                    </section>
                 )}
 
                 {/* Period Switcher */}

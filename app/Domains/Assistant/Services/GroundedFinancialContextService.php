@@ -75,7 +75,7 @@ final class GroundedFinancialContextService
 
         $txnList = [];
         foreach ($recentTransactions as $txn) {
-            $amt = (string) ($txn->base_amount ?? $txn->amount);
+            $amt = (string) $txn->amount;
             $safeDescription = self::redactText((string) $txn->description);
             $txnList[] = [
                 'id' => $txn->id,
@@ -118,14 +118,6 @@ final class GroundedFinancialContextService
             ->whereDate('transaction_date', '<=', $toDate)
             ->count();
 
-        $fxMissingCount = (int) ($expenses['missing_count'] ?? 0) + (int) ($dashboard['net_worth']['missing_count'] ?? 0);
-        $unconverted = [];
-        foreach ([$expenses['unconverted_by_currency'] ?? [], $dashboard['net_worth']['unconverted_by_currency'] ?? []] as $bucket) {
-            foreach ($bucket as $cur => $amt) {
-                $unconverted[$cur] = bcadd($unconverted[$cur] ?? '0.00', (string) $amt, 2);
-            }
-        }
-
         return [
             'snapshot' => [
                 'period' => ['from_date' => $fromDate, 'to_date' => $toDate],
@@ -147,8 +139,10 @@ final class GroundedFinancialContextService
                 'anomalies' => $detectedAnomalies,
                 'data_limitations' => [
                     'unposted_transaction_count' => $unpostedCount,
-                    'fx_missing_count' => $fxMissingCount,
-                    'unconverted_by_currency' => $unconverted,
+                    'expense_fx_missing_count' => (int) ($expenses['missing_count'] ?? 0),
+                    'expense_unconverted_by_currency' => $expenses['unconverted_by_currency'] ?? [],
+                    'net_worth_fx_missing_count' => (int) ($dashboard['net_worth']['missing_count'] ?? 0),
+                    'net_worth_unconverted_by_currency' => $dashboard['net_worth']['unconverted_by_currency'] ?? [],
                 ],
                 'recent_posted_transactions' => $txnList,
             ],

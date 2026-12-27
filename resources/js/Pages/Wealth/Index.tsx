@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
 import { formatMoneyInput, parseMoneyInput } from '@/lib/moneyInput';
+import { useHideAmounts } from '@/lib/privacy';
 import type { SharedInertiaProps } from '@/types/identity';
 import type {
     AssetItem,
@@ -76,6 +77,8 @@ export default function Index({
     todayUtc,
 }: WealthPageProps) {
     const pageProps = usePage<SharedInertiaProps>().props;
+    const [hideAmounts] = useHideAmounts();
+    const privateValue = (value: string | null | undefined) => value == null ? '—' : hideAmounts ? '••••' : value;
     const activeLocale = pageProps.auth?.user?.locale ?? 'id';
     const [editingPriceId, setEditingPriceId] = useState<number | null>(null);
     const [priceInput, setPriceInput] = useState('');
@@ -222,7 +225,7 @@ export default function Index({
                     <span>
                         {summary.missing_count ?? 1} aset/liabilitas valas belum memiliki kurs pada tanggal valuasi sehingga belum masuk nilai bersih:{' '}
                         {Object.entries(summary.unconverted_by_currency ?? {})
-                            .map(([cur, amt]) => `${cur} ${amt}`)
+                            .map(([cur, amt]) => `${cur} ${hideAmounts ? '••••' : amt}`)
                             .join(', ')}
                         .
                     </span>
@@ -235,26 +238,26 @@ export default function Index({
                         Laporan nilai bersih (per {summary.as_of_date})
                     </h2>
                     <span className="st-text-primary font-mono text-xl font-semibold tabular-nums">
-                        {summary.currency_code} {summary.net_worth}
+                        {summary.currency_code} {privateValue(summary.net_worth)}
                     </span>
                 </div>
 
                 <dl className="divide-y" style={{ borderColor: 'var(--st-outline-variant)' }}>
                     <div className="st-border flex justify-between px-5 py-3 text-sm">
                         <dt className="ui-muted">Rekening likuid (buku besar)</dt>
-                        <dd className="font-mono font-medium tabular-nums">{summary.currency_code} {summary.liquid_accounts}</dd>
+                        <dd className="font-mono font-medium tabular-nums">{summary.currency_code} {privateValue(summary.liquid_accounts)}</dd>
                     </div>
                     <div className="st-border flex justify-between px-5 py-3 text-sm">
                         <dt className="ui-muted">Aset non-tunai (valuasi terbaru)</dt>
-                        <dd className="font-mono font-medium tabular-nums">{summary.currency_code} {summary.tracked_assets}</dd>
+                        <dd className="font-mono font-medium tabular-nums">{summary.currency_code} {privateValue(summary.tracked_assets)}</dd>
                     </div>
                     <div className="st-border flex justify-between px-5 py-3 text-sm" style={{ backgroundColor: 'var(--st-surface-low)' }}>
                         <dt className="font-semibold">Total aset</dt>
-                        <dd className="font-mono font-semibold tabular-nums">{summary.currency_code} {summary.total_assets}</dd>
+                        <dd className="font-mono font-semibold tabular-nums">{summary.currency_code} {privateValue(summary.total_assets)}</dd>
                     </div>
                     <div className="st-border flex justify-between px-5 py-3 text-sm">
                         <dt className="ui-muted">Total liabilitas (saldo terbaru)</dt>
-                        <dd className="st-text-error font-mono font-medium tabular-nums">{summary.currency_code} {summary.total_liabilities}</dd>
+                        <dd className="st-text-error font-mono font-medium tabular-nums">{summary.currency_code} {privateValue(summary.total_liabilities)}</dd>
                     </div>
                 </dl>
             </section>
@@ -283,7 +286,7 @@ export default function Index({
 
                                         <div className="flex items-center gap-3">
                                             <span className="text-sm font-semibold tabular-nums">
-                                                {asset.currency_code} {asset.current_value}
+                                                {asset.currency_code} {privateValue(asset.current_value)}
                                             </span>
                                             <button
                                                 type="button"
@@ -445,7 +448,7 @@ export default function Index({
 
                                         <div className="flex items-center gap-3">
                                             <span className="text-sm font-semibold tabular-nums">
-                                                {liability.currency_code} {liability.outstanding_amount}
+                                                {liability.currency_code} {privateValue(liability.outstanding_amount)}
                                             </span>
                                             <button
                                                 type="button"
@@ -614,10 +617,10 @@ export default function Index({
                                 {history.map((point) => (
                                     <tr key={point.as_of_date}>
                                         <td className="px-5 py-3 font-medium tabular-nums">{point.as_of_date}</td>
-                                        <td className="px-5 py-3 tabular-nums ui-muted">{point.liquid_accounts}</td>
-                                        <td className="px-5 py-3 tabular-nums ui-muted">{point.tracked_assets}</td>
-                                        <td className="px-5 py-3 tabular-nums ui-muted">{point.total_liabilities}</td>
-                                        <td className="px-5 py-3 font-semibold tabular-nums">{point.net_worth}</td>
+                                        <td className="px-5 py-3 tabular-nums ui-muted">{privateValue(point.liquid_accounts)}</td>
+                                        <td className="px-5 py-3 tabular-nums ui-muted">{privateValue(point.tracked_assets)}</td>
+                                        <td className="px-5 py-3 tabular-nums ui-muted">{privateValue(point.total_liabilities)}</td>
+                                        <td className="px-5 py-3 font-semibold tabular-nums">{privateValue(point.net_worth)}</td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -702,22 +705,22 @@ export default function Index({
                                 {investmentPortfolio.map((h) => (
                                     <tr key={h.id}>
                                         <td className="py-2 pr-3 font-medium">{h.symbol} ({h.currency_code})</td>
-                                        <td className="py-2 pr-3 tabular-nums">{h.units}</td>
-                                        <td className="py-2 pr-3 tabular-nums">{h.avg_cost}</td>
+                                        <td className="py-2 pr-3 tabular-nums">{privateValue(h.units)}</td>
+                                        <td className="py-2 pr-3 tabular-nums">{privateValue(h.avg_cost)}</td>
                                         <td className="py-2 pr-3 tabular-nums">
                                             {h.latest_price
-                                                ? `${h.latest_price} (${h.price_source ?? 'manual'}${h.latest_price_date ? ` · ${h.latest_price_date}` : ''})`
+                                                ? `${privateValue(h.latest_price)} (${h.price_source ?? 'manual'}${h.latest_price_date ? ` · ${h.latest_price_date}` : ''})`
                                                 : t('wealth.price_missing', activeLocale)}
                                         </td>
-                                        <td className="py-2 pr-3 tabular-nums">{h.realized_gain_loss}</td>
-                                        <td className="py-2 pr-3 tabular-nums">{h.unrealized_gain_loss ?? '—'}</td>
-                                        <td className="py-2 pr-3 tabular-nums">{h.total_dividends}</td>
-                                        <td className="py-2 pr-3 tabular-nums font-medium">{h.total_return ?? '—'}</td>
+                                        <td className="py-2 pr-3 tabular-nums">{privateValue(h.realized_gain_loss)}</td>
+                                        <td className="py-2 pr-3 tabular-nums">{privateValue(h.unrealized_gain_loss)}</td>
+                                        <td className="py-2 pr-3 tabular-nums">{privateValue(h.total_dividends)}</td>
+                                        <td className="py-2 pr-3 tabular-nums font-medium">{privateValue(h.total_return)}</td>
                                         <td className="py-2 text-right">
                                             {editingPriceId === h.id ? (
                                                 <div className="flex flex-wrap items-center justify-end gap-1.5">
                                                     <input
-                                                        type="text"
+                                                        type={hideAmounts ? 'password' : 'text'}
                                                         inputMode="decimal"
                                                         placeholder="Harga"
                                                         value={priceInput}
@@ -750,7 +753,7 @@ export default function Index({
                                                     type="button"
                                                     onClick={() => {
                                                         setEditingPriceId(h.id);
-                                                        setPriceInput(h.latest_price ?? '');
+                                                        setPriceInput(hideAmounts ? '' : h.latest_price ?? '');
                                                         setPriceDate(h.latest_price_date ?? todayUtc);
                                                     }}
                                                     className="ui-btn-secondary h-8 px-2.5 text-xs"
@@ -775,10 +778,10 @@ export default function Index({
                             {investmentTransactions.map((tx) => (
                                 <li key={tx.id} className="flex flex-wrap items-center justify-between gap-2 py-2 tabular-nums">
                                     <span>
-                                        {tx.transaction_date} · <strong>{tx.symbol}</strong> ({tx.transaction_type}) · {tx.units} unit
+                                        {tx.transaction_date} · <strong>{tx.symbol}</strong> ({tx.transaction_type}) · {privateValue(tx.units)} unit
                                     </span>
                                     <span>
-                                        {tx.currency_code} {tx.gross_amount} (fee {tx.fee_amount})
+                                        {tx.currency_code} {privateValue(tx.gross_amount)} (fee {privateValue(tx.fee_amount)})
                                     </span>
                                 </li>
                             ))}
