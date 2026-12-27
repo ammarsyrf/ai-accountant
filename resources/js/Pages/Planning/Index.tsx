@@ -126,7 +126,7 @@ export default function Index({ budgets, goals, categories, recurringBills = [],
                 >
                     <span className="material-symbols-outlined shrink-0 text-[20px] st-text-primary" aria-hidden="true">calculate</span>
                     <p>
-                        Realisasi anggaran dihitung otomatis dari transaksi terkonfirmasi pada periode berjalan. Transfer internal tidak dihitung sebagai beban.
+                        Realisasi anggaran mencakup pengeluaran tercatat dan dibukukan dalam periode anggaran. Transfer internal tidak dihitung sebagai beban.
                     </p>
                 </div>
 

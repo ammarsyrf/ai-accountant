@@ -9,7 +9,6 @@ use App\Domains\Accounting\Services\FxRateService;
 use App\Domains\Identity\Services\AuditLogger;
 use App\Domains\Planning\Models\Budget;
 use App\Domains\Planning\Models\FinancialGoal;
-use App\Domains\Transactions\Enums\TransactionStatus;
 use App\Domains\Transactions\Enums\TransactionType;
 use App\Domains\Transactions\Models\Category;
 use App\Domains\Transactions\Models\FinancialAccount;
@@ -138,7 +137,7 @@ final class PlanningService
         $query = Transaction::query()
             ->forOwner($owner)
             ->where('transaction_type', TransactionType::Expense)
-            ->where('status', TransactionStatus::Posted)
+            ->counted()
             ->whereBetween('transaction_date', [
                 $budget->start_date->toDateString(),
                 $budget->end_date->toDateString(),

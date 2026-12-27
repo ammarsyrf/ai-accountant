@@ -30,6 +30,7 @@ export interface EmailHealth {
     connected: number;
     needs_reauth: number;
     never_synced: number;
+    failed_syncs: number;
     last_synced_at: string | null;
 }
 

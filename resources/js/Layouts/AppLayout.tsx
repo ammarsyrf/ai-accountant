@@ -129,7 +129,7 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
     };
 
     const currentMonthLabel = periodLabel ?? new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
-    const emailConnected = Boolean(emailHealth && emailHealth.connected > 0 && emailHealth.needs_reauth === 0);
+    const emailConnected = Boolean(emailHealth && emailHealth.connected > 0 && emailHealth.needs_reauth === 0 && !emailHealth.failed_syncs);
 
     const renderSidebarContent = (onNavigate?: () => void, collapsed = false) => (
         <div className="flex h-full flex-col justify-between gap-6">
@@ -230,18 +230,18 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                     </div>
                 )}
                 <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between gap-2'}`}>
-                    <div className="flex items-center gap-2" title={emailConnected ? 'Gmail Auto-sync aktif' : 'Cek koneksi email'}>
+                    <div className="flex items-center gap-2" title={emailConnected ? 'Email terhubung' : 'Cek koneksi email'}>
                         <span
                             role="status"
-                            aria-label={emailConnected ? 'Sinkronisasi email aktif' : 'Sinkronisasi email perlu perhatian'}
+                            aria-label={emailConnected ? 'Email terhubung' : 'Sinkronisasi email perlu perhatian'}
                             className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                             style={{ backgroundColor: emailConnected ? 'var(--st-success)' : 'var(--st-warning)' }}
                         />
-                        {!collapsed && <span className="text-xs font-medium">Gmail</span>}
+                        {!collapsed && <span className="text-xs font-medium">Email</span>}
                     </div>
                     {!collapsed && (
                         <span className="text-[11px] ui-muted">
-                            {emailConnected ? 'Auto-sync' : 'Cek koneksi'}
+                            {emailConnected ? 'Terhubung' : 'Cek koneksi'}
                         </span>
                     )}
                 </div>
@@ -490,6 +490,15 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                             <Link href="/integrations" className="ui-btn-primary min-h-9 shrink-0 px-3 text-xs">
                                 Hubungkan ulang
                             </Link>
+                        </div>
+                    </div>
+                )}
+
+                {emailHealth && emailHealth.failed_syncs > 0 && (
+                    <div className="mx-auto w-full max-w-[1360px] px-4 pt-4 sm:px-6">
+                        <div role="alert" className="st-badge-warning flex flex-col gap-3 rounded-lg px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                            <p className="font-medium">Sinkronisasi terakhir gagal pada {emailHealth.failed_syncs} koneksi email. Periksa riwayat dan coba sinkronkan kembali.</p>
+                            <Link href="/integrations" className="ui-btn-primary min-h-9 shrink-0 px-3 text-xs">Lihat koneksi</Link>
                         </div>
                     </div>
                 )}

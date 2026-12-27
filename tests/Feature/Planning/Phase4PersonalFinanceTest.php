@@ -8,9 +8,11 @@ use App\Domains\Transactions\Models\Category;
 use App\Domains\Transactions\Services\TransactionBootstrapper;
 use App\Domains\Transactions\Services\TransactionService;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 it('detects recurring bills into existing recurring_bills table with exact decimal averages', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-25 12:00:00', 'UTC'));
     $owner = User::factory()->create();
     $txns = app(TransactionService::class);
     $service = app(RecurringBillService::class);

@@ -165,6 +165,7 @@ it('recovers safely from provider rate limits and enforces daily budget + owner 
         'ai.gemini.api_key' => 'test-gemini-key',
         'ai.gemini.model' => 'gemini-2.5-flash',
         'ai.gemini.max_retries' => 0,
+        'ai.fallback.enabled' => false,
         'ai.budget.daily_request_limit' => 1,
     ]);
 

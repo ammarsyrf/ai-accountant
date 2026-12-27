@@ -47,6 +47,7 @@ describe('Workspace Status page', () => {
                 queueDriver="database"
                 aiEnabled={false}
                 recentAuditLogs={[]}
+                unpostedTransactionCount={1}
             />,
         );
 
@@ -58,5 +59,6 @@ describe('Workspace Status page', () => {
         expect(screen.getByTestId('spend-doughnut-chart')).toBeInTheDocument();
         expect(screen.getAllByText('IDR').length).toBeGreaterThan(0);
         expect(screen.getByText('Belum ada catatan audit.')).toBeInTheDocument();
+        expect(screen.getByText(/1 transaksi tercatat belum dibukukan/)).toBeInTheDocument();
     });
 });

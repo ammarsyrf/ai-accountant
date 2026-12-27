@@ -300,6 +300,10 @@ final class FoundationStatusController extends Controller
             'topMerchants' => $topMerchants,
             'recurringItems' => $recurringItems,
             'postedTransactionCount' => Transaction::query()->forOwner($user)->counted()->whereBetween('transaction_date', [$fromDate, $toDate])->count(),
+            'unpostedTransactionCount' => Transaction::query()->forOwner($user)
+                ->where('status', TransactionStatus::Confirmed)
+                ->whereDate('transaction_date', '<=', $toDate)
+                ->count(),
             'pendingReviewCount' => ReconciliationMatch::query()
                 ->forOwner($user)
                 ->where('status', ReconciliationMatchStatus::NeedsReview)

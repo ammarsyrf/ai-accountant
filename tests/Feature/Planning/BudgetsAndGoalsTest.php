@@ -2,11 +2,40 @@
 
 declare(strict_types=1);
 
+use App\Domains\Planning\Services\PlanningService;
 use App\Domains\Transactions\Enums\FinancialAccountType;
+use App\Domains\Transactions\Enums\TransactionStatus;
 use App\Domains\Transactions\Enums\TransactionType;
+use App\Domains\Transactions\Models\Transaction;
 use App\Domains\Transactions\Services\FinancialAccountService;
 use App\Domains\Transactions\Services\TransactionService;
 use App\Models\User;
+use Carbon\CarbonImmutable;
+
+it('counts confirmed and posted expenses in budgets without counting candidates or another owner', function (): void {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $budget = app(PlanningService::class)->createBudget($owner, [
+        'name' => 'Food', 'start_date' => '2026-12-01', 'end_date' => '2026-12-31', 'amount_limit' => '200000.00',
+    ]);
+
+    foreach ([[$owner, TransactionStatus::Posted, '50000.00'], [$owner, TransactionStatus::Confirmed, '25000.00'], [$owner, TransactionStatus::Candidate, '10000.00'], [$other, TransactionStatus::Confirmed, '90000.00']] as [$user, $status, $amount]) {
+        Transaction::query()->create([
+            'user_id' => $user->id, 'transaction_type' => TransactionType::Expense,
+            'status' => $status, 'transaction_date' => '2026-12-27',
+            'amount' => $amount, 'currency_code' => 'IDR', 'description' => 'Test expense',
+        ]);
+    }
+
+    expect(app(PlanningService::class)->formatBudget($owner, $budget))
+        ->spent_amount->toBe('75000.00')
+        ->remaining_amount->toBe('125000.00');
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-27 12:00:00', 'Asia/Jakarta'));
+    $this->actingAs($owner)->get('/')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('unpostedTransactionCount', 1));
+});
 
 it('tracks budget utilization against posted expenses and manages financial goal progress', function (): void {
     $owner = User::factory()->create();

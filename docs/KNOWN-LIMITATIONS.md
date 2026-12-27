@@ -16,7 +16,7 @@
 ## 3. Scope Boundaries (V1)
 
 - **Single-Owner Personal Scope:** V1 is designed for a single owner (`ACCOUNTANT_ALLOW_REGISTRATION` closes after first owner setup), with base currency `IDR`, UTC database timestamps, and `Asia/Jakarta` UI display.
-- **Budgets & Expense Analytics Basis:** Budget utilization and expense analytics aggregate `posted` ledger transactions rather than unposted `candidate` or `confirmed` items.
+- **Budgets & Expense Analytics Basis:** Budget utilization and expense analytics include confirmed and posted transactions; candidates are excluded. Accounting reports and liquid net worth use posted journals, so they may differ until confirmed transactions are posted.
 - **Backup & Restore:** `php artisan accountant:backup-snapshot <dir>` exports and restores application tables and private `documents` disk files with SHA-256 verification. For large production datasets, pair this with native `mysqldump` and encrypted off-host storage.
 
 ## 4. Security Review Summary

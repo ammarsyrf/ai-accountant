@@ -92,7 +92,7 @@ it('aggregates multi-currency income, expenses, budgets, and net worth using his
             ->where('transactionSummary.unconverted_by_currency.EUR', '20.00')
         );
 
-    // 3. PlanningService::formatBudget (uses Posted transactions)
+    // 3. Budget includes confirmed and posted expenses, with historical FX.
     Transaction::query()->create([
         'user_id' => $owner->id,
         'transaction_type' => TransactionType::Expense,
@@ -109,8 +109,9 @@ it('aggregates multi-currency income, expenses, budgets, and net worth using his
         'amount_limit' => '1000000.00',
     ]);
     $formatted = app(PlanningService::class)->formatBudget($owner, $budget);
-    expect($formatted['spent_amount'])->toBe('75000.00'); // 5 * 15,000 (not 16,000)
-    expect($formatted['fx_is_complete'])->toBeTrue();
+    expect($formatted['spent_amount'])->toBe('275000.00'); // 50,000 + (10 + 5) * 15,000
+    expect($formatted['fx_is_complete'])->toBeFalse();
+    expect($formatted['unconverted_by_currency'])->toBe(['EUR' => '20.00']);
 
     // 4. NetWorthService converts foreign-currency assets at valuation date and flags missing FX
     app(AccountingBootstrapper::class)->bootstrapOwner($owner);

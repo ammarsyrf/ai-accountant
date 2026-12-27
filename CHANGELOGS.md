@@ -2,6 +2,12 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-27 — Konsistensi anggaran dan status sinkronisasi
+- Anggaran menghitung pengeluaran terkonfirmasi dan terposting; dashboard menjelaskan transaksi yang belum masuk buku besar. Jurnal yang telah ada tetap tidak berubah.
+- Status koneksi email menampilkan peringatan jika sinkronisasi terakhir gagal. Penyebab kegagalan Gmail dan ketepatan ekstraksi email masih memerlukan investigasi terpisah.
+- Tes regresi mencakup status transaksi, isolasi pemilik, kurs, dan hasil sinkronisasi; tes lama diisolasi dari waktu dan fallback AI lokal.
+- Verifikasi lokal: backend 161 lulus (1453 assertions), Vitest 16 file/22 tes lulus, TypeScript, Pint, dan build lulus. Deploy: pending.
+
 ## Status Produksi Saat Ini
 - **URL**: `https://ai-accountant.zenerie.my.id`
 - **Folder Server**: `/home/zeneriem/ai-accountant` (bukan git repo; deploy via tarball SCP + `composer install --no-dev` + `php artisan optimize:clear`)

@@ -74,6 +74,7 @@ export interface StatusPageProps {
         amount: string;
     }>;
     postedTransactionCount?: number;
+    unpostedTransactionCount?: number;
     pendingReviewCount?: number;
     activePeriod?: string;
     periodFromDate?: string;
@@ -129,6 +130,7 @@ export default function Status({
     topMerchants = [],
     recurringItems = [],
     postedTransactionCount = 0,
+    unpostedTransactionCount = 0,
     pendingReviewCount = 0,
     activePeriod = 'month',
     periodFromDate,
@@ -451,7 +453,7 @@ export default function Status({
                                     Kekayaan Bersih
                                 </h2>
                                 <p className="hidden text-xs ui-muted sm:block">
-                                    Snapshot buku besar • {periodToDate ?? 'Hari ini'}
+                                    Saldo dibukukan dan aset tercatat • {periodToDate ?? 'Hari ini'}
                                 </p>
                             </div>
                             <span className="material-symbols-outlined st-text-primary shrink-0 text-[18px] sm:text-[20px]" aria-hidden="true">
@@ -476,6 +478,12 @@ export default function Status({
                                 {showRp(netWorthValue)}
                             </span>
                         </div>
+                        {unpostedTransactionCount > 0 && (
+                            <p className="text-xs ui-muted">
+                                {unpostedTransactionCount} transaksi tercatat belum dibukukan. Saldo buku besar belum mencakup transaksi tersebut.{' '}
+                                <Link href="/transactions" className="st-text-primary underline">Lihat transaksi</Link>
+                            </p>
+                        )}
                     </article>
 
                     <article className="ui-card col-span-1 flex h-full min-w-0 flex-col justify-between gap-3 p-3.5 sm:gap-4 sm:p-6 xl:col-span-3">
@@ -588,7 +596,7 @@ export default function Status({
                                 <h2 className="text-lg font-semibold" style={{ fontFamily: 'var(--font-body)' }}>
                                     Saldo Akun Keuangan
                                 </h2>
-                                <p className="text-xs ui-muted">Hanya akun yang memiliki saldo aktif</p>
+                                <p className="text-xs ui-muted">Saldo berdasarkan transaksi tercatat dan dibukukan; hanya akun dengan saldo ditampilkan.</p>
                             </div>
                             <Link href="/transactions" className="st-text-primary inline-flex min-h-11 shrink-0 items-center text-xs font-medium hover:underline sm:min-h-0">
                                 Lihat Semua
