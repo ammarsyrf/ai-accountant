@@ -18,7 +18,7 @@ use App\Support\Money\MoneyDecimal;
 final class AnomalyDetectionService
 {
     /**
-     * @return list<array{type: string, severity: string, message: string, transaction_ids: list<int>, amount?: string}>
+     * @return list<array{key: string, type: string, severity: string, message: string, transaction_ids: list<int>, amount?: string}>
      */
     public function detectForOwner(User $owner): array
     {
@@ -79,7 +79,15 @@ final class AnomalyDetectionService
             }
         }
 
-        return $anomalies;
+        $dismissed = is_array($owner->preferences['dismissed_anomalies'] ?? null) ? $owner->preferences['dismissed_anomalies'] : [];
+
+        return collect($anomalies)->map(static function (array $anomaly): array {
+            $ids = $anomaly['transaction_ids'];
+            sort($ids, SORT_NUMERIC);
+            $anomaly['key'] = $anomaly['type'].':'.hash('sha256', implode(',', $ids));
+
+            return $anomaly;
+        })->reject(static fn (array $anomaly): bool => in_array($anomaly['key'], $dismissed, true))->values()->all();
     }
 
     /**

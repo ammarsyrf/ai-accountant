@@ -1,4 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { gooeyToast } from 'goey-toast';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
@@ -21,6 +22,7 @@ export interface PaginationMeta {
 }
 
 export interface AnomalyItemDto {
+    key: string;
     type: string;
     severity: string;
     message: string;
@@ -101,6 +103,20 @@ export default function Index({
 }: ReconciliationPageProps) {
     const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
     const [hideAmounts] = useHideAmounts();
+    const [dismissingAnomalies, setDismissingAnomalies] = useState(false);
+    const dismissAnomalies = (keys: string[]) => {
+        if (dismissingAnomalies) return;
+        setDismissingAnomalies(true);
+        const showError = () => { gooeyToast.error('Anomali belum berhasil disingkirkan', { description: 'Coba lagi setelah memeriksa koneksi.' }); };
+        router.post('/reconciliation/anomalies/dismiss', { keys }, {
+            preserveScroll: true,
+            onSuccess: () => { gooeyToast.success('Anomali disingkirkan', { description: 'Riwayat transaksi tetap tersimpan.' }); },
+            onError: showError,
+            onHttpException: showError,
+            onNetworkError: showError,
+            onFinish: () => setDismissingAnomalies(false),
+        });
+    };
     const showCurrency = (currency: string, raw: string | null) => maskAmount(formatCurrency(currency, raw), hideAmounts);
     const [activeTab, setActiveTab] = useState<'all' | 'review' | 'resolved'>('all');
     const [search, setSearch] = useState('');
@@ -255,16 +271,16 @@ export default function Index({
             <div className="flex flex-col gap-3.5 sm:gap-6">
                 {anomalies.length > 0 && (
                     <section aria-labelledby="anomalies-heading" className="ui-card p-3.5 sm:p-5">
-                        <h2 id="anomalies-heading" className="text-title-md font-title">
-                            Deteksi anomali ({anomalies.length})
-                        </h2>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 id="anomalies-heading" className="text-title-md font-title">Deteksi anomali ({anomalies.length})</h2>
+                            <button type="button" className="ui-btn-secondary min-h-10 text-xs" disabled={dismissingAnomalies} onClick={() => dismissAnomalies(anomalies.map((a) => a.key))}>Hapus semua</button>
+                        </div>
+                        <p className="mt-1 text-xs ui-muted">Menghapus peringatan tidak menghapus transaksi.</p>
                         <ul className="mt-3 space-y-2 text-body-sm">
-                            {anomalies.map((a, idx) => (
-                                <li key={`${a.type}-${idx}`} className="ui-card-subtle flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                                    <span>{a.message}</span>
-                                    <span className="rounded bg-stone-100 px-2 py-0.5 text-[11px] font-medium uppercase dark:bg-zinc-800">
-                                        {a.severity} · {a.type}
-                                    </span>
+                            {anomalies.map((a) => (
+                                <li key={a.key} className="ui-card-subtle flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                                    <span>{hideAmounts ? (a.type === 'duplicate_charge' ? 'Kemungkinan transaksi duplikat.' : 'Nominal transaksi tidak biasa.') : a.message}</span>
+                                    <div className="flex items-center gap-2"><span className="rounded bg-stone-100 px-2 py-0.5 text-[11px] font-medium uppercase dark:bg-zinc-800">{a.severity} · {a.type}</span><button type="button" className="ui-btn-secondary min-h-10 text-xs" disabled={dismissingAnomalies} onClick={() => dismissAnomalies([a.key])} aria-label={`Hapus peringatan ${a.type} untuk transaksi ${a.transaction_ids.join(', ')}`}>Hapus</button></div>
                                 </li>
                             ))}
                         </ul>

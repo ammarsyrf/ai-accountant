@@ -83,6 +83,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/ai/documents/{document}/extract', [AiWorkspaceController::class, 'extractDocument'])->name('ai.documents.extract');
 
     Route::get('/reconciliation', [ReconciliationWorkspaceController::class, 'index'])->name('reconciliation.index');
+    Route::post('/reconciliation/anomalies/dismiss', [ReconciliationWorkspaceController::class, 'dismissAnomalies'])->name('reconciliation.anomalies.dismiss');
     Route::post('/reconciliation/matches/{reconciliationMatch}/approve', [ReconciliationWorkspaceController::class, 'approve'])->name('reconciliation.approve');
     Route::post('/reconciliation/matches/{reconciliationMatch}/create-new', [ReconciliationWorkspaceController::class, 'createNew'])->name('reconciliation.create-new');
     Route::post('/reconciliation/matches/{reconciliationMatch}/reject', [ReconciliationWorkspaceController::class, 'reject'])->name('reconciliation.reject');

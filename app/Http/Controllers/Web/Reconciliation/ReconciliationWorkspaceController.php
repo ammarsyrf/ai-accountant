@@ -103,6 +103,25 @@ final class ReconciliationWorkspaceController extends Controller
         ]);
     }
 
+    public function dismissAnomalies(Request $request, AnomalyDetectionService $detector): RedirectResponse
+    {
+        $validated = $request->validate([
+            'keys' => ['required', 'array', 'min:1', 'max:1000'],
+            'keys.*' => ['required', 'string', 'distinct', 'max:100'],
+        ]);
+        $user = $request->user();
+        $available = array_column($detector->detectForOwner($user), 'key');
+        $selected = array_values(array_intersect($validated['keys'], $available));
+        $user->updatePreferencesAtomically(static function (array $prefs) use ($selected): array {
+            $dismissed = is_array($prefs['dismissed_anomalies'] ?? null) ? $prefs['dismissed_anomalies'] : [];
+            $prefs['dismissed_anomalies'] = array_values(array_unique([...$dismissed, ...$selected]));
+
+            return $prefs;
+        });
+
+        return back()->with('status', 'Anomali disingkirkan. Transaksi tetap tersimpan.');
+    }
+
     public function approve(
         Request $request,
         ReconciliationMatch $reconciliationMatch,

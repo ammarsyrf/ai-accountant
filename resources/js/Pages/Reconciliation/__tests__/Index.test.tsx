@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { router } from '@inertiajs/react';
 import { describe, expect, it, vi } from 'vitest';
 import Index from '../Index';
 
@@ -34,6 +35,11 @@ vi.mock('@inertiajs/react', () => ({
 }));
 
 describe('Reconciliation Index page', () => {
+    it('sends only displayed anomaly keys when clearing alerts', () => {
+        render(<Index matches={[]} anomalies={[{ key: 'one', type: 'duplicate_charge', severity: 'medium', message: 'Duplikat', transaction_ids: [1, 2] }, { key: 'two', type: 'unusual_amount', severity: 'low', message: 'Nominal tidak biasa', transaction_ids: [3] }]} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Hapus semua' }));
+        expect(router.post).toHaveBeenCalledWith('/reconciliation/anomalies/dismiss', { keys: ['one', 'two'] }, expect.any(Object));
+    });
     it('renders held review queue and resolved matches', () => {
         render(
             <Index

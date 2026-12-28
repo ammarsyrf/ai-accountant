@@ -2,6 +2,10 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-28 — Hapus peringatan anomali
+- Tambah penghapusan peringatan satuan dan seluruh daftar saat ini, tersimpan per akun berdasarkan transaksi terkait; transaksi tetap utuh dan pola anomali baru tetap terdeteksi. Nominal anomali mengikuti mode privasi.
+- Verifikasi: 9 tes backend terkait (95 assertions), 38 tes frontend, TypeScript, Pint, dan build lulus. Deploy: pending.
+
 ## 2026-12-28 — Konfirmasi hapus dan Goey Toast
 - Ganti konfirmasi browser untuk hapus pola dengan dialog responsif yang bisa dibatalkan, serta notifikasi Goey Toast untuk keberhasilan atau kegagalan penghapusan. Status lama di halaman lain tetap dipertahankan.
 - Verifikasi: 37 tes frontend, TypeScript, build, dan npm audit dependensi produksi lulus. Deploy: pending.
