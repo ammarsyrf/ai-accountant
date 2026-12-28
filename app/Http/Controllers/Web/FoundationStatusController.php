@@ -127,6 +127,12 @@ final class FoundationStatusController extends Controller
             ->all();
 
         $recurringSeen = array_flip(array_map(static fn (array $r): string => mb_strtolower($r['name']).'|'.$r['kind'], $recurringBillRows));
+        $hiddenNames = DB::table('recurring_bills')->where('user_id', $user->id)
+            ->whereIn('status', ['hidden_suggested', 'hidden_active', 'hidden_unpaid', 'hidden_paid', 'hidden_overdue'])
+            ->pluck('merchant_name')->map(static fn ($name): string => mb_strtolower(trim((string) $name)))->all();
+        foreach ($hiddenNames as $name) {
+            $recurringSeen[$name.'|bill'] = true;
+        }
 
         $recurringGroups = Transaction::query()
             ->with('merchant')

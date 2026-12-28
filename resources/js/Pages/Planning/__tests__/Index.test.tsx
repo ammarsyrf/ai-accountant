@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import Index, { currentBudgetPeriod } from '../Index';
 
 vi.mock('@inertiajs/react', () => ({
     Head: ({ title }: { title: string }) => <title>{title}</title>,
+    router: { post: vi.fn() },
     Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
         <a href={href} className={className}>{children}</a>
     ),
@@ -34,6 +35,13 @@ vi.mock('@inertiajs/react', () => ({
 }));
 
 describe('Planning Index page', () => {
+    it('offers to hide old patterns and restore hidden ones', () => {
+        render(<Index categories={[]} budgets={[]} goals={[]} recurringBills={[{ id: 7, merchant_name: 'Shopee', category_id: null, average_amount: '10000', currency: 'IDR', interval_days: 30, next_due_date: '2027-01-01', status: 'paid' }]} hiddenRecurringBills={[{ id: 8, merchant_name: 'Go-pay' }]} />);
+        fireEvent.click(screen.getByText('Pola transaksi lama (bukan tagihan pasti)'));
+        expect(screen.getByRole('button', { name: 'Sembunyikan pola Shopee' })).toBeInTheDocument();
+        fireEvent.click(screen.getByText('Pola disembunyikan (1)'));
+        expect(screen.getByRole('button', { name: 'Kembalikan pola Go-pay' })).toBeInTheDocument();
+    });
     it('uses the current Jakarta month, including leap years and timezone boundaries', () => {
         expect(currentBudgetPeriod(new Date('2028-02-15T00:00:00Z'))).toEqual({ start: '2028-02-01', end: '2028-02-29' });
         expect(currentBudgetPeriod(new Date('2027-12-31T18:00:00Z'))).toEqual({ start: '2028-01-01', end: '2028-01-31' });

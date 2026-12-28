@@ -37,6 +37,7 @@ final class PlanningWorkspaceController extends Controller
 
         $recurringBills = DB::table('recurring_bills')
             ->where('user_id', $user->id)
+            ->whereNotIn('status', ['hidden_suggested', 'hidden_active', 'hidden_unpaid', 'hidden_paid', 'hidden_overdue'])
             ->orderBy('next_due_date')
             ->get(['id', 'merchant_name', 'category_id', 'average_amount', 'currency', 'interval_days', 'next_due_date', 'status'])
             ->map(static fn (object $b): array => [
@@ -76,6 +77,9 @@ final class PlanningWorkspaceController extends Controller
                 'name' => $c->name,
             ])->values()->all(),
             'recurringBills' => $recurringBills,
+            'hiddenRecurringBills' => DB::table('recurring_bills')->where('user_id', $user->id)
+                ->whereIn('status', ['hidden_suggested', 'hidden_active', 'hidden_unpaid', 'hidden_paid', 'hidden_overdue'])
+                ->orderBy('merchant_name')->get(['id', 'merchant_name'])->all(),
             'manualBills' => $manualBills->forOwner($user),
             'userRules' => $userRules,
             'billReminderPreferences' => $bills->reminderPreferences($user),
@@ -247,6 +251,24 @@ final class PlanningWorkspaceController extends Controller
         ]);
 
         return back()->with('status', 'Status tagihan diperbarui.');
+    }
+
+    public function setBillHidden(Request $request, int $billId): RedirectResponse
+    {
+        $validated = $request->validate(['hidden' => ['required', 'boolean']]);
+        DB::transaction(static function () use ($request, $billId, $validated): void {
+            $bill = DB::table('recurring_bills')->where('user_id', $request->user()->id)->where('id', $billId)->lockForUpdate()->first();
+            abort_if($bill === null, 404);
+            $status = (string) $bill->status;
+            $original = str_starts_with($status, 'hidden_') ? substr($status, 7) : $status;
+            abort_unless(in_array($original, ['suggested', 'active', 'unpaid', 'paid', 'overdue'], true), 422);
+            DB::table('recurring_bills')->where('id', $billId)->update([
+                'status' => $validated['hidden'] ? 'hidden_'.$original : $original,
+                'updated_at' => now(),
+            ]);
+        });
+
+        return back()->with('status', $validated['hidden'] ? 'Pola disembunyikan.' : 'Pola dikembalikan.');
     }
 
     public function updateReminderPreferences(Request $request, RecurringBillService $bills, BillReminderDeliveryService $delivery): RedirectResponse

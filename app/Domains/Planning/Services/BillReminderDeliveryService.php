@@ -199,7 +199,7 @@ final class BillReminderDeliveryService
             return false;
         }
 
-        if ($bill->status === 'paid' || (string) $bill->next_due_date !== $dueDate) {
+        if (! in_array($bill->status, ['suggested', 'active', 'unpaid', 'overdue'], true) || (string) $bill->next_due_date !== $dueDate) {
             return false;
         }
 

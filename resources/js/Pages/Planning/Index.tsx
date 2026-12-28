@@ -54,6 +54,7 @@ export interface PlanningPageProps {
     goals: FinancialGoalItemDto[];
     categories: Array<{ id: number; name: string }>;
     recurringBills?: RecurringBillDto[];
+    hiddenRecurringBills?: Array<{ id: number; merchant_name: string }>;
     userRules?: UserRuleDto[];
     billReminderPreferences?: BillReminderPreferencesDto;
     billReminderChannels?: BillReminderChannelsDto;
@@ -95,6 +96,7 @@ export default function Index({
     goals,
     categories,
     recurringBills = [],
+    hiddenRecurringBills = [],
     userRules = [],
     billReminderPreferences = { enabled: true, days: 14 },
     billReminderChannels,
@@ -646,12 +648,16 @@ export default function Index({
                                                     Tandai lunas
                                                 </button>
                                             )}
+                                            <button type="button" onClick={() => router.post(`/planning/bills/${bill.id}/visibility`, { hidden: true }, { preserveScroll: true })} className="ui-btn-secondary text-xs" aria-label={`Sembunyikan pola ${bill.merchant_name}`}>
+                                                Sembunyikan pola
+                                            </button>
                                         </div>
                                     </div>
                                 );
                             })}
                         </div>
                     )}
+                    {hiddenRecurringBills.length > 0 && <details className="text-sm"><summary>Pola disembunyikan ({hiddenRecurringBills.length})</summary><ul className="mt-2 space-y-2">{hiddenRecurringBills.map((bill) => <li key={bill.id} className="flex items-center justify-between gap-2"><span>{bill.merchant_name}</span><button type="button" className="ui-btn-secondary text-xs" onClick={() => router.post(`/planning/bills/${bill.id}/visibility`, { hidden: false }, { preserveScroll: true })} aria-label={`Kembalikan pola ${bill.merchant_name}`}>Kembalikan</button></li>)}</ul></details>}
                 </section>
                 </details>
 

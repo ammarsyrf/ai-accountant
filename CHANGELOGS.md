@@ -2,6 +2,10 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-28 — Sembunyikan pola transaksi yang bukan tagihan
+- Pengguna dapat menyembunyikan dan mengembalikan pola lama tanpa menghapus transaksi atau mengubah tagihan manual. Pola tersembunyi tidak dimunculkan kembali oleh deteksi atau ringkasan dashboard; pengingat yang masih mengantre tidak dikirim.
+- Verifikasi: 183 tes backend (1759 assertions), 35 tes frontend, TypeScript, Pint terkait, dan build lulus. Deploy: pending.
+
 ## 2026-12-28 — Tagihan bulanan dan rencana prabayar
 - Tambah jenis tagihan bulanan dan rencana isi ulang yang berulang tanpa jumlah cicilan; nominal rencana dibedakan dari nominal periode yang dimasukkan manual. Jadwal dapat dijeda dan dilanjutkan tanpa menghapus riwayat.
 - Nominal per periode disimpan terpisah, tidak menandai pembayaran atau membuat transaksi; siklus berikutnya ditangani satu per satu dan isolasi pemilik tetap dijaga. Deteksi email PLN/WiFi belum diimplementasikan atau diverifikasi.

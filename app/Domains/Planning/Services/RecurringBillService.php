@@ -222,6 +222,7 @@ final class RecurringBillService
             $existing = DB::table('recurring_bills')
                 ->where('user_id', $owner->id)
                 ->whereRaw('LOWER(merchant_name) = ?', [mb_strtolower($merchantName)])
+                ->orderByRaw("CASE WHEN status IN ('hidden_suggested', 'hidden_active', 'hidden_unpaid', 'hidden_paid', 'hidden_overdue') THEN 0 ELSE 1 END")
                 ->first();
 
             if ($existing !== null) {
