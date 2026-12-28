@@ -465,7 +465,25 @@ export default function Status({
                 {manualBills.length > 0 && (
                     <section aria-labelledby="manual-bills-dashboard-heading" className="ui-card p-4 sm:p-5">
                         <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="manual-bills-dashboard-heading" className="text-sm font-semibold">Tagihan dan cicilan manual</h2><Link href="/planning#manual-bills-heading" className="st-text-primary text-xs font-medium">Kelola tagihan</Link></div>
-                        <ul className="mt-3 space-y-3">{manualBills.map((bill) => <li key={bill.id} className="text-sm"><span className="font-medium">{bill.name}</span> · {bill.bill_type === 'monthly' ? 'Tagihan bulanan' : bill.bill_type === 'prepaid' ? 'Rencana isi ulang' : 'Cicilan'} · {maskAmount(`Rp ${Number(bill.next_amount ?? bill.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)} {bill.next_amount ? 'nominal dicatat' : 'rencana / bulan'}{bill.remaining !== null ? ` · Sisa ${bill.remaining} kali` : ''} · Berikutnya {bill.next_due}<details className="mt-1 text-xs ui-muted"><summary>Jadwal mendatang</summary><ul className="mt-1">{bill.cycles.filter((cycle) => !cycle.paid).map((cycle) => <li key={cycle.cycle}>{cycle.due_date} · {cycle.amount ? `${maskAmount(`Rp ${Number(cycle.amount).toLocaleString('id-ID')}`, hideAmounts)} · ` : ''}Belum dikonfirmasi</li>)}</ul></details></li>)}</ul>
+                        <ul className="mt-3 space-y-4">
+                            {manualBills.map((bill) => (
+                                <li key={bill.id} className="min-w-0">
+                                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                                        <h3 className="min-w-0 break-words text-sm font-semibold">{bill.name}</h3>
+                                        <span className="text-xs ui-muted">{bill.bill_type === 'monthly' ? 'Tagihan bulanan' : bill.bill_type === 'prepaid' ? 'Rencana isi ulang' : 'Cicilan'}{bill.remaining !== null ? ` · Sisa ${bill.remaining} kali` : ''}</span>
+                                    </div>
+                                    <p className="mt-1 text-xs ui-muted">{maskAmount(`Rp ${Number(bill.next_amount ?? bill.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)} {bill.next_amount ? 'nominal dicatat' : 'rencana / bulan'}</p>
+                                    <ul aria-label={`Jadwal ${bill.name}`} className="mt-3 flex max-w-full snap-x gap-2 overflow-x-auto pb-1">
+                                        {bill.cycles.map((cycle) => {
+                                            const date = new Date(`${cycle.due_date}T00:00:00Z`);
+                                            const month = new Intl.DateTimeFormat('id-ID', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
+                                            const fullDate = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
+                                            return <li key={cycle.cycle} className="ui-card-subtle w-28 shrink-0 snap-start px-3 py-2"><time dateTime={cycle.due_date} aria-label={`Jatuh tempo ${fullDate}`} title={`Jatuh tempo ${fullDate}`} className="block text-xs font-semibold">{month}</time><span className={`mt-1 block text-xs ${cycle.paid ? 'st-text-success' : 'ui-muted'}`}>{cycle.paid ? 'Ditandai lunas' : 'Belum dikonfirmasi'}</span></li>;
+                                        })}
+                                    </ul>
+                                </li>
+                            ))}
+                        </ul>
                     </section>
                 )}
 

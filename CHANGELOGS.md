@@ -2,6 +2,10 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-28 — Kartu bulan cicilan di dashboard
+- Ringkas tagihan dan cicilan dashboard menjadi nama serta kartu bulan dengan status per periode; kartu dapat digeser pada layar sempit. Nominal tetap mengikuti pengaturan privasi.
+- Verifikasi: 36 tes frontend, TypeScript, dan build lulus. Deploy: pending.
+
 ## 2026-12-28 — Hapus pola yang bukan tagihan
 - Tambah tombol hapus untuk pola tersembunyi. Catatan polanya dihapus tanpa menghapus transaksi; nama yang dikecualikan disimpan agar tidak muncul lagi saat deteksi dan di dashboard.
 - Verifikasi: 3 tes backend terkait (56 assertions), 35 tes frontend, TypeScript, Pint dan build lulus. Deploy: pending.
