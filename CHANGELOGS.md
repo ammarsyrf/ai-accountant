@@ -2,6 +2,10 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-28 — Form tagihan responsif
+- Form tagihan dan cicilan menyesuaikan kolom dengan lebar konten, memperbesar area sentuh dan merapikan tombol serta input nominal per periode di layar sempit.
+- Verifikasi lokal: TypeScript, 35 tes frontend, dan build lulus. Deploy: pending.
+
 ## 2026-12-28 — Sembunyikan pola transaksi yang bukan tagihan
 - Pengguna dapat menyembunyikan dan mengembalikan pola lama tanpa menghapus transaksi atau mengubah tagihan manual. Pola tersembunyi tidak dimunculkan kembali oleh deteksi atau ringkasan dashboard; pengingat yang masih mengantre tidak dikirim.
 - Verifikasi: 183 tes backend (1759 assertions), 35 tes frontend, TypeScript, Pint terkait, dan build lulus. Deploy: pending.
