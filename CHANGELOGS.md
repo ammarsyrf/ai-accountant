@@ -2,6 +2,10 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-28 — Konfirmasi hapus dan Goey Toast
+- Ganti konfirmasi browser untuk hapus pola dengan dialog responsif yang bisa dibatalkan, serta notifikasi Goey Toast untuk keberhasilan atau kegagalan penghapusan. Status lama di halaman lain tetap dipertahankan.
+- Verifikasi: 37 tes frontend, TypeScript, build, dan npm audit dependensi produksi lulus. Deploy: pending.
+
 ## 2026-12-28 — Kartu bulan cicilan di dashboard
 - Ringkas tagihan dan cicilan dashboard menjadi nama serta kartu bulan dengan status per periode; kartu dapat digeser pada layar sempit. Nominal tetap mengikuti pengaturan privasi.
 - Verifikasi: 36 tes frontend, TypeScript, dan build lulus. Deploy: pending.

@@ -1,10 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { router } from '@inertiajs/react';
+import { gooeyToast } from 'goey-toast';
 import Index, { currentBudgetPeriod } from '../Index';
 
+vi.mock('goey-toast', () => ({ GooeyToaster: () => null, gooeyToast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@inertiajs/react', () => ({
     Head: ({ title }: { title: string }) => <title>{title}</title>,
-    router: { post: vi.fn() },
+    router: { post: vi.fn(), delete: vi.fn() },
     Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
         <a href={href} className={className}>{children}</a>
     ),
@@ -41,6 +44,26 @@ describe('Planning Index page', () => {
         expect(screen.getByRole('button', { name: 'Sembunyikan pola Shopee' })).toBeInTheDocument();
         fireEvent.click(screen.getByText('Pola disembunyikan (1)'));
         expect(screen.getByRole('button', { name: 'Kembalikan pola Go-pay' })).toBeInTheDocument();
+    });
+    it('requires confirmation before deleting and reports the result', () => {
+        HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+        HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new Event('close')); };
+        vi.mocked(router.delete).mockClear();
+        render(<Index categories={[]} budgets={[]} goals={[]} hiddenRecurringBills={[{ id: 8, merchant_name: 'Go-pay' }]} />);
+        fireEvent.click(screen.getByText('Pola transaksi lama (bukan tagihan pasti)'));
+        fireEvent.click(screen.getByText('Pola disembunyikan (1)'));
+        fireEvent.click(screen.getByRole('button', { name: 'Hapus pola Go-pay' }));
+        expect(screen.getByRole('dialog', { name: 'Hapus pola Go-pay?' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
+        expect(router.delete).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Hapus pola Go-pay' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Ya, hapus pola' }));
+        expect(router.delete).toHaveBeenCalledWith('/planning/bills/8', expect.objectContaining({ onSuccess: expect.any(Function), onNetworkError: expect.any(Function) }));
+        const options = vi.mocked(router.delete).mock.calls[0][1]!;
+        options.onSuccess!({} as never);
+        expect(gooeyToast.success).toHaveBeenCalledWith('Pola berhasil dihapus', expect.any(Object));
+        options.onNetworkError!(new Error('offline'));
+        expect(gooeyToast.error).toHaveBeenCalled();
     });
     it('uses the current Jakarta month, including leap years and timezone boundaries', () => {
         expect(currentBudgetPeriod(new Date('2028-02-15T00:00:00Z'))).toEqual({ start: '2028-02-01', end: '2028-02-29' });

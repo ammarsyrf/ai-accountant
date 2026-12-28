@@ -1,5 +1,6 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { gooeyToast } from 'goey-toast';
+import { useEffect, useRef, useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
 import { formatMoneyInput, parseMoneyInput } from '@/lib/moneyInput';
@@ -107,6 +108,27 @@ export default function Index({
     const showRp = (raw: string | number) => maskAmount(formatRp(raw), hideAmounts);
     const [showBudgetForm, setShowBudgetForm] = useState(budgets.length === 0);
     const [showGoalForm, setShowGoalForm] = useState(goals.length === 0);
+    const [patternToDelete, setPatternToDelete] = useState<{ id: number; merchant_name: string } | null>(null);
+    const [deletingPattern, setDeletingPattern] = useState(false);
+    const deleteDialog = useRef<HTMLDialogElement>(null);
+    useEffect(() => {
+        if (patternToDelete && deleteDialog.current && !deleteDialog.current.open) deleteDialog.current.showModal();
+    }, [patternToDelete]);
+    const deletePattern = () => {
+        if (!patternToDelete || deletingPattern) return;
+        const bill = patternToDelete;
+        setDeletingPattern(true);
+        deleteDialog.current?.close();
+        const showError = () => { gooeyToast.error('Pola belum berhasil dihapus', { description: 'Coba lagi setelah memeriksa koneksi.' }); };
+        router.delete(`/planning/bills/${bill.id}`, {
+            preserveScroll: true,
+            onSuccess: () => gooeyToast.success('Pola berhasil dihapus', { description: `${bill.merchant_name} tidak akan muncul lagi saat deteksi.` }),
+            onError: showError,
+            onHttpException: showError,
+            onNetworkError: showError,
+            onFinish: () => setDeletingPattern(false),
+        });
+    };
     const [filter, setFilter] = useState<'all' | 'safe' | 'warn'>('all');
     const reminderForm = useForm({
         enabled: billReminderPreferences.enabled,
@@ -659,7 +681,18 @@ export default function Index({
                             })}
                         </div>
                     )}
-                    {hiddenRecurringBills.length > 0 && <details className="text-sm"><summary>Pola disembunyikan ({hiddenRecurringBills.length})</summary><ul className="mt-2 space-y-2">{hiddenRecurringBills.map((bill) => <li key={bill.id} className="flex flex-wrap items-center justify-between gap-2"><span>{bill.merchant_name}</span><div className="flex flex-wrap gap-2"><button type="button" className="ui-btn-secondary text-xs" onClick={() => router.post(`/planning/bills/${bill.id}/visibility`, { hidden: false }, { preserveScroll: true })} aria-label={`Kembalikan pola ${bill.merchant_name}`}>Kembalikan</button><button type="button" className="ui-btn-secondary text-xs" onClick={() => { if (window.confirm(`Hapus pola ${bill.merchant_name}? Riwayat transaksi tetap aman dan pola tidak akan terdeteksi lagi.`)) router.delete(`/planning/bills/${bill.id}`, { preserveScroll: true }); }} aria-label={`Hapus pola ${bill.merchant_name}`}>Hapus</button></div></li>)}</ul></details>}
+                    {hiddenRecurringBills.length > 0 && <details className="text-sm"><summary>Pola disembunyikan ({hiddenRecurringBills.length})</summary><ul className="mt-2 space-y-2">{hiddenRecurringBills.map((bill) => <li key={bill.id} className="flex flex-wrap items-center justify-between gap-2"><span>{bill.merchant_name}</span><div className="flex flex-wrap gap-2"><button type="button" className="ui-btn-secondary text-xs" onClick={() => router.post(`/planning/bills/${bill.id}/visibility`, { hidden: false }, { preserveScroll: true })} aria-label={`Kembalikan pola ${bill.merchant_name}`}>Kembalikan</button><button type="button" className="ui-btn-secondary text-xs" disabled={deletingPattern} onClick={() => setPatternToDelete(bill)} aria-label={`Hapus pola ${bill.merchant_name}`}>Hapus</button></div></li>)}</ul></details>}
+                    <dialog ref={deleteDialog} onClose={() => setPatternToDelete(null)} aria-labelledby="delete-pattern-title" aria-describedby="delete-pattern-description" className="ui-card m-auto w-[calc(100%-2rem)] max-w-md p-0 shadow-2xl backdrop:bg-black/60">
+                        <div className="p-5 sm:p-6">
+                            <span aria-hidden="true" className="st-badge-error mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl"><span className="material-symbols-outlined">delete_outline</span></span>
+                            <h2 id="delete-pattern-title" className="text-lg font-semibold">Hapus pola {patternToDelete?.merchant_name}?</h2>
+                            <p id="delete-pattern-description" className="mt-2 text-sm leading-relaxed ui-muted">Riwayat transaksi tetap aman. Pola dengan nama ini tidak akan terdeteksi otomatis lagi, tetapi tagihan tetap bisa dicatat manual.</p>
+                            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                                <button type="button" autoFocus className="ui-btn-secondary min-h-11" onClick={() => deleteDialog.current?.close()}>Batal</button>
+                                <button type="button" disabled={deletingPattern} className="min-h-11 rounded-lg bg-red-700 px-5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60" onClick={deletePattern}>Ya, hapus pola</button>
+                            </div>
+                        </div>
+                    </dialog>
                 </section>
                 </details>
 

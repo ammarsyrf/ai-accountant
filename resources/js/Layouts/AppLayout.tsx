@@ -1,4 +1,5 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { GooeyToaster } from 'goey-toast';
 import { useEffect, useState, type ReactNode } from 'react';
 import BrandLogo from '@/Components/BrandLogo';
 import FloatingAiBuddy from '@/Components/FloatingAiBuddy';
@@ -352,6 +353,7 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
 
     return (
         <div className="app-canvas flex min-h-screen flex-col lg:flex-row">
+            <GooeyToaster position="top-center" theme={theme} sound={false} showTimestamp={false} preset="subtle" />
             <a
                 href="#main-content"
                 className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:px-4 focus:py-2 focus:text-sm focus:font-semibold"
