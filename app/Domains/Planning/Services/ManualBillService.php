@@ -37,6 +37,7 @@ final class ManualBillService
                 'amount' => (string) $bill->amount,
                 'bill_type' => (string) $bill->bill_type,
                 'is_active' => (bool) $bill->is_active,
+                'reminder_days' => (int) $bill->reminder_days,
                 'first_due_date' => (string) $bill->first_due_date,
                 'installments' => $isInstallment ? (int) $bill->installments : null,
                 'remaining' => $isInstallment ? count($remaining) : null,

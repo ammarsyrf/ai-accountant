@@ -7,7 +7,7 @@ import Index, { currentBudgetPeriod } from '../Index';
 vi.mock('goey-toast', () => ({ GooeyToaster: () => null, gooeyToast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@inertiajs/react', () => ({
     Head: ({ title }: { title: string }) => <title>{title}</title>,
-    router: { post: vi.fn(), delete: vi.fn() },
+    router: { post: vi.fn(), delete: vi.fn(), patch: vi.fn() },
     Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
         <a href={href} className={className}>{children}</a>
     ),
@@ -38,6 +38,13 @@ vi.mock('@inertiajs/react', () => ({
 }));
 
 describe('Planning Index page', () => {
+    it('allows selecting the lead time for a new or existing manual bill', () => {
+        render(<Index categories={[]} budgets={[]} goals={[]} manualBills={[{ id: 3, name: 'WiFi', amount: '350000', bill_type: 'monthly', first_due_date: '2027-01-01', installments: null, remaining: null, next_due: '2027-01-01', next_cycle: 1, reminder_days: 14, cycles: [{ cycle: 1, due_date: '2027-01-01', paid: false }] }]} />);
+        expect(screen.getByRole('combobox', { name: 'Tampilkan pengingat dashboard sebelum jatuh tempo' })).toHaveValue('14');
+        fireEvent.change(screen.getByRole('combobox', { name: 'Pengingat sebelum jatuh tempo' }), { target: { value: '7' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Simpan pengingat' }));
+        expect(router.patch).toHaveBeenCalledWith('/planning/manual-bills/3/reminder', { reminder_days: '7' }, expect.any(Object));
+    });
     it('offers to hide old patterns and restore hidden ones', () => {
         render(<Index categories={[]} budgets={[]} goals={[]} recurringBills={[{ id: 7, merchant_name: 'Shopee', category_id: null, average_amount: '10000', currency: 'IDR', interval_days: 30, next_due_date: '2027-01-01', status: 'paid' }]} hiddenRecurringBills={[{ id: 8, merchant_name: 'Go-pay' }]} />);
         fireEvent.click(screen.getByText('Pola transaksi lama (bukan tagihan pasti)'));

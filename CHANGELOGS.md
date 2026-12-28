@@ -2,6 +2,10 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-28 — Pengingat per tagihan dan satu periode di dashboard
+- Tagihan manual memiliki pilihan pengingat dashboard 3/7/14/30 hari, dapat diubah per tagihan; data lama memakai 14 hari. Dashboard hanya menampilkan periode berikutnya ketika masuk rentang pengingat atau telah jatuh tempo dan belum dikonfirmasi.
+- Verifikasi: 5 tes backend terkait (209 assertions), 39 tes frontend, TypeScript, Pint dan build lulus. Deploy: pending; migrasi kolom diperlukan.
+
 ## 2026-12-28 — Hapus peringatan anomali
 - Tambah penghapusan peringatan satuan dan seluruh daftar saat ini, tersimpan per akun berdasarkan transaksi terkait; transaksi tetap utuh dan pola anomali baru tetap terdeteksi. Nominal anomali mengikuti mode privasi.
 - Verifikasi: 9 tes backend terkait (95 assertions), 38 tes frontend, TypeScript, Pint, dan build lulus. Deploy: pending.

@@ -143,6 +143,7 @@ final class PlanningWorkspaceController extends Controller
             'first_due_date' => ['required', 'date_format:Y-m-d'],
             'installments' => ['required', 'integer', 'min:1', 'max:120'],
             'bill_type' => ['sometimes', Rule::in(['installment', 'monthly', 'prepaid'])],
+            'reminder_days' => ['sometimes', 'integer', Rule::in([3, 7, 14, 30])],
         ]);
 
         DB::table('manual_bills')->insertOrIgnore([
@@ -153,6 +154,7 @@ final class PlanningWorkspaceController extends Controller
             'first_due_date' => $validated['first_due_date'],
             'installments' => $validated['installments'],
             'bill_type' => $validated['bill_type'] ?? 'installment',
+            'reminder_days' => $validated['reminder_days'] ?? 14,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -184,6 +186,7 @@ final class PlanningWorkspaceController extends Controller
             'first_due_date' => ['required', 'date_format:Y-m-d'],
             'installments' => ['required', 'integer', 'min:1', 'max:120'],
             'bill_type' => ['sometimes', Rule::in(['installment', 'monthly', 'prepaid'])],
+            'reminder_days' => ['sometimes', 'integer', Rule::in([3, 7, 14, 30])],
         ]);
         DB::transaction(static function () use ($request, $billId, $validated): void {
             $bill = DB::table('manual_bills')->where('user_id', $request->user()->id)->where('id', $billId)->lockForUpdate()->first();
@@ -196,6 +199,16 @@ final class PlanningWorkspaceController extends Controller
         });
 
         return back()->with('status', 'Tagihan manual diperbarui.');
+    }
+
+    public function setManualBillReminder(Request $request, int $billId): RedirectResponse
+    {
+        $validated = $request->validate(['reminder_days' => ['required', 'integer', Rule::in([3, 7, 14, 30])]]);
+        $bill = DB::table('manual_bills')->where('user_id', $request->user()->id)->where('id', $billId);
+        abort_unless((clone $bill)->exists(), 404);
+        $bill->update(['reminder_days' => $validated['reminder_days'], 'updated_at' => now()]);
+
+        return back()->with('status', 'Pengingat tagihan diperbarui.');
     }
 
     public function setManualBillActive(Request $request, int $billId): RedirectResponse

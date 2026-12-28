@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domains\Planning\Services\ManualBillService;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -23,6 +24,7 @@ it('tracks monthly manual installments without duplicate bills or transactions',
     $this->actingAs($owner)->post("/planning/manual-bills/{$billId}/pay", ['cycle' => 1])->assertRedirect();
     expect(DB::table('manual_bill_payments')->where('manual_bill_id', $billId)->count())->toBe(1)
         ->and(DB::table('transactions')->where('user_id', $owner->id)->count())->toBe(0);
+    $this->travelTo(CarbonImmutable::parse('2027-02-20 12:00:00', 'Asia/Jakarta'));
     $this->actingAs($owner)->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('manualBills.0.remaining', 2)
         ->where('manualBills.0.next_due', '2027-02-28'));
@@ -58,6 +60,29 @@ it('tracks monthly utilities and prepaid plans separately from installments', fu
     $this->actingAs($owner)->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->has('manualBills', 0));
     $this->actingAs($other)->post("/planning/manual-bills/{$billId}/active", ['is_active' => true])->assertNotFound();
     $this->actingAs($owner)->post("/planning/manual-bills/{$billId}/active", ['is_active' => true])->assertRedirect();
+    $this->travelTo(CarbonImmutable::parse('2027-02-20 12:00:00', 'Asia/Jakarta'));
     $this->actingAs($owner)->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->where('manualBills.0.bill_type', 'monthly'));
+    expect(DB::table('transactions')->where('user_id', $owner->id)->count())->toBe(0);
+});
+
+it('shows only a due or overdue next period within each manual bill reminder window', function (): void {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $payload = ['request_key' => (string) Str::uuid(), 'name' => 'WiFi', 'amount' => '350000', 'first_due_date' => '2026-12-15', 'installments' => 1, 'bill_type' => 'monthly', 'reminder_days' => 7];
+    $this->actingAs($owner)->post('/planning/manual-bills', $payload)->assertRedirect();
+    $id = DB::table('manual_bills')->where('user_id', $owner->id)->value('id');
+    $this->actingAs($other)->patch("/planning/manual-bills/{$id}/reminder", ['reminder_days' => 14])->assertNotFound();
+    $this->actingAs($owner)->patch("/planning/manual-bills/{$id}/reminder", ['reminder_days' => 9])->assertSessionHasErrors('reminder_days');
+    $this->travelTo(CarbonImmutable::parse('2026-12-07 12:00:00', 'Asia/Jakarta'));
+    $this->actingAs($owner)->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->has('manualBills', 0));
+    $this->travelTo(CarbonImmutable::parse('2026-12-08 12:00:00', 'Asia/Jakarta'));
+    $this->actingAs($owner)->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->has('manualBills', 1)->where('manualBills.0.next_due', '2026-12-15'));
+    $this->travelTo(CarbonImmutable::parse('2026-12-16 12:00:00', 'Asia/Jakarta'));
+    $this->actingAs($owner)->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->has('manualBills', 1)->where('manualBills.0.next_due', '2026-12-15'));
+    $this->actingAs($owner)->post("/planning/manual-bills/{$id}/pay", ['cycle' => 1])->assertRedirect();
+    $this->actingAs($owner)->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->has('manualBills', 0));
+    $this->actingAs($owner)->patch("/planning/manual-bills/{$id}/reminder", ['reminder_days' => 14])->assertRedirect();
+    $this->travelTo(CarbonImmutable::parse('2027-01-01 12:00:00', 'Asia/Jakarta'));
+    $this->actingAs($owner)->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->has('manualBills', 1)->where('manualBills.0.next_due', '2027-01-15')->where('manualBills.0.reminder_days', 14));
     expect(DB::table('transactions')->where('user_id', $owner->id)->count())->toBe(0);
 });

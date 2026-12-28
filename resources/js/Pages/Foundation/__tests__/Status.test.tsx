@@ -46,12 +46,14 @@ describe('Workspace Status page', () => {
         render(<Status appName="AI Accountant" milestone="M1" baseCurrency="IDR" storageTimezone="UTC" displayTimezone="Asia/Jakarta" queueDriver="database" aiEnabled={false} recentAuditLogs={[]} manualBills={[{ id: 1, name: 'Kredivo', amount: '100000.00', first_due_date: '2027-01-01', installments: 2, remaining: 2, next_due: '2027-01-01', next_cycle: 1, cycles: [{ cycle: 1, due_date: '2027-01-01', paid: false }, { cycle: 2, due_date: '2027-02-01', paid: false }] }]} />);
         expect(screen.getByText(/Sisa 2 kali/)).toBeInTheDocument();
         expect(screen.getByText('Jan 2027')).toHaveAttribute('datetime', '2027-01-01');
-        expect(screen.getByText('Feb 2027')).toHaveAttribute('datetime', '2027-02-01');
-        expect(screen.getAllByText('Belum dikonfirmasi')).toHaveLength(2);
+        expect(screen.queryByText('Feb 2027')).not.toBeInTheDocument();
+        expect(screen.getByText('Belum dikonfirmasi')).toBeInTheDocument();
     });
     it('distinguishes a confirmed installment from the next unconfirmed month', () => {
         render(<Status appName="AI Accountant" milestone="M1" baseCurrency="IDR" storageTimezone="UTC" displayTimezone="Asia/Jakarta" queueDriver="database" aiEnabled={false} recentAuditLogs={[]} manualBills={[{ id: 1, name: 'Kredivo', amount: '100000.00', first_due_date: '2027-01-01', installments: 2, remaining: 1, next_due: '2027-02-01', next_cycle: 2, cycles: [{ cycle: 1, due_date: '2027-01-01', paid: true }, { cycle: 2, due_date: '2027-02-01', paid: false }] }]} />);
-        expect(screen.getByText('Ditandai lunas')).toBeInTheDocument();
+        expect(screen.queryByText('Jan 2027')).not.toBeInTheDocument();
+        expect(screen.getByText('Feb 2027')).toBeInTheDocument();
+        expect(screen.queryByText('Ditandai lunas')).not.toBeInTheDocument();
         expect(screen.getByText('Belum dikonfirmasi')).toBeInTheDocument();
     });
     it('hides unconverted currency amounts when privacy mode is active', () => {

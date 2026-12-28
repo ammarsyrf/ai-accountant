@@ -474,11 +474,11 @@ export default function Status({
                                     </div>
                                     <p className="mt-1 text-xs ui-muted">{maskAmount(`Rp ${Number(bill.next_amount ?? bill.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)} {bill.next_amount ? 'nominal dicatat' : 'rencana / bulan'}</p>
                                     <ul aria-label={`Jadwal ${bill.name}`} className="mt-3 flex max-w-full snap-x gap-2 overflow-x-auto pb-1">
-                                        {bill.cycles.map((cycle) => {
+                                        {bill.cycles.filter((cycle) => cycle.cycle === bill.next_cycle && !cycle.paid).map((cycle) => {
                                             const date = new Date(`${cycle.due_date}T00:00:00Z`);
                                             const month = new Intl.DateTimeFormat('id-ID', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
                                             const fullDate = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
-                                            return <li key={cycle.cycle} className="ui-card-subtle w-28 shrink-0 snap-start px-3 py-2"><time dateTime={cycle.due_date} aria-label={`Jatuh tempo ${fullDate}`} title={`Jatuh tempo ${fullDate}`} className="block text-xs font-semibold">{month}</time><span className={`mt-1 block text-xs ${cycle.paid ? 'st-text-success' : 'ui-muted'}`}>{cycle.paid ? 'Ditandai lunas' : 'Belum dikonfirmasi'}</span></li>;
+                                            return <li key={cycle.cycle} className="ui-card-subtle min-w-36 shrink-0 snap-start px-3 py-2"><time dateTime={cycle.due_date} aria-label={`Jatuh tempo ${fullDate}`} className="block text-xs font-semibold">{month}</time><span className="mt-1 block text-xs ui-muted">Jatuh tempo {fullDate}</span><span className="mt-1 block text-xs ui-muted">Belum dikonfirmasi</span></li>;
                                         })}
                                     </ul>
                                 </li>
