@@ -2,6 +2,11 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-28 — Tagihan bulanan dan rencana prabayar
+- Tambah jenis tagihan bulanan dan rencana isi ulang yang berulang tanpa jumlah cicilan; nominal rencana dibedakan dari nominal periode yang dimasukkan manual. Jadwal dapat dijeda dan dilanjutkan tanpa menghapus riwayat.
+- Nominal per periode disimpan terpisah, tidak menandai pembayaran atau membuat transaksi; siklus berikutnya ditangani satu per satu dan isolasi pemilik tetap dijaga. Deteksi email PLN/WiFi belum diimplementasikan atau diverifikasi.
+- Verifikasi lokal: 181 tes backend penuh (1728 assertions), ditambah tes fitur ulang (73 assertions), 34 tes frontend, TypeScript, Pint terkait, dan build lulus. Deploy: pending.
+
 ## 2026-12-28 — Jadwal tagihan dan cicilan manual
 - Tambah tagihan manual IDR: nominal per bulan, tanggal berikutnya, jumlah cicilan tersisa, jadwal tanggal bulanan, penandaan dan pembatalan tanda lunas. Perubahan jadwal hanya sebelum ada cicilan bertanda lunas. Penandaan tidak membuat transaksi maupun pembayaran.
 - Dashboard menampilkan tagihan manual dan sisa cicilan; pola transaksi lama dipisah dalam bagian tertutup. Data dan fitur pola lama tidak dihapus.

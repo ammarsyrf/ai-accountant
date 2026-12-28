@@ -65,11 +65,14 @@ export interface ManualBillDto {
     name: string;
     amount: string;
     first_due_date: string;
-    installments: number;
-    remaining: number;
+    bill_type?: 'installment' | 'monthly' | 'prepaid';
+    is_active?: boolean;
+    installments: number | null;
+    remaining: number | null;
     next_due: string | null;
     next_cycle: number | null;
-    cycles: Array<{ cycle: number; due_date: string; paid: boolean }>;
+    next_amount?: string | null;
+    cycles: Array<{ cycle: number; due_date: string; paid: boolean; amount?: string | null }>;
 }
 
 const formatRp = (raw: string | number) => {
@@ -108,12 +111,14 @@ export default function Index({
         days: billReminderPreferences.days,
     });
     const [editingManualBill, setEditingManualBill] = useState<number | null>(null);
-    const manualBillForm = useForm({ request_key: crypto.randomUUID(), name: '', amount: '', first_due_date: '', installments: '' });
+    const [cycleAmounts, setCycleAmounts] = useState<Record<number, string>>({});
+    const manualBillForm = useForm({ request_key: crypto.randomUUID(), name: '', amount: '', first_due_date: '', installments: '1', bill_type: 'installment' });
+    const editingHasPayments = editingManualBill !== null && (manualBills.find((b) => b.id === editingManualBill)?.cycles.some((c) => c.paid) ?? false);
     const submitManualBill = (e: React.FormEvent) => {
         e.preventDefault();
         const options = {
             preserveScroll: true,
-            onSuccess: () => { setEditingManualBill(null); manualBillForm.setData({ request_key: crypto.randomUUID(), name: '', amount: '', first_due_date: '', installments: '' }); },
+            onSuccess: () => { setEditingManualBill(null); manualBillForm.setData({ request_key: crypto.randomUUID(), name: '', amount: '', first_due_date: '', installments: '1', bill_type: 'installment' }); },
         };
         if (editingManualBill !== null) manualBillForm.put(`/planning/manual-bills/${editingManualBill}`, options);
         else manualBillForm.post('/planning/manual-bills', options);
@@ -515,22 +520,24 @@ export default function Index({
 
                 <section aria-labelledby="manual-bills-heading" className="ui-card flex flex-col gap-4 p-6">
                     <h2 id="manual-bills-heading" className="text-title-lg font-title">Tagihan dan cicilan manual</h2>
-                    <p className="text-sm ui-muted">Isi tanggal pembayaran berikutnya dan jumlah cicilan yang masih tersisa, termasuk pembayaran tersebut. Penandaan lunas tidak membuat transaksi atau membayar tagihan.</p>
+                    <p className="text-sm ui-muted">Cicilan punya jumlah pembayaran terbatas. PLN/WiFi bisa dicatat sebagai tagihan bulanan; prabayar sebagai rencana isi ulang. Nominal bulanan adalah rencana dan bisa berubah; periksa tagihan asli. Penandaan lunas tidak membuat transaksi atau membayar tagihan.</p>
                     <form onSubmit={submitManualBill} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                        <label className="text-sm">Jenis<select className="ui-select mt-1 w-full" value={manualBillForm.data.bill_type} disabled={editingHasPayments} onChange={(e) => manualBillForm.setData('bill_type', e.target.value)}><option value="installment">Cicilan</option><option value="monthly">Tagihan bulanan (PLN / WiFi)</option><option value="prepaid">Rencana isi ulang prabayar</option></select></label>
                         <label className="text-sm">Nama tagihan<input className="ui-input mt-1 w-full" required maxLength={160} value={manualBillForm.data.name} onChange={(e) => manualBillForm.setData('name', e.target.value)} /></label>
-                        <label className="text-sm">Nominal per bulan (Rp)<input className="ui-input mt-1 w-full" required inputMode="decimal" value={formatMoneyInput(manualBillForm.data.amount)} onChange={(e) => manualBillForm.setData('amount', parseMoneyInput(e.target.value))} /></label>
-                        <label className="text-sm">Tanggal pembayaran berikutnya<input className="ui-input mt-1 w-full" required type="date" value={manualBillForm.data.first_due_date} onChange={(e) => manualBillForm.setData('first_due_date', e.target.value)} /></label>
-                        <label className="text-sm">Sisa cicilan (bulan)<input className="ui-input mt-1 w-full" required type="number" min="1" max="120" value={manualBillForm.data.installments} onChange={(e) => manualBillForm.setData('installments', e.target.value)} /></label>
+                        <label className="text-sm">Nominal rencana per bulan (Rp)<input className="ui-input mt-1 w-full" required type={hideAmounts ? 'password' : 'text'} inputMode="decimal" value={formatMoneyInput(manualBillForm.data.amount)} onChange={(e) => manualBillForm.setData('amount', parseMoneyInput(e.target.value))} /></label>
+                        <label className="text-sm">Tanggal pembayaran berikutnya<input className="ui-input mt-1 w-full" required type="date" disabled={editingHasPayments} value={manualBillForm.data.first_due_date} onChange={(e) => manualBillForm.setData('first_due_date', e.target.value)} /></label>
+                        {manualBillForm.data.bill_type === 'installment' && <label className="text-sm">Sisa cicilan (bulan)<input className="ui-input mt-1 w-full" required type="number" min="1" max="120" value={manualBillForm.data.installments} onChange={(e) => manualBillForm.setData('installments', e.target.value)} /></label>}
                         <button type="submit" disabled={manualBillForm.processing} className="ui-btn-primary self-end">{editingManualBill !== null ? 'Simpan perubahan' : 'Tambah tagihan'}</button>
-                        {editingManualBill !== null && <button type="button" className="ui-btn-secondary" onClick={() => { setEditingManualBill(null); manualBillForm.setData({ request_key: crypto.randomUUID(), name: '', amount: '', first_due_date: '', installments: '' }); }}>Batal ubah</button>}
+                        {editingManualBill !== null && <button type="button" className="ui-btn-secondary" onClick={() => { setEditingManualBill(null); manualBillForm.setData({ request_key: crypto.randomUUID(), name: '', amount: '', first_due_date: '', installments: '1', bill_type: 'installment' }); }}>Batal ubah</button>}
                         {Object.values(manualBillForm.errors ?? {}).length > 0 && <p role="alert" className="text-sm st-text-error sm:col-span-2 lg:col-span-5">{(manualBillForm.errors as Record<string, string>).manual_bill ?? 'Periksa kembali nama, nominal, tanggal, dan jumlah cicilan.'}</p>}
                     </form>
                     {manualBills.length === 0 ? <p className="text-sm ui-muted">Belum ada tagihan manual.</p> : manualBills.map((bill) => (
                         <article key={bill.id} className="ui-card-subtle p-4">
-                            <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{bill.name}</h3><p className="text-sm ui-muted">{showRp(bill.amount)} per bulan · Sisa {bill.remaining} dari {bill.installments} cicilan{bill.next_due ? ` · Berikutnya ${bill.next_due}` : ' · Selesai'}</p></div>
-                                <div className="flex flex-wrap gap-2">{bill.remaining === bill.installments && <button type="button" className="ui-btn-secondary text-xs" onClick={() => { setEditingManualBill(bill.id); manualBillForm.setData({ request_key: crypto.randomUUID(), name: bill.name, amount: bill.amount, first_due_date: bill.first_due_date, installments: String(bill.installments) }); }}>Ubah jadwal</button>}{bill.next_cycle !== null && <button type="button" className="ui-btn-secondary text-xs" onClick={() => router.post(`/planning/manual-bills/${bill.id}/pay`, { cycle: bill.next_cycle }, { preserveScroll: true })}>Tandai cicilan berikutnya lunas</button>}</div>
+                            <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{bill.name}</h3><p className="text-sm ui-muted">{bill.bill_type === 'monthly' ? 'Tagihan bulanan' : bill.bill_type === 'prepaid' ? 'Rencana isi ulang' : 'Cicilan'} · {showRp(bill.amount)} rencana / bulan {bill.bill_type === 'monthly' || bill.bill_type === 'prepaid' ? '' : `· Sisa ${bill.remaining} dari ${bill.installments} cicilan`}{bill.is_active === false ? ' · Dijeda' : bill.next_due ? ` · Berikutnya ${bill.next_due}` : ' · Selesai'}</p></div>
+                                <div className="flex flex-wrap gap-2">{(bill.bill_type !== 'installment' || bill.remaining === bill.installments) && <button type="button" className="ui-btn-secondary text-xs" onClick={() => { setEditingManualBill(bill.id); manualBillForm.setData({ request_key: crypto.randomUUID(), name: bill.name, amount: bill.amount, first_due_date: bill.first_due_date, installments: String(bill.installments ?? 1), bill_type: bill.bill_type ?? 'installment' }); }}>Ubah {bill.bill_type === 'installment' ? 'jadwal' : 'nominal'}</button>}{bill.next_cycle !== null && <button type="button" className="ui-btn-secondary text-xs" onClick={() => router.post(`/planning/manual-bills/${bill.id}/pay`, { cycle: bill.next_cycle }, { preserveScroll: true })}>{bill.bill_type === 'prepaid' ? 'Tandai sudah isi ulang' : 'Tandai periode berikutnya lunas'}</button>}<button type="button" className="ui-btn-secondary text-xs" onClick={() => router.post(`/planning/manual-bills/${bill.id}/active`, { is_active: bill.is_active === false }, { preserveScroll: true })}>{bill.is_active === false ? 'Lanjutkan' : 'Jeda'}</button></div>
                             </div>
-                            <details className="mt-3 text-sm"><summary>Lihat jadwal bulanan</summary><ul className="mt-2 space-y-1">{bill.cycles.map((cycle) => <li key={cycle.cycle}>{cycle.due_date} · {cycle.paid ? 'Ditandai lunas' : 'Belum dikonfirmasi'} {cycle.paid && <button type="button" className="st-text-primary underline" onClick={() => router.post(`/planning/manual-bills/${bill.id}/undo`, { cycle: cycle.cycle }, { preserveScroll: true })}>Batalkan tanda lunas</button>}</li>)}</ul></details>
+                            {bill.bill_type !== 'installment' && bill.next_cycle !== null && <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); router.post(`/planning/manual-bills/${bill.id}/amount`, { cycle: bill.next_cycle, amount: cycleAmounts[bill.id] ?? '' }, { preserveScroll: true, onSuccess: () => setCycleAmounts((old) => ({ ...old, [bill.id]: '' })) }); }}><label className="text-xs">Nominal tagihan untuk {bill.next_due}<input type={hideAmounts ? 'password' : 'text'} className="ui-input ml-2" required inputMode="decimal" value={formatMoneyInput(cycleAmounts[bill.id] ?? '')} onChange={(e) => setCycleAmounts((old) => ({ ...old, [bill.id]: parseMoneyInput(e.target.value) }))} /></label><button type="submit" className="ui-btn-secondary text-xs">Simpan nominal bulan ini</button></form>}
+                            <details className="mt-3 text-sm"><summary>Lihat jadwal bulanan</summary><ul className="mt-2 space-y-1">{bill.cycles.map((cycle) => <li key={cycle.cycle}>{cycle.due_date} · {cycle.amount != null ? `${showRp(cycle.amount)} (nominal dicatat) · ` : ''}{cycle.paid ? 'Ditandai selesai' : 'Belum dikonfirmasi'} {cycle.paid && <button type="button" className="st-text-primary underline" onClick={() => router.post(`/planning/manual-bills/${bill.id}/undo`, { cycle: cycle.cycle }, { preserveScroll: true })}>Batalkan tanda selesai</button>}</li>)}</ul></details>
                         </article>
                     ))}
                 </section>

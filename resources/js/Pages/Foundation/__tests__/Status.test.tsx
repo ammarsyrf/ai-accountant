@@ -36,6 +36,11 @@ vi.mock('@inertiajs/react', () => ({
 }));
 
 describe('Workspace Status page', () => {
+    it('shows monthly utility amount without treating it as installments', () => {
+        render(<Status appName="AI Accountant" milestone="M1" baseCurrency="IDR" storageTimezone="UTC" displayTimezone="Asia/Jakarta" queueDriver="database" aiEnabled={false} recentAuditLogs={[]} manualBills={[{ id: 2, name: 'PLN', amount: '200000.00', bill_type: 'monthly', first_due_date: '2027-01-31', installments: null, remaining: null, next_due: '2027-01-31', next_cycle: 1, next_amount: '230000.00', cycles: [{ cycle: 1, due_date: '2027-01-31', paid: false, amount: '230000.00' }] }]} />);
+        expect(screen.getByText(/Tagihan bulanan/)).toHaveTextContent('230.000 nominal dicatat');
+        expect(screen.queryByText(/Sisa.*kali/)).not.toBeInTheDocument();
+    });
     it('shows manually entered bills with remaining installments and monthly dates', () => {
         render(<Status appName="AI Accountant" milestone="M1" baseCurrency="IDR" storageTimezone="UTC" displayTimezone="Asia/Jakarta" queueDriver="database" aiEnabled={false} recentAuditLogs={[]} manualBills={[{ id: 1, name: 'Kredivo', amount: '100000.00', first_due_date: '2027-01-01', installments: 2, remaining: 2, next_due: '2027-01-01', next_cycle: 1, cycles: [{ cycle: 1, due_date: '2027-01-01', paid: false }, { cycle: 2, due_date: '2027-02-01', paid: false }] }]} />);
         expect(screen.getByText(/Sisa 2 kali/)).toBeInTheDocument();

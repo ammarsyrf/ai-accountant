@@ -312,7 +312,7 @@ final class FoundationStatusController extends Controller
             'topMerchants' => $topMerchants,
             'recurringItems' => $recurringItems,
             'dueBillReminders' => $bills->remindersForOwner($user, 5),
-            'manualBills' => array_values(array_filter($manualBills->forOwner($user), static fn (array $bill): bool => $bill['remaining'] > 0)),
+            'manualBills' => array_values(array_filter($manualBills->forOwner($user), static fn (array $bill): bool => $bill['is_active'] && $bill['next_due'] !== null)),
             'billReminderPreferences' => $bills->reminderPreferences($user),
             'postedTransactionCount' => Transaction::query()->forOwner($user)->counted()->whereBetween('transaction_date', [$fromDate, $toDate])->count(),
             'unpostedTransactionCount' => Transaction::query()->forOwner($user)
