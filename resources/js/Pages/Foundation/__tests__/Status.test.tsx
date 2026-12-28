@@ -36,6 +36,11 @@ vi.mock('@inertiajs/react', () => ({
 }));
 
 describe('Workspace Status page', () => {
+    it('shows manually entered bills with remaining installments and monthly dates', () => {
+        render(<Status appName="AI Accountant" milestone="M1" baseCurrency="IDR" storageTimezone="UTC" displayTimezone="Asia/Jakarta" queueDriver="database" aiEnabled={false} recentAuditLogs={[]} manualBills={[{ id: 1, name: 'Kredivo', amount: '100000.00', first_due_date: '2027-01-01', installments: 2, remaining: 2, next_due: '2027-01-01', next_cycle: 1, cycles: [{ cycle: 1, due_date: '2027-01-01', paid: false }, { cycle: 2, due_date: '2027-02-01', paid: false }] }]} />);
+        expect(screen.getByText(/Sisa 2 kali/)).toBeInTheDocument();
+        expect(screen.getByText(/2027-02-01/)).toBeInTheDocument();
+    });
     it('hides unconverted currency amounts when privacy mode is active', () => {
         localStorage.setItem('ai_accountant_hide_amounts_v1', '1');
         const { unmount } = render(<Status appName="AI Accountant" milestone="M1" baseCurrency="IDR" storageTimezone="UTC" displayTimezone="Asia/Jakarta" queueDriver="database" aiEnabled={false} recentAuditLogs={[]} fxSummary={{ missing_count: 1, is_complete: false, unconverted_by_currency: { USD: '9876.54' } }} />);

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Web\Planning;
 use App\Domains\Planning\Models\Budget;
 use App\Domains\Planning\Models\FinancialGoal;
 use App\Domains\Planning\Services\BillReminderDeliveryService;
+use App\Domains\Planning\Services\ManualBillService;
 use App\Domains\Planning\Services\PlanningService;
 use App\Domains\Planning\Services\RecurringBillService;
 use App\Domains\Transactions\Models\Category;
@@ -17,12 +18,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 final class PlanningWorkspaceController extends Controller
 {
-    public function index(Request $request, PlanningService $planning, RecurringBillService $bills, BillReminderDeliveryService $delivery): Response
+    public function index(Request $request, PlanningService $planning, RecurringBillService $bills, BillReminderDeliveryService $delivery, ManualBillService $manualBills): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -74,6 +76,7 @@ final class PlanningWorkspaceController extends Controller
                 'name' => $c->name,
             ])->values()->all(),
             'recurringBills' => $recurringBills,
+            'manualBills' => $manualBills->forOwner($user),
             'userRules' => $userRules,
             'billReminderPreferences' => $bills->reminderPreferences($user),
             'billReminderChannels' => $delivery->channelStatus(),
@@ -125,6 +128,66 @@ final class PlanningWorkspaceController extends Controller
         $count = $bills->detectAndSync($user);
 
         return back()->with('status', "Terdeteksi {$count} tagihan rutin.");
+    }
+
+    public function storeManualBill(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'request_key' => ['required', 'uuid'],
+            'name' => ['required', 'string', 'max:160'],
+            'amount' => ['required', 'regex:/^\d{1,18}(\.\d{1,2})?$/', 'numeric', 'gt:0'],
+            'first_due_date' => ['required', 'date_format:Y-m-d'],
+            'installments' => ['required', 'integer', 'min:1', 'max:120'],
+        ]);
+
+        DB::table('manual_bills')->insertOrIgnore([
+            'user_id' => $request->user()->id,
+            'request_key' => $validated['request_key'],
+            'name' => trim($validated['name']),
+            'amount' => $validated['amount'],
+            'first_due_date' => $validated['first_due_date'],
+            'installments' => $validated['installments'],
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('status', 'Tagihan manual disimpan.');
+    }
+
+    public function payManualBill(Request $request, int $billId, ManualBillService $bills): RedirectResponse
+    {
+        $validated = $request->validate(['cycle' => ['required', 'integer', 'min:1', 'max:120']]);
+        $bills->markPaid($request->user(), $billId, (int) $validated['cycle']);
+
+        return back()->with('status', 'Cicilan ditandai lunas. Ini tidak membuat transaksi.');
+    }
+
+    public function undoManualBillPayment(Request $request, int $billId, ManualBillService $bills): RedirectResponse
+    {
+        $validated = $request->validate(['cycle' => ['required', 'integer', 'min:1', 'max:120']]);
+        $bills->undoPaid($request->user(), $billId, (int) $validated['cycle']);
+
+        return back()->with('status', 'Tanda lunas dibatalkan.');
+    }
+
+    public function updateManualBill(Request $request, int $billId): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:160'],
+            'amount' => ['required', 'regex:/^\d{1,18}(\.\d{1,2})?$/', 'numeric', 'gt:0'],
+            'first_due_date' => ['required', 'date_format:Y-m-d'],
+            'installments' => ['required', 'integer', 'min:1', 'max:120'],
+        ]);
+        DB::transaction(static function () use ($request, $billId, $validated): void {
+            $bill = DB::table('manual_bills')->where('user_id', $request->user()->id)->where('id', $billId)->lockForUpdate()->first();
+            abort_if($bill === null, 404);
+            if (DB::table('manual_bill_payments')->where('manual_bill_id', $billId)->exists()) {
+                throw ValidationException::withMessages(['manual_bill' => 'Batalkan tanda lunas sebelum mengubah jadwal.']);
+            }
+            DB::table('manual_bills')->where('id', $billId)->update([...$validated, 'name' => trim($validated['name']), 'updated_at' => now()]);
+        });
+
+        return back()->with('status', 'Tagihan manual diperbarui.');
     }
 
     public function updateBillStatus(Request $request, int $billId): RedirectResponse

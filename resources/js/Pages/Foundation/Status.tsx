@@ -19,6 +19,7 @@ import { maskAmount, useHideAmounts } from '@/lib/privacy';
 import { useTheme } from '@/lib/theme';
 import type { AuditLogItem, SharedInertiaProps } from '@/types/identity';
 import type { DashboardReportDto, ExpenseAnalyticsDto } from '@/types/reports';
+import type { ManualBillDto } from '@/Pages/Planning/Index';
 
 ChartJS.register(
     CategoryScale,
@@ -87,6 +88,7 @@ export interface StatusPageProps {
     postedTransactionCount?: number;
     unpostedTransactionCount?: number;
     pendingReviewCount?: number;
+    manualBills?: ManualBillDto[];
     dueBillReminders?: Array<{
         id: number;
         name: string;
@@ -155,6 +157,7 @@ export default function Status({
     postedTransactionCount = 0,
     unpostedTransactionCount = 0,
     pendingReviewCount = 0,
+    manualBills = [],
     dueBillReminders = [],
     activePeriod = 'month',
     periodFromDate,
@@ -459,7 +462,15 @@ export default function Status({
                     </div>
                 )}
 
+                {manualBills.length > 0 && (
+                    <section aria-labelledby="manual-bills-dashboard-heading" className="ui-card p-4 sm:p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="manual-bills-dashboard-heading" className="text-sm font-semibold">Tagihan dan cicilan manual</h2><Link href="/planning#manual-bills-heading" className="st-text-primary text-xs font-medium">Kelola tagihan</Link></div>
+                        <ul className="mt-3 space-y-3">{manualBills.map((bill) => <li key={bill.id} className="text-sm"><span className="font-medium">{bill.name}</span> · {maskAmount(`Rp ${Number(bill.amount).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`, hideAmounts)} per bulan · Sisa {bill.remaining} kali · Berikutnya {bill.next_due}<details className="mt-1 text-xs ui-muted"><summary>Jadwal tersisa</summary><ul className="mt-1">{bill.cycles.filter((cycle) => !cycle.paid).map((cycle) => <li key={cycle.cycle}>{cycle.due_date} · Belum dikonfirmasi</li>)}</ul></details></li>)}</ul>
+                    </section>
+                )}
+
                 {dueBillReminders.length > 0 && (
+                    <details className="ui-card p-1"><summary className="cursor-pointer p-4 text-sm font-medium">Pola transaksi terdeteksi (perlu diperiksa)</summary>
                     <section aria-labelledby="due-bills-heading" className="ui-card p-4 sm:p-5">
                         <h2 id="due-bills-heading" className="text-sm font-semibold">Perkiraan tagihan yang perlu dicek</h2>
                         <p className="mt-1 text-xs ui-muted">Tanggal berasal dari pola transaksi, bukan bukti tagihan atau status pembayaran. Periksa sebelum bertindak.</p>
@@ -492,6 +503,7 @@ export default function Status({
                         </ul>
                         <Link href="/planning#bills-heading" className="st-text-primary mt-3 inline-block text-xs font-medium hover:underline">Lihat tagihan rutin</Link>
                     </section>
+                    </details>
                 )}
 
                 {/* Period Switcher */}
@@ -981,6 +993,7 @@ export default function Status({
 
                 {/* Recurring */}
                 {recurringItems.length > 0 && (
+                    <details className="ui-card p-1"><summary className="cursor-pointer p-4 text-sm font-medium">Pola transaksi lainnya</summary>
                     <section aria-labelledby="recurring-heading" className="ui-card p-4 sm:p-6">
                         <div className="flex items-center justify-between gap-2">
                             <h2 id="recurring-heading" className="text-base font-semibold" style={{ fontFamily: 'var(--font-body)' }}>
@@ -1012,6 +1025,7 @@ export default function Status({
                             ))}
                         </ul>
                     </section>
+                    </details>
                 )}
 
                 {/* Collapsible System Info */}

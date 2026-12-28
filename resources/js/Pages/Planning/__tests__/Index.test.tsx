@@ -7,8 +7,8 @@ vi.mock('@inertiajs/react', () => ({
     Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
         <a href={href} className={className}>{children}</a>
     ),
-    useForm: () => ({
-        data: { name: '', category_id: '', start_date: '2026-12-01', end_date: '2026-12-31', amount_limit: '', target_amount: '', current_amount: '0', target_date: '' },
+    useForm: (initial: unknown) => ({
+        data: initial,
         setData: vi.fn(),
         post: vi.fn(),
         reset: vi.fn(),

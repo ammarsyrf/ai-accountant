@@ -2,6 +2,11 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-28 — Jadwal tagihan dan cicilan manual
+- Tambah tagihan manual IDR: nominal per bulan, tanggal berikutnya, jumlah cicilan tersisa, jadwal tanggal bulanan, penandaan dan pembatalan tanda lunas. Perubahan jadwal hanya sebelum ada cicilan bertanda lunas. Penandaan tidak membuat transaksi maupun pembayaran.
+- Dashboard menampilkan tagihan manual dan sisa cicilan; pola transaksi lama dipisah dalam bagian tertutup. Data dan fitur pola lama tidak dihapus.
+- Tambah tabel manual_bills dan manual_bill_payments dengan kunci idempotensi dan isolasi pemilik. Verifikasi lokal: 180 tes backend (1692 assertions), 33 tes frontend, TypeScript, Pint terkait dan build lulus. Deploy: pending.
+
 ## 2026-12-28 — Perbaikan status `cancelled` pada job batal & penulis atomik `base_currency`
 - Audit produksi per `2026-12-28 00:18 WIB` (`2026-12-27 17:18 UTC`): jadwal `accountant:sync-recurring-bills` terdaftar (`04:00–04:30 WIB`), **belum ada bukti eksekusi otomatis** (`last_run=null`, `last_date=null`, 0 baris log `recurring_bills.sync`). `mail.default=log`, SMTP & Push belum aktif.
 - `BillReminderDeliveryService::markCancelled()` & `BillReminderNotification::via()`: saat job antrean dibatalkan oleh `shouldDeliver()`, status siklus bertransisi dari `queued` ke `cancelled` (tidak macet di `queued`, dan tidak pernah menimpa `sent`). Jika tagihan dibuka ulang, dispatch berikutnya langsung bisa antre ulang.

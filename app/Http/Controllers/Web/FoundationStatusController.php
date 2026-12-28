@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Domains\Accounting\Services\FxRateService;
 use App\Domains\Identity\Models\AuditLog;
+use App\Domains\Planning\Services\ManualBillService;
 use App\Domains\Planning\Services\RecurringBillService;
 use App\Domains\Reconciliation\Enums\ReconciliationMatchStatus;
 use App\Domains\Reconciliation\Models\ReconciliationMatch;
@@ -32,6 +33,7 @@ final class FoundationStatusController extends Controller
         NetWorthService $netWorth,
         FxRateService $fx,
         RecurringBillService $bills,
+        ManualBillService $manualBills,
     ): Response {
         /** @var User $user */
         $user = $request->user();
@@ -310,6 +312,7 @@ final class FoundationStatusController extends Controller
             'topMerchants' => $topMerchants,
             'recurringItems' => $recurringItems,
             'dueBillReminders' => $bills->remindersForOwner($user, 5),
+            'manualBills' => array_values(array_filter($manualBills->forOwner($user), static fn (array $bill): bool => $bill['remaining'] > 0)),
             'billReminderPreferences' => $bills->reminderPreferences($user),
             'postedTransactionCount' => Transaction::query()->forOwner($user)->counted()->whereBetween('transaction_date', [$fromDate, $toDate])->count(),
             'unpostedTransactionCount' => Transaction::query()->forOwner($user)
