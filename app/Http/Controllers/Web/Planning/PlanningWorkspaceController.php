@@ -271,6 +271,13 @@ final class PlanningWorkspaceController extends Controller
         return back()->with('status', $validated['hidden'] ? 'Pola disembunyikan.' : 'Pola dikembalikan.');
     }
 
+    public function deleteHiddenBill(Request $request, int $billId, RecurringBillService $bills): RedirectResponse
+    {
+        $bills->deleteHiddenPattern($request->user(), $billId);
+
+        return back()->with('status', 'Pola dihapus.');
+    }
+
     public function updateReminderPreferences(Request $request, RecurringBillService $bills, BillReminderDeliveryService $delivery): RedirectResponse
     {
         /** @var User $user */

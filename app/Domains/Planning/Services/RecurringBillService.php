@@ -180,8 +180,30 @@ final class RecurringBillService
             ->block(5, fn (): int => $this->syncEstimates($owner));
     }
 
+    public function deleteHiddenPattern(User $owner, int $billId): void
+    {
+        Cache::lock('recurring-bills-owner-'.$owner->id, 600)->block(5, function () use ($owner, $billId): void {
+            DB::transaction(static function () use ($owner, $billId): void {
+                $bill = DB::table('recurring_bills')->where('user_id', $owner->id)->where('id', $billId)
+                    ->whereIn('status', ['hidden_suggested', 'hidden_active', 'hidden_unpaid', 'hidden_paid', 'hidden_overdue'])
+                    ->lockForUpdate()->first();
+                abort_if($bill === null, 404);
+                $name = mb_strtolower(trim((string) $bill->merchant_name));
+                $owner->updatePreferencesAtomically(static function (array $prefs) use ($name): array {
+                    $excluded = is_array($prefs['excluded_recurring_patterns'] ?? null) ? $prefs['excluded_recurring_patterns'] : [];
+                    $prefs['excluded_recurring_patterns'] = array_values(array_unique([...$excluded, $name]));
+
+                    return $prefs;
+                });
+                DB::table('recurring_bills')->where('user_id', $owner->id)->where('id', $billId)->delete();
+            });
+        });
+    }
+
     private function syncEstimates(User $owner): int
     {
+        $owner->refresh();
+        $excluded = is_array($owner->preferences['excluded_recurring_patterns'] ?? null) ? $owner->preferences['excluded_recurring_patterns'] : [];
         $txns = Transaction::query()
             ->with('merchant')
             ->forOwner($owner)
@@ -205,7 +227,7 @@ final class RecurringBillService
             /** @var Transaction $last */
             $last = $group->last();
             $merchantName = (string) ($last->merchant?->name ?? $last->description);
-            if (trim($merchantName) === '' || $first->transaction_date->isSameDay($last->transaction_date)) {
+            if (trim($merchantName) === '' || in_array(mb_strtolower(trim($merchantName)), $excluded, true) || $first->transaction_date->isSameDay($last->transaction_date)) {
                 continue;
             }
 

@@ -130,6 +130,7 @@ final class FoundationStatusController extends Controller
         $hiddenNames = DB::table('recurring_bills')->where('user_id', $user->id)
             ->whereIn('status', ['hidden_suggested', 'hidden_active', 'hidden_unpaid', 'hidden_paid', 'hidden_overdue'])
             ->pluck('merchant_name')->map(static fn ($name): string => mb_strtolower(trim((string) $name)))->all();
+        $hiddenNames = array_merge($hiddenNames, is_array($user->preferences['excluded_recurring_patterns'] ?? null) ? $user->preferences['excluded_recurring_patterns'] : []);
         foreach ($hiddenNames as $name) {
             $recurringSeen[$name.'|bill'] = true;
         }

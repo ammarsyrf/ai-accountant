@@ -112,6 +112,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/planning/bills/preferences', [PlanningWorkspaceController::class, 'updateReminderPreferences'])->name('planning.bills.preferences');
     Route::post('/planning/bills/{billId}/dismiss', [PlanningWorkspaceController::class, 'dismissReminder'])->name('planning.bills.dismiss');
     Route::post('/planning/bills/{billId}/visibility', [PlanningWorkspaceController::class, 'setBillHidden'])->name('planning.bills.visibility');
+    Route::delete('/planning/bills/{billId}', [PlanningWorkspaceController::class, 'deleteHiddenBill'])->name('planning.bills.delete');
     Route::patch('/planning/bills/{billId}', [PlanningWorkspaceController::class, 'updateBillStatus'])->name('planning.bills.update');
 
     Route::get('/assistant', [AssistantWorkspaceController::class, 'index'])->name('assistant.index');

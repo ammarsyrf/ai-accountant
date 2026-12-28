@@ -659,7 +659,7 @@ export default function Index({
                             })}
                         </div>
                     )}
-                    {hiddenRecurringBills.length > 0 && <details className="text-sm"><summary>Pola disembunyikan ({hiddenRecurringBills.length})</summary><ul className="mt-2 space-y-2">{hiddenRecurringBills.map((bill) => <li key={bill.id} className="flex items-center justify-between gap-2"><span>{bill.merchant_name}</span><button type="button" className="ui-btn-secondary text-xs" onClick={() => router.post(`/planning/bills/${bill.id}/visibility`, { hidden: false }, { preserveScroll: true })} aria-label={`Kembalikan pola ${bill.merchant_name}`}>Kembalikan</button></li>)}</ul></details>}
+                    {hiddenRecurringBills.length > 0 && <details className="text-sm"><summary>Pola disembunyikan ({hiddenRecurringBills.length})</summary><ul className="mt-2 space-y-2">{hiddenRecurringBills.map((bill) => <li key={bill.id} className="flex flex-wrap items-center justify-between gap-2"><span>{bill.merchant_name}</span><div className="flex flex-wrap gap-2"><button type="button" className="ui-btn-secondary text-xs" onClick={() => router.post(`/planning/bills/${bill.id}/visibility`, { hidden: false }, { preserveScroll: true })} aria-label={`Kembalikan pola ${bill.merchant_name}`}>Kembalikan</button><button type="button" className="ui-btn-secondary text-xs" onClick={() => { if (window.confirm(`Hapus pola ${bill.merchant_name}? Riwayat transaksi tetap aman dan pola tidak akan terdeteksi lagi.`)) router.delete(`/planning/bills/${bill.id}`, { preserveScroll: true }); }} aria-label={`Hapus pola ${bill.merchant_name}`}>Hapus</button></div></li>)}</ul></details>}
                 </section>
                 </details>
 
