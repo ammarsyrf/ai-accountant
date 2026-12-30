@@ -2,10 +2,15 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-30 — Incremental Google OAuth (pisahkan scope login dari `gmail.readonly`)
+- [GmailOAuthConnector.php](app/Domains/Integrations/Connectors/GmailOAuthConnector.php): tambah `loginScopes()` (`openid`, `email`, `profile`) dan parameter opsional `$scopes` pada `authorizationUrl()`.
+- [GoogleAuthController.php](app/Http/Controllers/Web/Auth/GoogleAuthController.php): login `/auth/google` sekarang hanya meminta `openid email profile` (tidak memaksa `gmail.readonly`), dan hanya memanggil `connectFromOAuth` / `watchService` / `queueSync` jika token menyertakan `gmail.readonly`. Koneksi Gmail tetap diminta secara eksplisit lewat halaman **Koneksi Email** (`/api/v1/integrations/gmail/connect`). Akun yang sudah terhubung sebelumnya tidak terdampak.
+- Verifikasi lokal: `GoogleAuthTest`, `GoogleAuthWatchTest`, `OAuthIntegrationTest` **9 passed (81 assertions)**, `php vendor/bin/pint --test` **PASS**. Deploy: pending.
+
 ## 2026-12-30 — Pembaruan Kebijakan Privasi, Ketentuan, & Landing untuk Verifikasi Google OAuth
 - [Legal/Privacy.tsx](resources/js/Pages/Legal/Privacy.tsx): lengkapi seluruh persyaratan Google App Privacy Policy dalam Bahasa Indonesia **dan** ringkasan English — scope lengkap (`openid`, `email`, `profile`, `gmail.readonly`), penggunaan data, kepatuhan **Google API Services User Data Policy (Limited Use)**, pernyataan eksplisit **tidak melatih model AI/ML umum**, pengungkapan pemrosesan teknis AI (Gemini API & fallback OpenRouter setelah redaksi), mekanisme keamanan (TLS + enkripsi at-rest + isolasi pemilik), retensi & penghapusan data dengan email kontak resmi (`ammarfte78@gmail.com`), serta pemberitahuan perubahan kebijakan.
 - [Legal/Terms.tsx](resources/js/Pages/Legal/Terms.tsx) & [Landing.tsx](resources/js/Pages/Landing.tsx): tambahkan kontak pengembang Zenerie dan pernyataan eksplisit kepatuhan Limited Use + larangan pelatihan AI/ML langsung di halaman beranda.
-- Verifikasi lokal: `npm run build` PASS (`4.49s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **18/18 files (40 tests passed)**. Deploy: pending.
+- Verifikasi lokal: `npm run build` PASS (`4.49s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **18/18 files (40 tests passed)**. **Live di produksi (`ef35f93`, backup `/home/zeneriem/backups/ai-accountant-20261230-ef35f93/` terverifikasi).**
 
 ## 2026-12-30 — Filter newsletter Stockbit Snips & promo di `EmailRelevanceFilter`
 - [EmailRelevanceFilter.php](app/Domains/Ingestion/Services/EmailRelevanceFilter.php): tolak email non-transaksional dari pengirim newsletter/digest/promo/snips (mis. `snips@stockbit.com`) dan subjek berita pasar (`stockbit daily`, `ihsg turun/naik`, `berencana buyback`, `pasar modal`) **sebelum** fast-path `SenderRegistry`, kecuali subjeknya memuat sinyal transaksi nyata (`transaksi`, `receipt`, `invoice`, `dividend`, `trade confirmation`, dll.).

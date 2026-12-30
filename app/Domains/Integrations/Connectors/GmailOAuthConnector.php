@@ -27,7 +27,20 @@ final class GmailOAuthConnector implements OAuthConnectorContract
         ];
     }
 
-    public function authorizationUrl(string $state, string $codeChallenge, ?string $redirectUri = null): string
+    /**
+     * Minimal identity scopes for sign-in (incremental authorization).
+     *
+     * @return list<string>
+     */
+    public function loginScopes(): array
+    {
+        return ['openid', 'email', 'profile'];
+    }
+
+    /**
+     * @param  list<string>|null  $scopes
+     */
+    public function authorizationUrl(string $state, string $codeChallenge, ?string $redirectUri = null, ?array $scopes = null): string
     {
         $clientId = (string) config('services.gmail.client_id');
         $redirect = $redirectUri ?? (string) config('services.gmail.redirect');
@@ -40,7 +53,7 @@ final class GmailOAuthConnector implements OAuthConnectorContract
             'client_id' => $clientId,
             'redirect_uri' => $redirect,
             'response_type' => 'code',
-            'scope' => implode(' ', $this->defaultScopes()),
+            'scope' => implode(' ', $scopes ?? $this->defaultScopes()),
             'state' => $state,
             'code_challenge' => $codeChallenge,
             'code_challenge_method' => 'S256',

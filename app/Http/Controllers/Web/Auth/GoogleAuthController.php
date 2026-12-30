@@ -43,7 +43,7 @@ final class GoogleAuthController extends Controller
         ]);
 
         try {
-            $url = $connector->authorizationUrl($state, $codeChallenge, route('auth.google.callback'));
+            $url = $connector->authorizationUrl($state, $codeChallenge, route('auth.google.callback'), $connector->loginScopes());
         } catch (IntegrationException) {
             $request->session()->forget(self::SESSION_KEY);
 
@@ -137,27 +137,29 @@ final class GoogleAuthController extends Controller
         Auth::login($user, true);
         $request->session()->regenerate();
 
-        $account = $integrations->connectFromOAuth(
-            owner: $user,
-            provider: IntegrationProvider::Gmail,
-            payload: $payload,
-            request: $request,
-        );
+        if (in_array('https://www.googleapis.com/auth/gmail.readonly', $payload->scopes, true)) {
+            $account = $integrations->connectFromOAuth(
+                owner: $user,
+                provider: IntegrationProvider::Gmail,
+                payload: $payload,
+                request: $request,
+            );
 
-        // Register Gmail Pub/Sub watch immediately so new users receive realtime push emails.
-        try {
-            $watchService->register($account);
-        } catch (\Throwable) {
-            // A watch failure must not block login; the daily renewal command will retry.
-        }
+            // Register Gmail Pub/Sub watch immediately so connected users receive realtime push emails.
+            try {
+                $watchService->register($account);
+            } catch (\Throwable) {
+                // A watch failure must not block login; the daily renewal command will retry.
+            }
 
-        // Kick off the 90-day backfill immediately so the user's first
-        // transactions appear without them having to press anything (FR-04/06).
-        try {
-            $integrations->queueSync($user, $account, $request);
-        } catch (\Throwable) {
-            // A sync that cannot be queued must not block login; the scheduler
-            // will pick the account up on its next run.
+            // Kick off the 90-day backfill immediately so the user's first
+            // transactions appear without them having to press anything (FR-04/06).
+            try {
+                $integrations->queueSync($user, $account, $request);
+            } catch (\Throwable) {
+                // A sync that cannot be queued must not block login; the scheduler
+                // will pick the account up on its next run.
+            }
         }
 
         $audit->record(

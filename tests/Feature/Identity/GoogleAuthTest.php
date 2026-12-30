@@ -41,10 +41,11 @@ it('redirects to Google OAuth account chooser and signs in + connects Gmail for 
     expect($location)
         ->toContain('accounts.google.com/o/oauth2/v2/auth')
         ->toContain('select_account')
-        ->toContain('gmail.readonly');
+        ->not->toContain('gmail.readonly');
 
     parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
-    expect($query['redirect_uri'])->toBe(route('auth.google.callback'));
+    expect($query['redirect_uri'])->toBe(route('auth.google.callback'))
+        ->and($query['scope'])->toBe('openid email profile');
 
     Http::fake([
         'https://oauth2.googleapis.com/token' => Http::response([
@@ -110,4 +111,33 @@ it('auto-registers and signs in a new Google user even when other accounts alrea
         ->where('provider', IntegrationProvider::Gmail)
         ->where('email_address', 'newuser@gmail.com')
         ->exists())->toBeTrue();
+});
+
+it('signs in with minimal identity scopes without creating a Gmail connected account', function (): void {
+    config()->set('services.gmail.client_id', 'google-client-id');
+    config()->set('services.gmail.client_secret', 'google-client-secret');
+    config()->set('services.gmail.redirect', 'http://localhost:8000/api/v1/integrations/oauth/gmail/callback');
+
+    $redirectResponse = $this->get('/auth/google');
+    parse_str((string) parse_url((string) $redirectResponse->headers->get('Location'), PHP_URL_QUERY), $query);
+
+    Http::fake([
+        'https://oauth2.googleapis.com/token' => Http::response([
+            'access_token' => 'ya29.login-only',
+            'expires_in' => 3600,
+            'scope' => 'openid email profile',
+        ], 200),
+        'https://www.googleapis.com/oauth2/v3/userinfo' => Http::response([
+            'sub' => 'google-sub-min-1',
+            'name' => 'Minimal Scope User',
+            'email' => 'minimal@gmail.com',
+        ], 200),
+    ]);
+
+    $this->get('/auth/google/callback?state='.$query['state'].'&code=login-only-code')
+        ->assertRedirect(route('foundation.status'));
+
+    $user = User::query()->where('email', 'minimal@gmail.com')->firstOrFail();
+    $this->assertAuthenticatedAs($user);
+    expect(ConnectedAccount::query()->where('user_id', $user->id)->exists())->toBeFalse();
 });
