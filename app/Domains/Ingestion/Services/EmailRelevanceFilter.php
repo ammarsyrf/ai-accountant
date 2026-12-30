@@ -11,10 +11,20 @@ final class EmailRelevanceFilter
 {
     private const FINANCIAL_ACTIVITY_PATTERN = '/\b(receipt|invoice|payment|transaction|transaksi|pembayaran|transfer|mutasi|e-?statement|statement|tagihan|struk|debit|kredit|credit note|top ?up|redemption|dividend|dividen|deposit|withdrawal|bukti transaksi|order confirmation|refund|bill|payout|settlement)\b/i';
 
+    private const NEWSLETTER_SENDER_LOCAL_PATTERN = '/^(snips|newsletter|digest|promo|promosi|marketing|news|berita|editorial|blog|campaign)$/i';
+
+    private const TRANSACTIONAL_SUBJECT_PATTERN = '/\b(receipt|invoice|payment|transaksi|pembayaran|transfer|mutasi|e-?statement|statement|tagihan|struk|order confirmation|trade confirmation|konfirmasi transaksi|bukti transaksi|top ?up|dividend|dividen|withdrawal|deposit|refund|payout|settlement)\b/i';
+
+    private const MARKET_NEWS_SUBJECT_PATTERN = '/\b(stockbit daily|ihsg turun|ihsg naik|berencana buyback|pasar modal)\b/i';
+
     public function isRelevant(FetchedEmailMessage $message): bool
     {
         $senderDomain = $this->extractSenderDomain((string) ($message->sender ?? ''));
         if ($senderDomain === null) {
+            return false;
+        }
+
+        if ($this->isNonTransactionalNewsletter($message)) {
             return false;
         }
 
@@ -71,6 +81,37 @@ final class EmailRelevanceFilter
         $codeSuffix = '[\d][\d.,]*\s*(?:'.$codeGroup.')\b';
 
         return '/(?:'.$wordPrefix.'|'.$symbolPrefix.'|'.$codeSuffix.')/i';
+    }
+
+    private function isNonTransactionalNewsletter(FetchedEmailMessage $message): bool
+    {
+        $subject = (string) ($message->subject ?? '');
+        if (preg_match(self::TRANSACTIONAL_SUBJECT_PATTERN, $subject) === 1) {
+            return false;
+        }
+
+        $localPart = $this->extractSenderLocalPart((string) ($message->sender ?? ''));
+        if ($localPart !== null && preg_match(self::NEWSLETTER_SENDER_LOCAL_PATTERN, $localPart) === 1) {
+            return true;
+        }
+
+        return preg_match(self::MARKET_NEWS_SUBJECT_PATTERN, $subject) === 1;
+    }
+
+    private function extractSenderLocalPart(string $sender): ?string
+    {
+        $address = $sender;
+        if (preg_match('/<([^>]+)>/', $sender, $matches) === 1) {
+            $address = $matches[1];
+        }
+
+        $address = trim($address);
+        $atPos = strrpos($address, '@');
+        if ($atPos === false || $atPos === 0) {
+            return null;
+        }
+
+        return strtolower(trim(substr($address, 0, $atPos)));
     }
 
     private function extractSenderDomain(string $sender): ?string

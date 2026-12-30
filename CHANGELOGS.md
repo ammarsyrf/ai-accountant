@@ -2,9 +2,13 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-30 — Filter newsletter Stockbit Snips & promo di `EmailRelevanceFilter`
+- [EmailRelevanceFilter.php](app/Domains/Ingestion/Services/EmailRelevanceFilter.php): tolak email non-transaksional dari pengirim newsletter/digest/promo/snips (mis. `snips@stockbit.com`) dan subjek berita pasar (`stockbit daily`, `ihsg turun/naik`, `berencana buyback`, `pasar modal`) **sebelum** fast-path `SenderRegistry`, kecuali subjeknya memuat sinyal transaksi nyata (`transaksi`, `receipt`, `invoice`, `dividend`, `trade confirmation`, dll.).
+- Verifikasi lokal: `EmailRelevanceFilterNewsletterTest` **1/1 PASS**, `MultiTransactionAndCurrencyExtractionTest` + `Phase1SecurityFixesTest` **13/13 PASS**, `php vendor/bin/pint --test` **PASS**. Deploy: pending.
+
 ## 2026-12-30 — Optimistic instant actions di Inbox & Review (`/reconciliation`)
 - [Reconciliation/Index.tsx](resources/js/Pages/Reconciliation/Index.tsx): aksi **Tolak**, **Buat transaksi terpisah**, dan **Hubungkan sebagai duplikat** sekarang langsung menghilangkan item dari antrean secara optimistik (`showProgress: false`, partial reload `only: ['matches', 'pendingReviewCount', 'flash']`, `preserveState: true`) sehingga terasa instan tanpa loading bar panjang. Jika request gagal, item otomatis dikembalikan disertai `gooeyToast.error`.
-- Verifikasi lokal: `npm run build` PASS (`3.00s`), `npx tsc --noEmit` PASS, Vitest `Reconciliation` **2/2 PASS**. Deploy: pending.
+- Verifikasi lokal: `npm run build` PASS (`3.00s`), `npx tsc --noEmit` PASS, Vitest `Reconciliation` **2/2 PASS**. **Live di produksi (`ebb3719`, backup `/home/zeneriem/backups/ai-accountant-20261230-ebb3719/` terverifikasi).**
 
 ## 2026-12-30 — Retry & fault-tolerance per pesan di `GmailMessageFetcher`
 - [GmailMessageFetcher.php](app/Domains/Ingestion/Connectors/GmailMessageFetcher.php): tambah retry otomatis (2x, 400ms) untuk timeout/`429`/`5xx`, lewati pesan yang sudah dihapus (`404`), dan teruskan batch jika hanya sebagian pesan gagal sementara (tetap gagal cepat pada `401`/`403` atau jika seluruh batch gagal).
