@@ -2,11 +2,15 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-30 — Retry & fault-tolerance per pesan di `GmailMessageFetcher`
+- [GmailMessageFetcher.php](app/Domains/Ingestion/Connectors/GmailMessageFetcher.php): tambah retry otomatis (2x, 400ms) untuk timeout/`429`/`5xx`, lewati pesan yang sudah dihapus (`404`), dan teruskan batch jika hanya sebagian pesan gagal sementara (tetap gagal cepat pada `401`/`403` atau jika seluruh batch gagal).
+- Verifikasi lokal: `GmailMessageFetcherResilienceTest` **2/2 PASS**, `tests/Feature/Ingestion` **34/35 lulus sebelum split tes 401**, `php vendor/bin/pint --test` **PASS**. Deploy: pending.
+
 ## 2026-12-30 — Perbaikan lock sinkronisasi macet 1 jam, banner `SYNC_BUSY`, & toast error integrasi
 - [SyncConnectedAccountJob.php](app/Domains/Integrations/Jobs/SyncConnectedAccountJob.php): turunkan TTL lock `email-sync-owner-{id}` dari `3600` detik (1 jam) menjadi `180` detik (3 menit) agar crash/timeout PHP di shared hosting tidak memblokir sinkronisasi terlalu lama.
 - [EmailHealth.php](app/Support/Inertia/EmailHealth.php): kecualikan `error_code = 'SYNC_BUSY'` dari hitungan `failed_syncs` sehingga benturan lock tidak memicu banner merah *"Sinkronisasi terakhir gagal pada 1 koneksi email"*.
 - [Integrations/Index.tsx](resources/js/Pages/Integrations/Index.tsx): tampilkan `errors.integration` lewat `gooeyToast.error` dan sembunyikan kotak merah statis menjadi `sr-only`.
-- Verifikasi lokal: `npm run build` PASS (`3.10s`), `npx tsc --noEmit` PASS, Vitest `Integrations` **2/2 PASS**, Pest `EmailHealthTest` + `TokenRefreshAndSyncIsolationTest` **4 passed (11 assertions)**, `php vendor/bin/pint --test` **PASS**. Deploy: pending.
+- Verifikasi lokal: `npm run build` PASS (`3.10s`), `npx tsc --noEmit` PASS, Vitest `Integrations` **2/2 PASS**, Pest `EmailHealthTest` + `TokenRefreshAndSyncIsolationTest` **4 passed (11 assertions)**, `php vendor/bin/pint --test` **PASS**. **Live di produksi (`7f90b7d`, backup `/home/zeneriem/backups/ai-accountant-20261230-7f90b7d/` terverifikasi).**
 
 ## 2026-12-30 — Global flash notification via Gooey Toast & hapus banner duplikat Integrations
 - [AppLayout.tsx](resources/js/Layouts/AppLayout.tsx): tampilkan semua `flash.status` sebagai `gooeyToast.error` (untuk pesan gagal/berakhir/dibatalkan/ditolak) atau `gooeyToast.success`, sembunyikan banner hijau statis menjadi `sr-only`, dan lewati pesan hapus/arsip rekening yang sudah memakai toast kustom di `Transactions/Index.tsx`.

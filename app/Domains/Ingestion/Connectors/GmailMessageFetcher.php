@@ -11,7 +11,10 @@ use App\Domains\Ingestion\Models\SenderRegistry;
 use App\Domains\Integrations\Exceptions\IntegrationException;
 use App\Domains\Integrations\Models\ConnectedAccount;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 final class GmailMessageFetcher implements EmailMessageFetcherContract
 {
@@ -52,16 +55,18 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
 
         $listResponse = Http::withToken($accessToken)
             ->timeout(20)
+            ->retry(2, 400, fn (\Throwable $e): bool => $this->shouldRetry($e), throw: false)
             ->get('https://gmail.googleapis.com/gmail/v1/users/me/messages', $query);
 
         if (! $listResponse->successful()) {
-            throw new IntegrationException('Failed to fetch Gmail message list.');
+            throw new IntegrationException("Failed to fetch Gmail message list (HTTP {$listResponse->status()}).");
         }
 
         $listData = $listResponse->json();
         $messageRefs = is_array($listData['messages'] ?? null) ? $listData['messages'] : [];
 
         $messages = [];
+        $failedDetails = 0;
         $maxTimestamp = is_int($cursorState['max_timestamp'] ?? null)
             ? $cursorState['max_timestamp']
             : (is_int($cursorState['after_timestamp'] ?? null) ? $cursorState['after_timestamp'] : 0);
@@ -75,12 +80,27 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
 
             $detailResponse = Http::withToken($accessToken)
                 ->timeout(20)
+                ->retry(2, 400, fn (\Throwable $e): bool => $this->shouldRetry($e), throw: false)
                 ->get("https://gmail.googleapis.com/gmail/v1/users/me/messages/{$messageId}", [
                     'format' => 'full',
                 ]);
 
             if (! $detailResponse->successful()) {
-                throw new IntegrationException("Failed to fetch Gmail message {$messageId}.");
+                $status = $detailResponse->status();
+                if ($status === 404) {
+                    continue;
+                }
+                if ($status === 401 || $status === 403) {
+                    throw new IntegrationException("Failed to fetch Gmail message {$messageId} (HTTP {$status}).");
+                }
+
+                $failedDetails++;
+                Log::warning('gmail.fetch_message_failed', [
+                    'message_id' => $messageId,
+                    'status' => $status,
+                ]);
+
+                continue;
             }
 
             $detail = $detailResponse->json();
@@ -96,6 +116,10 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
                 $maxTimestamp = $fetched->receivedAt->timestamp;
                 $hasTimestamp = true;
             }
+        }
+
+        if ($messages === [] && $failedDetails > 0) {
+            throw new IntegrationException("Failed to fetch {$failedDetails} Gmail message(s).");
         }
 
         $nextPageToken = isset($listData['nextPageToken']) && is_string($listData['nextPageToken']) && $listData['nextPageToken'] !== ''
@@ -178,6 +202,21 @@ final class GmailMessageFetcher implements EmailMessageFetcherContract
     /**
      * @return array<string, mixed>
      */
+    private function shouldRetry(\Throwable $e): bool
+    {
+        if ($e instanceof ConnectionException) {
+            return true;
+        }
+
+        if ($e instanceof RequestException) {
+            $status = $e->response->status();
+
+            return $status === 429 || $status >= 500;
+        }
+
+        return false;
+    }
+
     private function decodeCursor(?string $cursor): array
     {
         if ($cursor === null || $cursor === '') {
