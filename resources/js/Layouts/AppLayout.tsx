@@ -1,6 +1,6 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
-import { GooeyToaster } from 'goey-toast';
-import { useEffect, useState, type ReactNode } from 'react';
+import { GooeyToaster, gooeyToast } from 'goey-toast';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import BrandLogo from '@/Components/BrandLogo';
 import FloatingAiBuddy from '@/Components/FloatingAiBuddy';
 import TransactionIcon from '@/Components/TransactionIcon';
@@ -42,6 +42,26 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
         router.post('/settings/locale', { locale: nextLocale }, { preserveScroll: true });
     };
     const flashStatus = props.flash?.status;
+    const lastFlashRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (!flashStatus) {
+            lastFlashRef.current = null;
+            return;
+        }
+        if (lastFlashRef.current === flashStatus) return;
+        lastFlashRef.current = flashStatus;
+
+        if (flashStatus === 'Rekening berhasil dihapus.' || flashStatus.startsWith('Rekening dinonaktifkan')) {
+            return;
+        }
+
+        if (/gagal|berakhir|dibatalkan|tidak ditemukan|ditolak|error|failed/i.test(flashStatus)) {
+            gooeyToast.error(flashStatus);
+        } else {
+            gooeyToast.success(flashStatus);
+        }
+    }, [flashStatus]);
     const quickAccounts = props.quickAddAccounts ?? [];
     const emailHealth = props.emailHealth;
     const pendingReviewCount = props.pendingReviewCount ?? 0;
@@ -474,10 +494,8 @@ export default function AppLayout({ title, subtitle, periodLabel, children }: Ap
                 </header>
 
                 {flashStatus && (
-                    <div role="status" className="mx-auto w-full max-w-[1360px] px-4 pt-4 sm:px-6">
-                        <div className="st-badge-success rounded-lg px-4 py-3 text-sm font-medium">
-                            {flashStatus}
-                        </div>
+                    <div role="status" className="sr-only">
+                        {flashStatus}
                     </div>
                 )}
 

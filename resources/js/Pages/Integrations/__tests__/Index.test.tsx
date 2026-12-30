@@ -1,7 +1,16 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { router } from '@inertiajs/react';
+import { gooeyToast } from 'goey-toast';
 import { describe, expect, it, vi } from 'vitest';
 import Index from '../Index';
+
+vi.mock('goey-toast', () => ({
+    GooeyToaster: () => null,
+    gooeyToast: {
+        success: vi.fn(),
+        error: vi.fn(),
+    },
+}));
 
 let mockFlashStatus: string | null = null;
 
@@ -97,6 +106,7 @@ describe('Integrations page', () => {
         );
 
         expect(screen.getAllByText(/Sinkronisasi Gmail berhasil/i).length).toBeGreaterThanOrEqual(1);
+        expect(gooeyToast.success).toHaveBeenCalledWith(expect.stringMatching(/Sinkronisasi Gmail berhasil/i));
         expect(screen.getByText('Diproses: 4')).toBeInTheDocument();
         expect(screen.getByText('Gagal: 1')).toBeInTheDocument();
         expect(screen.getByText('Perlu ditinjau: 2')).toBeInTheDocument();

@@ -2,9 +2,14 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-30 — Global flash notification via Gooey Toast & hapus banner duplikat Integrations
+- [AppLayout.tsx](resources/js/Layouts/AppLayout.tsx): tampilkan semua `flash.status` sebagai `gooeyToast.error` (untuk pesan gagal/berakhir/dibatalkan/ditolak) atau `gooeyToast.success`, sembunyikan banner hijau statis menjadi `sr-only`, dan lewati pesan hapus/arsip rekening yang sudah memakai toast kustom di `Transactions/Index.tsx`.
+- [Integrations/Index.tsx](resources/js/Pages/Integrations/Index.tsx): hapus banner `activeNotice` duplikat dan tambahkan `gooeyToast.error` saat permintaan sinkronisasi gagal dimulai.
+- Verifikasi lokal: `npm run build` PASS (`3.17s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **18/18 files (40 tests passed)**. Deploy: pending.
+
 ## 2026-12-30 — Perbaikan state OAuth Gmail/Outlook (fallback cache terikat pemilik)
 - [IntegrationController.php](app/Http/Controllers/Api/V1/Integrations/IntegrationController.php): simpan state + PKCE `code_verifier` di cache terikat `user_id` selama 15 menit (di samping session + `session()->save()`), lalu terima callback dari session atau cache yang cocok dan belum pernah dipakai (`Cache::pull`). Mencegah error *"Sesi otorisasi Gmail sudah berakhir atau pernah digunakan"* saat cookie session sempat reset/balapan antar tab; replay dan akses lintas user tetap ditolak (`422`).
-- Verifikasi lokal: `OAuthIntegrationTest` **3/3 (26 assertions)**, `php vendor/bin/pint --test` **PASS**. Deploy: pending.
+- Verifikasi lokal: `OAuthIntegrationTest` **3/3 (26 assertions)**, `php vendor/bin/pint --test` **PASS**. **Live di produksi (`c776be8`, backup `/home/zeneriem/backups/ai-accountant-20261230-c776be8/` terverifikasi).**
 
 ## 2026-12-30 — Optimasi layout desktop & mobile halaman Transaksi & Jurnal
 - [Transactions/Index.tsx](resources/js/Pages/Transactions/Index.tsx): ubah `Rekening keuangan` dari sidebar sempit (`lg:col-span-1`) menjadi grid kartu full-width responsif (`1/2/3` kolom) dengan baris aksi `Edit` / `Hapus` / `Yakin hapus` terpisah agar nama rekening & saldo tidak terpotong di desktop maupun mobile.

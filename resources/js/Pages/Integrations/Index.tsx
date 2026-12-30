@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
+import { gooeyToast } from 'goey-toast';
 import AppLayout from '@/Layouts/AppLayout';
 import { t } from '@/lib/i18n';
 import type { SharedInertiaProps } from '@/types/identity';
@@ -56,21 +57,24 @@ export default function Index({
     const { props } = usePage<SharedInertiaProps>();
     const activeLocale = props?.auth?.user?.locale ?? 'id';
     const errors = (props.errors ?? {}) as Record<string, string | undefined>;
-    const flashStatus = props.flash?.status ?? null;
     const [syncing, setSyncing] = useState<{ id: number; mode: 'sync' | 'full' } | null>(null);
     const [scanDays, setScanDays] = useState<Record<number, number>>({});
-    const [dismissedNotice, setDismissedNotice] = useState<string | null>(null);
-
-    const activeNotice = flashStatus && flashStatus !== dismissedNotice ? flashStatus : null;
 
     const triggerSync = (id: number, fullRescan = false) => {
-        setDismissedNotice(null);
+        const showError = () => {
+            gooeyToast.error('Sinkronisasi belum berhasil dimulai', {
+                description: 'Coba lagi setelah memeriksa koneksi.',
+            });
+        };
         router.post(
             `/integrations/${id}/sync`,
             fullRescan ? { full_rescan: true, lookback_days: scanDays[id] ?? 90 } : {},
             {
                 preserveScroll: true,
                 onStart: () => setSyncing({ id, mode: fullRescan ? 'full' : 'sync' }),
+                onError: showError,
+                onHttpException: showError,
+                onNetworkError: showError,
                 onFinish: () => setSyncing(null),
             },
         );
@@ -97,23 +101,6 @@ export default function Index({
             {errors.integration && (
                 <div role="alert" className="ui-alert-error mb-4">
                     {errors.integration}
-                </div>
-            )}
-
-            {activeNotice && (
-                <div
-                    role="status"
-                    className="st-badge-success mb-4 flex items-start justify-between gap-3 rounded-lg px-4 py-3 text-sm font-medium"
-                >
-                    <span>{activeNotice}</span>
-                    <button
-                        type="button"
-                        onClick={() => setDismissedNotice(activeNotice)}
-                        aria-label="Tutup notifikasi"
-                        className="shrink-0 text-xs underline opacity-80 hover:opacity-100"
-                    >
-                        Tutup
-                    </button>
                 </div>
             )}
 
