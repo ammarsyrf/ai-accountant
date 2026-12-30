@@ -296,14 +296,14 @@ export default function Index({
                             })}
                         </div>
 
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-6">
                             <input
                                 type="search"
                                 aria-label="Cari transaksi"
                                 placeholder="Cari merchant / kategori..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="ui-input text-xs lg:col-span-2"
+                                className="ui-input text-xs sm:col-span-2 xl:col-span-2"
                             />
                             <select
                                 aria-label="Filter kategori"
@@ -471,8 +471,8 @@ export default function Index({
                     )}
                 </section>
 
-                <div className="order-1 mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-                    <section id="accounts-section" aria-labelledby="accounts-heading" className="ui-card scroll-mt-6 p-5 lg:col-span-1">
+                <div className="order-1 mt-4 flex flex-col gap-5 sm:mt-6">
+                    <section id="accounts-section" aria-labelledby="accounts-heading" className="ui-card scroll-mt-6 p-4 sm:p-5">
                         <h2 id="accounts-heading" className="scroll-mt-6 text-base font-semibold">
                             Rekening keuangan ({financialAccounts.length})
                         </h2>
@@ -482,9 +482,9 @@ export default function Index({
                                 Belum ada rekening keuangan. Tambahkan rekening tunai, bank, atau e-wallet di bawah ini terlebih dahulu.
                             </p>
                         ) : (
-                            <ul className="mt-4 divide-y divide-stone-200 dark:divide-zinc-800">
+                            <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                                 {financialAccounts.map((acc) => (
-                                    <li key={acc.id} className="py-3 first:pt-0 last:pb-0">
+                                    <li key={acc.id} className="ui-card-subtle flex flex-col justify-between gap-2.5 p-3.5">
                                         {editingAccountId === acc.id ? (
                                             <form
                                                 onSubmit={(e) => {
@@ -543,19 +543,21 @@ export default function Index({
                                                 </div>
                                             </form>
                                         ) : (
-                                            <div className="flex items-start justify-between gap-2">
-                                                <div className="min-w-0">
-                                                    <p className="truncate text-sm font-semibold">{acc.name}</p>
-                                                    <p className="text-xs ui-muted">
-                                                        {labelAccountType(acc.account_type)}
-                                                        {acc.institution ? ` · ${acc.institution}` : ''}
-                                                        {acc.account_number_masked ? ` · ${acc.account_number_masked}` : ''}
-                                                    </p>
-                                                </div>
-                                                <div className="flex shrink-0 items-center gap-2">
-                                                    <span className="text-sm font-semibold tabular-nums">
+                                            <div className="flex flex-1 flex-col justify-between gap-2.5">
+                                                <div className="flex items-start justify-between gap-3">
+                                                    <div className="min-w-0">
+                                                        <p className="break-words text-sm font-semibold">{acc.name}</p>
+                                                        <p className="text-xs ui-muted">
+                                                            {labelAccountType(acc.account_type)}
+                                                            {acc.institution ? ` · ${acc.institution}` : ''}
+                                                            {acc.account_number_masked ? ` · ${acc.account_number_masked}` : ''}
+                                                        </p>
+                                                    </div>
+                                                    <span className="shrink-0 text-sm font-semibold tabular-nums">
                                                         {maskAmount(formatMoney(acc.ledger_balance, acc.currency_code, activeLocale), hideAmounts)}
                                                     </span>
+                                                </div>
+                                                <div className="flex items-center justify-end gap-3 border-t border-stone-200/70 pt-2 dark:border-zinc-800/70">
                                                     <button
                                                         type="button"
                                                         onClick={() => {
@@ -573,7 +575,7 @@ export default function Index({
                                                         Edit
                                                     </button>
                                                     {confirmDeleteAccountId === acc.id ? (
-                                                        <span className="inline-flex items-center gap-1.5">
+                                                        <span className="inline-flex items-center gap-2">
                                                             <button
                                                                 type="button"
                                                                 disabled={deletingAccountId === acc.id}
@@ -637,30 +639,30 @@ export default function Index({
                             </ul>
                         )}
 
-                        <form onSubmit={submitAccount} className="mt-5 space-y-3 border-t border-stone-200 pt-4 dark:border-zinc-800" noValidate>
+                        <form onSubmit={submitAccount} className="mt-5 border-t border-stone-200 pt-4 dark:border-zinc-800" noValidate>
                             <h3 className="text-sm font-semibold">Tambah rekening keuangan</h3>
 
-                            <div>
-                                <label htmlFor="fa-name" className="ui-label text-xs">
-                                    Nama rekening
-                                </label>
-                                <input
-                                    id="fa-name"
-                                    type="text"
-                                    required
-                                    value={accountForm.data.name}
-                                    onChange={(e) => accountForm.setData('name', e.target.value)}
-                                    placeholder="BCA Utama"
-                                    className="ui-input mt-1"
-                                />
-                                {accountForm.errors.name && (
-                                    <p role="alert" className="mt-1 text-xs font-medium text-red-800 dark:text-red-300">
-                                        {accountForm.errors.name}
-                                    </p>
-                                )}
-                            </div>
+                            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+                                <div>
+                                    <label htmlFor="fa-name" className="ui-label text-xs">
+                                        Nama rekening
+                                    </label>
+                                    <input
+                                        id="fa-name"
+                                        type="text"
+                                        required
+                                        value={accountForm.data.name}
+                                        onChange={(e) => accountForm.setData('name', e.target.value)}
+                                        placeholder="BCA Utama"
+                                        className="ui-input mt-1"
+                                    />
+                                    {accountForm.errors.name && (
+                                        <p role="alert" className="mt-1 text-xs font-medium text-red-800 dark:text-red-300">
+                                            {accountForm.errors.name}
+                                        </p>
+                                    )}
+                                </div>
 
-                            <div className="grid grid-cols-2 gap-3">
                                 <div>
                                     <label htmlFor="fa-type" className="ui-label text-xs">
                                         Tipe
@@ -692,15 +694,15 @@ export default function Index({
                                         className="ui-input mt-1 tabular-nums"
                                     />
                                 </div>
-                            </div>
 
-                            <button type="submit" disabled={accountForm.processing} className="ui-btn-primary w-full">
-                                {accountForm.processing ? 'Menambahkan...' : 'Tambah rekening'}
-                            </button>
+                                <button type="submit" disabled={accountForm.processing} className="ui-btn-primary w-full">
+                                    {accountForm.processing ? 'Menambahkan...' : 'Tambah rekening'}
+                                </button>
+                            </div>
                         </form>
                     </section>
 
-                    <section id="record-txn-section" aria-labelledby="record-txn-heading" className="ui-card scroll-mt-6 p-6 lg:col-span-2">
+                    <section id="record-txn-section" aria-labelledby="record-txn-heading" className="ui-card scroll-mt-6 p-4 sm:p-5">
                         <h2 id="record-txn-heading" className="scroll-mt-6 text-base font-semibold">
                             Catat transaksi manual
                         </h2>
