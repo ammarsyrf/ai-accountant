@@ -93,3 +93,54 @@ it('rejects invalid or missing OAuth state on callback', function (): void {
         ->getJson('/api/v1/integrations/oauth/gmail/callback?code=abc&state=tampered-state')
         ->assertStatus(422);
 });
+
+it('recovers OAuth callback via owner-bound cache state when session is lost and blocks replay or cross-owner reuse', function (): void {
+    config([
+        'services.gmail.client_id' => 'g-client',
+        'services.gmail.client_secret' => 'g-secret',
+        'services.gmail.redirect' => 'http://localhost:8000/api/v1/integrations/oauth/gmail/callback',
+    ]);
+
+    Http::fake([
+        'https://oauth2.googleapis.com/token' => Http::response([
+            'access_token' => 'ya29.cached',
+            'refresh_token' => '1//cached',
+            'expires_in' => 3600,
+            'scope' => 'https://www.googleapis.com/auth/gmail.readonly',
+        ], 200),
+        'https://www.googleapis.com/oauth2/v3/userinfo' => Http::response([
+            'sub' => 'g-sub-cached',
+            'email' => 'cached@gmail.com',
+            'name' => 'Cached Gmail',
+        ], 200),
+    ]);
+
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+
+    $connect = $this->actingAs($owner)->getJson('/api/v1/integrations/gmail/connect')->assertOk();
+    parse_str((string) parse_url($connect->json('data.authorization_url'), PHP_URL_QUERY), $query);
+    $state = (string) $query['state'];
+
+    // Simulate lost/reset session cookie on redirect back.
+    session()->flush();
+
+    $this->actingAs($owner)
+        ->getJson("/api/v1/integrations/oauth/gmail/callback?code=c-ok&state={$state}")
+        ->assertOk()
+        ->assertJsonPath('data.integration.email_address', 'cached@gmail.com');
+
+    // Replay of the same state is rejected.
+    $this->actingAs($owner)
+        ->getJson("/api/v1/integrations/oauth/gmail/callback?code=c-ok&state={$state}")
+        ->assertStatus(422);
+
+    // Cross-owner user cannot redeem owner's cached state.
+    $connect2 = $this->actingAs($owner)->getJson('/api/v1/integrations/gmail/connect')->assertOk();
+    parse_str((string) parse_url($connect2->json('data.authorization_url'), PHP_URL_QUERY), $query2);
+    session()->flush();
+
+    $this->actingAs($other)
+        ->getJson("/api/v1/integrations/oauth/gmail/callback?code=c-bad&state={$query2['state']}")
+        ->assertStatus(422);
+});

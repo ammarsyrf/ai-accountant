@@ -2,10 +2,14 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-30 — Perbaikan state OAuth Gmail/Outlook (fallback cache terikat pemilik)
+- [IntegrationController.php](app/Http/Controllers/Api/V1/Integrations/IntegrationController.php): simpan state + PKCE `code_verifier` di cache terikat `user_id` selama 15 menit (di samping session + `session()->save()`), lalu terima callback dari session atau cache yang cocok dan belum pernah dipakai (`Cache::pull`). Mencegah error *"Sesi otorisasi Gmail sudah berakhir atau pernah digunakan"* saat cookie session sempat reset/balapan antar tab; replay dan akses lintas user tetap ditolak (`422`).
+- Verifikasi lokal: `OAuthIntegrationTest` **3/3 (26 assertions)**, `php vendor/bin/pint --test` **PASS**. Deploy: pending.
+
 ## 2026-12-30 — Optimasi layout desktop & mobile halaman Transaksi & Jurnal
 - [Transactions/Index.tsx](resources/js/Pages/Transactions/Index.tsx): ubah `Rekening keuangan` dari sidebar sempit (`lg:col-span-1`) menjadi grid kartu full-width responsif (`1/2/3` kolom) dengan baris aksi `Edit` / `Hapus` / `Yakin hapus` terpisah agar nama rekening & saldo tidak terpotong di desktop maupun mobile.
 - Ubah form `Tambah rekening keuangan` menjadi baris responsif 4 kolom (`lg:grid-cols-4`) dan filter bar transaksi menjadi `sm:grid-cols-2 xl:grid-cols-6` agar label dropdown tidak terpotong di layar split desktop/laptop.
-- Verifikasi lokal: `npm run build` PASS (`2.72s`), `npx tsc --noEmit` PASS, `Transactions/__tests__/Index.test.tsx` **3/3 PASS**. Deploy: pending.
+- Verifikasi lokal: `npm run build` PASS (`2.72s`), `npx tsc --noEmit` PASS, `Transactions/__tests__/Index.test.tsx` **3/3 PASS**. **Live di produksi (`00e271f`, backup `/home/zeneriem/backups/ai-accountant-20261230-00e271f/` terverifikasi).**
 
 ## 2026-12-30 — Goey Toast notifikasi hapus/arsip rekening keuangan
 - [Transactions/Index.tsx](resources/js/Pages/Transactions/Index.tsx): tampilkan notifikasi `gooeyToast.success` saat rekening berhasil dihapus atau dinonaktifkan (dibedakan dari flash status backend) dan `gooeyToast.error` saat permintaan gagal.
