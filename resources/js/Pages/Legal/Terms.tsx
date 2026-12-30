@@ -24,9 +24,16 @@ const SECTIONS = [
     },
     {
         id: 'perubahan',
-        title: 'Perubahan ketentuan',
-        content:
-            'Ketentuan ini dapat diperbarui mengikuti perkembangan fitur atau persyaratan keamanan. Tanggal pembaruan terbaru selalu ditampilkan di bagian atas halaman ini.',
+        title: 'Perubahan ketentuan dan kontak',
+        content: (
+            <>
+                Ketentuan ini dapat diperbarui mengikuti perkembangan fitur atau persyaratan keamanan. Tanggal pembaruan terbaru selalu ditampilkan di bagian atas halaman ini. Pertanyaan mengenai layanan <strong>AI Accountant (Zenerie)</strong> dapat dikirim ke{' '}
+                <a href="mailto:ammarfte78@gmail.com" className="font-medium text-[var(--st-primary)] hover:underline">
+                    ammarfte78@gmail.com
+                </a>
+                .
+            </>
+        ),
     },
 ];
 

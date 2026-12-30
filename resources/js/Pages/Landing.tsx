@@ -391,10 +391,25 @@ export default function Landing() {
                         id="privacy-note-title"
                         className="font-display text-[20px] font-semibold leading-7 text-[var(--st-on-surface)]"
                     >
-                        Penggunaan data akun Google
+                        Penggunaan data akun Google &amp; Kepatuhan Limited Use
                     </h2>
                     <p className="mt-2 text-[14px] leading-6 text-[var(--st-on-surface-variant)]">
-                        Data profil Google dan email transaksi yang diakses hanya digunakan untuk menampilkan catatan keuangan pribadi Anda. Token OAuth dan konten sensitif email disimpan terenkripsi di server. Kami tidak menjual data pengguna atau memakainya untuk iklan. Akses dapat dicabut kapan saja melalui menu Koneksi Email atau pengaturan akun Google Anda.
+                        Data profil Google dan email transaksi (
+                        <code className="font-mono text-[13px]">gmail.readonly</code>
+                        ) hanya digunakan untuk menampilkan catatan keuangan pribadi Anda. Token OAuth dan konten sensitif email disimpan terenkripsi. AI Accountant mematuhi{' '}
+                        <a
+                            href="https://developers.google.com/terms/api-services-user-data-policy"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-[var(--st-primary)] hover:underline"
+                        >
+                            Google API Services User Data Policy (Limited Use)
+                        </a>
+                        : data Anda tidak dijual, tidak dipakai untuk iklan, dan{' '}
+                        <strong className="font-semibold text-[var(--st-on-surface)]">
+                            tidak digunakan untuk melatih model AI/ML umum
+                        </strong>
+                        . Akses dapat dicabut kapan saja melalui menu Koneksi Email atau pengaturan akun Google Anda.
                     </p>
                 </div>
 

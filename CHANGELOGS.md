@@ -2,9 +2,14 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-30 — Pembaruan Kebijakan Privasi, Ketentuan, & Landing untuk Verifikasi Google OAuth
+- [Legal/Privacy.tsx](resources/js/Pages/Legal/Privacy.tsx): lengkapi seluruh persyaratan Google App Privacy Policy dalam Bahasa Indonesia **dan** ringkasan English — scope lengkap (`openid`, `email`, `profile`, `gmail.readonly`), penggunaan data, kepatuhan **Google API Services User Data Policy (Limited Use)**, pernyataan eksplisit **tidak melatih model AI/ML umum**, pengungkapan pemrosesan teknis AI (Gemini API & fallback OpenRouter setelah redaksi), mekanisme keamanan (TLS + enkripsi at-rest + isolasi pemilik), retensi & penghapusan data dengan email kontak resmi (`ammarfte78@gmail.com`), serta pemberitahuan perubahan kebijakan.
+- [Legal/Terms.tsx](resources/js/Pages/Legal/Terms.tsx) & [Landing.tsx](resources/js/Pages/Landing.tsx): tambahkan kontak pengembang Zenerie dan pernyataan eksplisit kepatuhan Limited Use + larangan pelatihan AI/ML langsung di halaman beranda.
+- Verifikasi lokal: `npm run build` PASS (`4.49s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **18/18 files (40 tests passed)**. Deploy: pending.
+
 ## 2026-12-30 — Filter newsletter Stockbit Snips & promo di `EmailRelevanceFilter`
 - [EmailRelevanceFilter.php](app/Domains/Ingestion/Services/EmailRelevanceFilter.php): tolak email non-transaksional dari pengirim newsletter/digest/promo/snips (mis. `snips@stockbit.com`) dan subjek berita pasar (`stockbit daily`, `ihsg turun/naik`, `berencana buyback`, `pasar modal`) **sebelum** fast-path `SenderRegistry`, kecuali subjeknya memuat sinyal transaksi nyata (`transaksi`, `receipt`, `invoice`, `dividend`, `trade confirmation`, dll.).
-- Verifikasi lokal: `EmailRelevanceFilterNewsletterTest` **1/1 PASS**, `MultiTransactionAndCurrencyExtractionTest` + `Phase1SecurityFixesTest` **13/13 PASS**, `php vendor/bin/pint --test` **PASS**. Deploy: pending.
+- Verifikasi lokal: `EmailRelevanceFilterNewsletterTest` **1/1 PASS**, `MultiTransactionAndCurrencyExtractionTest` + `Phase1SecurityFixesTest` **13/13 PASS**, `php vendor/bin/pint --test` **PASS**. **Live di produksi (`ac4d068`, backup `/home/zeneriem/backups/ai-accountant-20261230-ac4d068/` terverifikasi).**
 
 ## 2026-12-30 — Optimistic instant actions di Inbox & Review (`/reconciliation`)
 - [Reconciliation/Index.tsx](resources/js/Pages/Reconciliation/Index.tsx): aksi **Tolak**, **Buat transaksi terpisah**, dan **Hubungkan sebagai duplikat** sekarang langsung menghilangkan item dari antrean secara optimistik (`showProgress: false`, partial reload `only: ['matches', 'pendingReviewCount', 'flash']`, `preserveState: true`) sehingga terasa instan tanpa loading bar panjang. Jika request gagal, item otomatis dikembalikan disertai `gooeyToast.error`.
