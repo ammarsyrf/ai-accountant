@@ -26,6 +26,29 @@ export default function PublicLayout({ children }: PublicLayoutProps) {
         return path === href;
     };
 
+    const handleSmoothNav = (event: React.MouseEvent<Element>, href: string, closeMenu = false) => {
+        if (closeMenu) setMenuOpen(false);
+        const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
+        if (href === '/' && path === '/') {
+            event.preventDefault();
+            window.scrollTo({ top: 0, behavior });
+            if (window.location.hash) {
+                window.history.replaceState(null, '', '/');
+            }
+            return;
+        }
+
+        if (href.startsWith('/#') && path === '/') {
+            const target = document.getElementById(href.slice(2));
+            if (target) {
+                event.preventDefault();
+                target.scrollIntoView({ behavior, block: 'start' });
+                window.history.replaceState(null, '', href);
+            }
+        }
+    };
+
     return (
         <div className="app-canvas flex min-h-screen flex-col">
             <header className="sticky top-0 z-30 border-b border-[var(--st-outline-variant)] bg-[var(--st-bg)]/95 backdrop-blur-sm">
@@ -56,7 +79,12 @@ export default function PublicLayout({ children }: PublicLayoutProps) {
 
                             if (item.href.startsWith('/#')) {
                                 return (
-                                    <a key={item.href} href={item.href} className={className}>
+                                    <a
+                                        key={item.href}
+                                        href={item.href}
+                                        onClick={(e) => handleSmoothNav(e, item.href)}
+                                        className={className}
+                                    >
                                         {item.label}
                                     </a>
                                 );
@@ -67,6 +95,7 @@ export default function PublicLayout({ children }: PublicLayoutProps) {
                                     key={item.href}
                                     href={item.href}
                                     aria-current={active ? 'page' : undefined}
+                                    onClick={(e) => handleSmoothNav(e, item.href)}
                                     className={className}
                                 >
                                     {item.label}
@@ -129,7 +158,7 @@ export default function PublicLayout({ children }: PublicLayoutProps) {
                                         <a
                                             key={item.href}
                                             href={item.href}
-                                            onClick={() => setMenuOpen(false)}
+                                            onClick={(e) => handleSmoothNav(e, item.href, true)}
                                             className={className}
                                         >
                                             {item.label}
@@ -142,7 +171,7 @@ export default function PublicLayout({ children }: PublicLayoutProps) {
                                         key={item.href}
                                         href={item.href}
                                         aria-current={active ? 'page' : undefined}
-                                        onClick={() => setMenuOpen(false)}
+                                        onClick={(e) => handleSmoothNav(e, item.href, true)}
                                         className={className}
                                     >
                                         {item.label}

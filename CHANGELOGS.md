@@ -2,10 +2,15 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-30 — Smooth scroll untuk navigasi Beranda & Cara kerja
+- [resources/css/app.css](resources/css/app.css): aktifkan `html { scroll-behavior: smooth; }` dalam `@media (prefers-reduced-motion: no-preference)`.
+- [PublicLayout.tsx](resources/js/Layouts/PublicLayout.tsx): tambahkan handler `handleSmoothNav` agar klik **Beranda** saat di `/` scroll halus ke atas dan klik **Cara kerja** scroll halus ke `#cara-kerja` (tetap menghormati `prefers-reduced-motion`).
+- Verifikasi lokal: `npm run build` PASS (`4.60s`), `npx tsc --noEmit` PASS. Deploy: pending.
+
 ## 2026-12-30 — Sinkronisasi Ketentuan Layanan (ID + EN) & ganti kontak email resmi
 - [Legal/Terms.tsx](resources/js/Pages/Legal/Terms.tsx): perbarui lengkap 6 bagian Bahasa Indonesia + ringkasan English agar selaras dengan `Privacy.tsx` dan alur incremental OAuth (`openid`, `email`, `profile` saat login; `gmail.readonly` opsional di Koneksi Email).
 - [Legal/Privacy.tsx](resources/js/Pages/Legal/Privacy.tsx) & [Legal/Terms.tsx](resources/js/Pages/Legal/Terms.tsx): ganti kontak `ammarfte78@gmail.com` menjadi `zenerie.off@gmail.com` / `zentokun90@gmail.com`.
-- Verifikasi lokal: `npm run build` PASS (`4.74s`), `npx tsc --noEmit` PASS. Deploy: pending.
+- Verifikasi lokal: `npm run build` PASS (`4.74s`), `npx tsc --noEmit` PASS. **Live di produksi (`f91b795`, backup `/home/zeneriem/backups/ai-accountant-20261230-f91b795/` terverifikasi).**
 
 ## 2026-12-30 — Incremental Google OAuth (pisahkan scope login dari `gmail.readonly`)
 - [GmailOAuthConnector.php](app/Domains/Integrations/Connectors/GmailOAuthConnector.php): tambah `loginScopes()` (`openid`, `email`, `profile`) dan parameter opsional `$scopes` pada `authorizationUrl()`.
