@@ -2,9 +2,13 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-30 — Optimistic instant actions di Inbox & Review (`/reconciliation`)
+- [Reconciliation/Index.tsx](resources/js/Pages/Reconciliation/Index.tsx): aksi **Tolak**, **Buat transaksi terpisah**, dan **Hubungkan sebagai duplikat** sekarang langsung menghilangkan item dari antrean secara optimistik (`showProgress: false`, partial reload `only: ['matches', 'pendingReviewCount', 'flash']`, `preserveState: true`) sehingga terasa instan tanpa loading bar panjang. Jika request gagal, item otomatis dikembalikan disertai `gooeyToast.error`.
+- Verifikasi lokal: `npm run build` PASS (`3.00s`), `npx tsc --noEmit` PASS, Vitest `Reconciliation` **2/2 PASS**. Deploy: pending.
+
 ## 2026-12-30 — Retry & fault-tolerance per pesan di `GmailMessageFetcher`
 - [GmailMessageFetcher.php](app/Domains/Ingestion/Connectors/GmailMessageFetcher.php): tambah retry otomatis (2x, 400ms) untuk timeout/`429`/`5xx`, lewati pesan yang sudah dihapus (`404`), dan teruskan batch jika hanya sebagian pesan gagal sementara (tetap gagal cepat pada `401`/`403` atau jika seluruh batch gagal).
-- Verifikasi lokal: `GmailMessageFetcherResilienceTest` **2/2 PASS**, `tests/Feature/Ingestion` **34/35 lulus sebelum split tes 401**, `php vendor/bin/pint --test` **PASS**. Deploy: pending.
+- Verifikasi lokal: `GmailMessageFetcherResilienceTest` **2/2 PASS**, `tests/Feature/Ingestion` **34/35 lulus sebelum split tes 401**, `php vendor/bin/pint --test` **PASS**. **Live di produksi (`ba01fd4`, backup `/home/zeneriem/backups/ai-accountant-20261230-ba01fd4/` terverifikasi).**
 
 ## 2026-12-30 — Perbaikan lock sinkronisasi macet 1 jam, banner `SYNC_BUSY`, & toast error integrasi
 - [SyncConnectedAccountJob.php](app/Domains/Integrations/Jobs/SyncConnectedAccountJob.php): turunkan TTL lock `email-sync-owner-{id}` dari `3600` detik (1 jam) menjadi `180` detik (3 menit) agar crash/timeout PHP di shared hosting tidak memblokir sinkronisasi terlalu lama.

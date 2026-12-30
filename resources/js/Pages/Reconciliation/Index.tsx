@@ -103,6 +103,7 @@ export default function Index({
 }: ReconciliationPageProps) {
     const activeLocale = usePage<SharedInertiaProps>().props?.auth?.user?.locale ?? 'id';
     const [hideAmounts] = useHideAmounts();
+    const [pendingMatchIds, setPendingMatchIds] = useState<number[]>([]);
     const [dismissingAnomalies, setDismissingAnomalies] = useState(false);
     const dismissAnomalies = (keys: string[]) => {
         if (dismissingAnomalies) return;
@@ -185,23 +186,53 @@ export default function Index({
         );
     };
 
+    const runMatchAction = (id: number, url: string, data: Record<string, number | string | boolean | null>, errorTitle: string) => {
+        setPendingMatchIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+        if (selectedId === id) {
+            setSelectedId(null);
+        }
+
+        const revert = () => {
+            setPendingMatchIds((prev) => prev.filter((item) => item !== id));
+            gooeyToast.error(errorTitle, { description: 'Coba lagi setelah memeriksa koneksi.' });
+        };
+
+        router.post(url, data, {
+            preserveScroll: true,
+            preserveState: true,
+            only: ['matches', 'pendingReviewCount', 'flash'],
+            showProgress: false,
+            onSuccess: () => {
+                setPendingMatchIds((prev) => prev.filter((item) => item !== id));
+            },
+            onError: revert,
+            onHttpException: revert,
+            onNetworkError: revert,
+        });
+    };
+
     const approveMatch = (match: ReconciliationMatchItemDto) => {
         const targetId = match.matched_transaction_id ?? match.candidate_transaction_ids[0];
         if (!targetId) {
             return;
         }
-        router.post(`/reconciliation/matches/${match.id}/approve`, { target_transaction_id: targetId }, { preserveScroll: true });
+        runMatchAction(
+            match.id,
+            `/reconciliation/matches/${match.id}/approve`,
+            { target_transaction_id: targetId },
+            'Duplikat belum berhasil dihubungkan',
+        );
     };
 
     const createNewFromMatch = (id: number) => {
-        router.post(`/reconciliation/matches/${id}/create-new`, {}, { preserveScroll: true });
+        runMatchAction(id, `/reconciliation/matches/${id}/create-new`, {}, 'Transaksi terpisah belum berhasil dibuat');
     };
 
     const rejectMatch = (id: number) => {
-        router.post(`/reconciliation/matches/${id}/reject`, {}, { preserveScroll: true });
+        runMatchAction(id, `/reconciliation/matches/${id}/reject`, {}, 'Item belum berhasil ditolak');
     };
 
-    const reviewQueue = matches.filter((m) => m.status === 'needs_review');
+    const reviewQueue = matches.filter((m) => m.status === 'needs_review' && !pendingMatchIds.includes(m.id));
     const resolvedMatches = matches.filter((m) => m.status !== 'needs_review');
     const exactCount = resolvedMatches.filter((m) => m.match_type === 'exact_duplicate' || m.status === 'auto_matched').length;
     const rejectedCount = resolvedMatches.filter((m) => m.status === 'rejected').length;
