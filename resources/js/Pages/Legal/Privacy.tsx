@@ -3,7 +3,8 @@ import PublicLayout from '@/Layouts/PublicLayout';
 import { t } from '@/lib/i18n';
 import type { SharedInertiaProps } from '@/types/identity';
 
-const CONTACT_EMAIL = 'ammarfte78@gmail.com';
+const CONTACT_EMAIL = 'zenerie.off@gmail.com';
+const CONTACT_EMAIL_ALT = 'zentokun90@gmail.com';
 const LAST_UPDATED = '30 Desember 2026 / December 30, 2026';
 
 const ID_SECTIONS = [
@@ -130,8 +131,12 @@ const ID_SECTIONS = [
                         <strong>Penghapusan penuh akun & data:</strong> kirim permintaan dari email akun Google Anda ke{' '}
                         <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-[var(--st-primary)] hover:underline">
                             {CONTACT_EMAIL}
+                        </a>{' '}
+                        (atau{' '}
+                        <a href={`mailto:${CONTACT_EMAIL_ALT}`} className="font-medium text-[var(--st-primary)] hover:underline">
+                            {CONTACT_EMAIL_ALT}
                         </a>
-                        . Seluruh data akun, riwayat email, dokumen, dan transaksi akan dihapus permanen (<em>cascade delete</em>) maksimal dalam 7 hari kerja.
+                        ). Seluruh data akun, riwayat email, dokumen, dan transaksi akan dihapus permanen (<em>cascade delete</em>) maksimal dalam 7 hari kerja.
                     </li>
                 </ul>
             </>
@@ -145,6 +150,10 @@ const ID_SECTIONS = [
                 Jika ada perubahan pada cara kami mengakses, menggunakan, atau menyimpan data pengguna Google, kami akan memperbarui tanggal revisi di halaman ini dan menampilkan pemberitahuan di dalam aplikasi sebelum perubahan material berlaku. Pertanyaan privasi dapat dikirim ke{' '}
                 <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-[var(--st-primary)] hover:underline">
                     {CONTACT_EMAIL}
+                </a>{' '}
+                atau{' '}
+                <a href={`mailto:${CONTACT_EMAIL_ALT}`} className="font-medium text-[var(--st-primary)] hover:underline">
+                    {CONTACT_EMAIL_ALT}
                 </a>{' '}
                 (Pengembang: <strong>Zenerie / AI Accountant</strong>).
             </>
@@ -207,7 +216,11 @@ const EN_SECTIONS = [
                     <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-[var(--st-primary)] hover:underline">
                         {CONTACT_EMAIL}
                     </a>{' '}
-                    (processed within 7 business days).
+                    (or{' '}
+                    <a href={`mailto:${CONTACT_EMAIL_ALT}`} className="font-medium text-[var(--st-primary)] hover:underline">
+                        {CONTACT_EMAIL_ALT}
+                    </a>
+                    ) — processed within 7 business days.
                 </p>
                 <p>
                     <strong>Policy Updates:</strong> Material changes to how we handle Google user data will be reflected on this page with an updated revision date and notified inside the application.

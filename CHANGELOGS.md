@@ -2,10 +2,15 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-30 — Sinkronisasi Ketentuan Layanan (ID + EN) & ganti kontak email resmi
+- [Legal/Terms.tsx](resources/js/Pages/Legal/Terms.tsx): perbarui lengkap 6 bagian Bahasa Indonesia + ringkasan English agar selaras dengan `Privacy.tsx` dan alur incremental OAuth (`openid`, `email`, `profile` saat login; `gmail.readonly` opsional di Koneksi Email).
+- [Legal/Privacy.tsx](resources/js/Pages/Legal/Privacy.tsx) & [Legal/Terms.tsx](resources/js/Pages/Legal/Terms.tsx): ganti kontak `ammarfte78@gmail.com` menjadi `zenerie.off@gmail.com` / `zentokun90@gmail.com`.
+- Verifikasi lokal: `npm run build` PASS (`4.74s`), `npx tsc --noEmit` PASS. Deploy: pending.
+
 ## 2026-12-30 — Incremental Google OAuth (pisahkan scope login dari `gmail.readonly`)
 - [GmailOAuthConnector.php](app/Domains/Integrations/Connectors/GmailOAuthConnector.php): tambah `loginScopes()` (`openid`, `email`, `profile`) dan parameter opsional `$scopes` pada `authorizationUrl()`.
 - [GoogleAuthController.php](app/Http/Controllers/Web/Auth/GoogleAuthController.php): login `/auth/google` sekarang hanya meminta `openid email profile` (tidak memaksa `gmail.readonly`), dan hanya memanggil `connectFromOAuth` / `watchService` / `queueSync` jika token menyertakan `gmail.readonly`. Koneksi Gmail tetap diminta secara eksplisit lewat halaman **Koneksi Email** (`/api/v1/integrations/gmail/connect`). Akun yang sudah terhubung sebelumnya tidak terdampak.
-- Verifikasi lokal: `GoogleAuthTest`, `GoogleAuthWatchTest`, `OAuthIntegrationTest` **9 passed (81 assertions)**, `php vendor/bin/pint --test` **PASS**. Deploy: pending.
+- Verifikasi lokal: `GoogleAuthTest`, `GoogleAuthWatchTest`, `OAuthIntegrationTest` **9 passed (81 assertions)**, `php vendor/bin/pint --test` **PASS**. **Live di produksi (`a75542f`, backup `/home/zeneriem/backups/ai-accountant-20261230-a75542f/` terverifikasi).**
 
 ## 2026-12-30 — Pembaruan Kebijakan Privasi, Ketentuan, & Landing untuk Verifikasi Google OAuth
 - [Legal/Privacy.tsx](resources/js/Pages/Legal/Privacy.tsx): lengkapi seluruh persyaratan Google App Privacy Policy dalam Bahasa Indonesia **dan** ringkasan English — scope lengkap (`openid`, `email`, `profile`, `gmail.readonly`), penggunaan data, kepatuhan **Google API Services User Data Policy (Limited Use)**, pernyataan eksplisit **tidak melatih model AI/ML umum**, pengungkapan pemrosesan teknis AI (Gemini API & fallback OpenRouter setelah redaksi), mekanisme keamanan (TLS + enkripsi at-rest + isolasi pemilik), retensi & penghapusan data dengan email kontak resmi (`ammarfte78@gmail.com`), serta pemberitahuan perubahan kebijakan.
