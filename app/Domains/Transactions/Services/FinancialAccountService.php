@@ -15,6 +15,7 @@ use App\Domains\Accounting\Services\LedgerPostingService;
 use App\Domains\Identity\Services\AuditLogger;
 use App\Domains\Transactions\Enums\FinancialAccountType;
 use App\Domains\Transactions\Models\FinancialAccount;
+use App\Domains\Transactions\Models\Transaction;
 use App\Models\User;
 use App\Support\Money\MoneyDecimal;
 use App\Support\Security\SensitiveDataRedactor;
@@ -121,6 +122,63 @@ final class FinancialAccountService
             );
 
             return $account;
+        });
+    }
+
+    /**
+     * Permanently delete an unused zero-balance account, or archive it when
+     * transactions, linked goals, imports, or an opening balance exist.
+     */
+    public function remove(User $owner, FinancialAccount $account): string
+    {
+        return DB::transaction(function () use ($owner, $account): string {
+            $hasTransactions = Transaction::query()
+                ->where(static function ($query) use ($account): void {
+                    $query->where('financial_account_id', $account->id)
+                        ->orWhere('destination_financial_account_id', $account->id);
+                })
+                ->exists();
+
+            $hasGoals = DB::table('financial_goals')
+                ->where('linked_financial_account_id', $account->id)
+                ->exists();
+
+            $hasImports = DB::table('import_batches')
+                ->where('source_account_id', $account->id)
+                ->exists();
+
+            $hasOpeningBalance = MoneyDecimal::of((string) $account->opening_balance)->isPositive();
+
+            if (! $hasTransactions && ! $hasGoals && ! $hasImports && ! $hasOpeningBalance) {
+                $this->audit->record(
+                    action: 'financial_account.deleted',
+                    actor: $owner,
+                    auditable: $account,
+                    oldValues: [
+                        'name' => $account->name,
+                        'account_type' => $account->account_type->value,
+                        'currency_code' => $account->currency_code,
+                    ],
+                );
+
+                $account->delete();
+
+                return 'deleted';
+            }
+
+            $oldActive = $account->is_active;
+            $account->is_active = false;
+            $account->save();
+
+            $this->audit->record(
+                action: 'financial_account.archived',
+                actor: $owner,
+                auditable: $account,
+                oldValues: ['is_active' => $oldActive],
+                newValues: ['is_active' => false],
+            );
+
+            return 'archived';
         });
     }
 

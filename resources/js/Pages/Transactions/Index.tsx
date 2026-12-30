@@ -48,6 +48,8 @@ export default function Index({
     const [editingAccountId, setEditingAccountId] = useState<number | null>(null);
     const [accountEditForm, setAccountEditForm] = useState({ name: '', institution: '', account_number: '' });
     const [savingAccountEdit, setSavingAccountEdit] = useState(false);
+    const [confirmDeleteAccountId, setConfirmDeleteAccountId] = useState<number | null>(null);
+    const [deletingAccountId, setDeletingAccountId] = useState<number | null>(null);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [savingEdit, setSavingEdit] = useState(false);
     const [revealEditAmount, setRevealEditAmount] = useState(false);
@@ -561,6 +563,7 @@ export default function Index({
                                                                 institution: acc.institution ?? '',
                                                                 account_number: '',
                                                             });
+                                                            setConfirmDeleteAccountId(null);
                                                             setEditingAccountId(acc.id);
                                                         }}
                                                         aria-label={`Edit rekening ${acc.name}`}
@@ -568,6 +571,41 @@ export default function Index({
                                                     >
                                                         Edit
                                                     </button>
+                                                    {confirmDeleteAccountId === acc.id ? (
+                                                        <span className="inline-flex items-center gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                disabled={deletingAccountId === acc.id}
+                                                                onClick={() => router.delete(`/transactions/accounts/${acc.id}`, {
+                                                                    preserveScroll: true,
+                                                                    onStart: () => setDeletingAccountId(acc.id),
+                                                                    onFinish: () => {
+                                                                        setDeletingAccountId(null);
+                                                                        setConfirmDeleteAccountId(null);
+                                                                    },
+                                                                })}
+                                                                className="text-xs font-semibold text-red-700 hover:underline dark:text-red-400"
+                                                            >
+                                                                {deletingAccountId === acc.id ? 'Menghapus...' : 'Yakin hapus'}
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setConfirmDeleteAccountId(null)}
+                                                                className="text-xs ui-muted hover:underline"
+                                                            >
+                                                                Batal
+                                                            </button>
+                                                        </span>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setConfirmDeleteAccountId(acc.id)}
+                                                            aria-label={`Hapus rekening ${acc.name}`}
+                                                            className="text-xs font-medium text-red-700 hover:underline dark:text-red-400"
+                                                        >
+                                                            Hapus
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </div>
                                         )}

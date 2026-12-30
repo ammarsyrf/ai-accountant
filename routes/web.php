@@ -53,6 +53,7 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/transactions/export.csv', [TransactionWorkspaceController::class, 'exportCsv'])->name('transactions.export');
     Route::post('/transactions/accounts', [TransactionWorkspaceController::class, 'storeAccount'])->name('transactions.accounts.store');
     Route::put('/transactions/accounts/{financialAccount}', [TransactionWorkspaceController::class, 'updateAccount'])->name('transactions.accounts.update');
+    Route::delete('/transactions/accounts/{financialAccount}', [TransactionWorkspaceController::class, 'destroyAccount'])->name('transactions.accounts.destroy');
     Route::post('/transactions', [TransactionWorkspaceController::class, 'storeTransaction'])->name('transactions.store');
     Route::put('/transactions/{transaction}', [TransactionWorkspaceController::class, 'updateTransaction'])->name('transactions.update');
     Route::post('/transactions/{transaction}/post', [TransactionWorkspaceController::class, 'postTransaction'])->name('transactions.post');

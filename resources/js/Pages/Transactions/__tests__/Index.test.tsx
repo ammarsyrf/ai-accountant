@@ -83,6 +83,8 @@ describe('Transactions page', () => {
 
             expect(container.textContent).not.toContain('4.250.000');
             expect(container.textContent).toContain('Rp ••••••');
+            expect(screen.getByRole('button', { name: 'Edit rekening BCA Utama' })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Hapus rekening BCA Utama' })).toBeInTheDocument();
         } finally {
             window.localStorage.removeItem('ai_accountant_hide_amounts_v1');
         }

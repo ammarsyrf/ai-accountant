@@ -42,6 +42,7 @@ final class TransactionWorkspaceController extends Controller
 
         $accounts = FinancialAccount::query()
             ->forOwner($user)
+            ->where('is_active', true)
             ->orderBy('name')
             ->get();
 
@@ -125,6 +126,22 @@ final class TransactionWorkspaceController extends Controller
         $financialAccount->save();
 
         return back()->with('status', 'Rekening berhasil diperbarui.');
+    }
+
+    public function destroyAccount(Request $request, FinancialAccount $financialAccount, FinancialAccountService $service): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        abort_unless($financialAccount->isOwnedBy($user), 403);
+
+        $outcome = $service->remove($user, $financialAccount);
+
+        return back()->with(
+            'status',
+            $outcome === 'deleted'
+                ? 'Rekening berhasil dihapus.'
+                : 'Rekening dinonaktifkan (riwayat transaksi & jurnal tetap tersimpan).',
+        );
     }
 
     public function storeTransaction(StoreTransactionRequest $request, TransactionService $service): RedirectResponse

@@ -39,6 +39,59 @@ it('updates owner financial account name, institution, and masked number and blo
         ->assertForbidden();
 });
 
+it('deletes unused accounts, archives accounts with history, and blocks cross-owner delete', function (): void {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $service = app(FinancialAccountService::class);
+
+    $unused = $service->create($owner, [
+        'name' => 'Kantong Kosong',
+        'account_type' => FinancialAccountType::Savings,
+    ]);
+
+    $used = $service->create($owner, [
+        'name' => 'BCA Aktif',
+        'account_type' => FinancialAccountType::Bank,
+    ]);
+
+    Transaction::query()->create([
+        'user_id' => $owner->id,
+        'financial_account_id' => $used->id,
+        'transaction_type' => TransactionType::Expense,
+        'transaction_date' => '2026-12-25',
+        'description' => 'Kopi',
+        'amount' => '15000.00',
+        'currency_code' => 'IDR',
+        'status' => TransactionStatus::Confirmed,
+    ]);
+
+    // Cross-owner delete is blocked.
+    $this->actingAs($other)
+        ->delete("/transactions/accounts/{$unused->id}")
+        ->assertForbidden();
+    expect($unused->fresh())->not->toBeNull();
+
+    // Unused zero-balance account is hard-deleted.
+    $this->actingAs($owner)
+        ->delete("/transactions/accounts/{$unused->id}")
+        ->assertRedirect();
+    expect($unused->fresh())->toBeNull();
+
+    // Account with transactions is archived (is_active = false) and history stays intact.
+    $this->actingAs($owner)
+        ->delete("/transactions/accounts/{$used->id}")
+        ->assertRedirect();
+    expect($used->fresh()?->is_active)->toBeFalse()
+        ->and(Transaction::query()->where('financial_account_id', $used->id)->exists())->toBeTrue();
+
+    // Archived account is hidden from active /transactions list (default Kas Tunai may be bootstrapped).
+    $this->actingAs($owner)
+        ->get('/transactions')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('financialAccounts', fn ($accounts): bool => ! collect($accounts)->pluck('id')->contains($used->id)));
+});
+
 it('updates unposted transactions, blocks cross-owner access, and protects posted transactions', function (): void {
     $owner = User::factory()->create();
     $other = User::factory()->create();
