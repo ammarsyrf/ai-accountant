@@ -1,4 +1,5 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { gooeyToast } from 'goey-toast';
 import { useEffect, useState } from 'react';
 import TransactionIcon from '@/Components/TransactionIcon';
 import AppLayout from '@/Layouts/AppLayout';
@@ -576,14 +577,36 @@ export default function Index({
                                                             <button
                                                                 type="button"
                                                                 disabled={deletingAccountId === acc.id}
-                                                                onClick={() => router.delete(`/transactions/accounts/${acc.id}`, {
-                                                                    preserveScroll: true,
-                                                                    onStart: () => setDeletingAccountId(acc.id),
-                                                                    onFinish: () => {
-                                                                        setDeletingAccountId(null);
-                                                                        setConfirmDeleteAccountId(null);
-                                                                    },
-                                                                })}
+                                                                onClick={() => {
+                                                                    const showError = () => {
+                                                                        gooeyToast.error('Rekening belum berhasil dihapus', {
+                                                                            description: 'Coba lagi setelah memeriksa koneksi.',
+                                                                        });
+                                                                    };
+                                                                    router.delete(`/transactions/accounts/${acc.id}`, {
+                                                                        preserveScroll: true,
+                                                                        onStart: () => setDeletingAccountId(acc.id),
+                                                                        onSuccess: (page) => {
+                                                                            const status = (page.props as { flash?: { status?: string | null } })?.flash?.status ?? '';
+                                                                            if (status.includes('dinonaktifkan')) {
+                                                                                gooeyToast.success('Rekening dinonaktifkan', {
+                                                                                    description: `${acc.name} disembunyikan; riwayat transaksi & jurnal tetap tersimpan.`,
+                                                                                });
+                                                                            } else {
+                                                                                gooeyToast.success('Rekening berhasil dihapus', {
+                                                                                    description: `${acc.name} telah dihapus dari daftar rekening.`,
+                                                                                });
+                                                                            }
+                                                                        },
+                                                                        onError: showError,
+                                                                        onHttpException: showError,
+                                                                        onNetworkError: showError,
+                                                                        onFinish: () => {
+                                                                            setDeletingAccountId(null);
+                                                                            setConfirmDeleteAccountId(null);
+                                                                        },
+                                                                    });
+                                                                }}
                                                                 className="text-xs font-semibold text-red-700 hover:underline dark:text-red-400"
                                                             >
                                                                 {deletingAccountId === acc.id ? 'Menghapus...' : 'Yakin hapus'}

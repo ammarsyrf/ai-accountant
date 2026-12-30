@@ -2,10 +2,14 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-30 — Goey Toast notifikasi hapus/arsip rekening keuangan
+- [Transactions/Index.tsx](resources/js/Pages/Transactions/Index.tsx): tampilkan notifikasi `gooeyToast.success` saat rekening berhasil dihapus atau dinonaktifkan (dibedakan dari flash status backend) dan `gooeyToast.error` saat permintaan gagal.
+- Verifikasi lokal: `npm run build` PASS (`3.06s`), `npx tsc --noEmit` PASS, `Transactions/__tests__/Index.test.tsx` **3/3 PASS**. Deploy: pending.
+
 ## 2026-12-30 — Tombol hapus/arsip rekening keuangan
 - Tambah `DELETE /transactions/accounts/{financialAccount}` ([FinancialAccountService::remove()](app/Domains/Transactions/Services/FinancialAccountService.php), [TransactionWorkspaceController::destroyAccount()](app/Http/Controllers/Web/Transactions/TransactionWorkspaceController.php)): rekening kosong tanpa transaksi/goal/impor/saldo awal dihapus permanen; rekening yang sudah dipakai otomatis dinonaktifkan (`is_active = false`) agar riwayat transaksi dan jurnal double-entry tetap aman.
 - Sembunyikan rekening nonaktif dari daftar aktif & dropdown di `/transactions`, dan tambah tombol **Hapus** dengan konfirmasi inline (`Yakin hapus` / `Batal`) tepat di sebelah **Edit** pada [Transactions/Index.tsx](resources/js/Pages/Transactions/Index.tsx).
-- Verifikasi lokal: `npm run build` PASS (`5.12s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **18/18 files (39 tests passed)**, `php artisan test tests/Feature/Transactions` **12 passed (104 assertions)**, `php vendor/bin/pint --test` (4 file PHP) **PASS**. Deploy: pending.
+- Verifikasi lokal: `npm run build` PASS (`5.12s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **18/18 files (39 tests passed)**, `php artisan test tests/Feature/Transactions` **12 passed (104 assertions)**, `php vendor/bin/pint --test` (4 file PHP) **PASS**. **Live di produksi (`cc399ec`, backup `/home/zeneriem/backups/ai-accountant-20261230-cc399ec/` terverifikasi).**
 
 ## 2026-12-28 — Pengingat per tagihan dan satu periode di dashboard
 - Tagihan manual memiliki pilihan pengingat dashboard 3/7/14/30 hari, dapat diubah per tagihan; data lama memakai 14 hari. Dashboard hanya menampilkan periode berikutnya ketika masuk rentang pengingat atau telah jatuh tempo dan belum dikonfirmasi.
