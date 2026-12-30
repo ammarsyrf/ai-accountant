@@ -57,7 +57,7 @@ final class SyncConnectedAccountJob implements ShouldQueue
             return;
         }
 
-        $lock = Cache::lock('email-sync-owner-'.$syncRun->connectedAccount->user_id, 3600);
+        $lock = Cache::lock('email-sync-owner-'.$syncRun->connectedAccount->user_id, 180);
         if (! $lock->get()) {
             $syncRun->forceFill(['status' => SyncRunStatus::Failed, 'finished_at' => now(), 'error_code' => 'SYNC_BUSY', 'error_message' => 'Sinkronisasi lain masih berjalan. Coba lagi setelah selesai.'])->save();
 

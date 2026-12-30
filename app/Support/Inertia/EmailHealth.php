@@ -45,6 +45,9 @@ final class EmailHealth
         $lastFinishedIds = SyncRun::query()
             ->whereIn('connected_account_id', $accounts->pluck('id'))
             ->whereIn('status', [SyncRunStatus::Completed->value, SyncRunStatus::Failed->value])
+            ->where(static fn ($query) => $query
+                ->whereNull('error_code')
+                ->orWhere('error_code', '!=', 'SYNC_BUSY'))
             ->selectRaw('MAX(id)')
             ->groupBy('connected_account_id');
         $failedSyncs = SyncRun::query()->whereIn('id', $lastFinishedIds)

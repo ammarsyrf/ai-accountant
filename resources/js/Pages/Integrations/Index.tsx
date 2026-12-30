@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
 import { gooeyToast } from 'goey-toast';
 import AppLayout from '@/Layouts/AppLayout';
@@ -57,8 +57,19 @@ export default function Index({
     const { props } = usePage<SharedInertiaProps>();
     const activeLocale = props?.auth?.user?.locale ?? 'id';
     const errors = (props.errors ?? {}) as Record<string, string | undefined>;
+    const lastErrorRef = useRef<string | null>(null);
     const [syncing, setSyncing] = useState<{ id: number; mode: 'sync' | 'full' } | null>(null);
     const [scanDays, setScanDays] = useState<Record<number, number>>({});
+
+    useEffect(() => {
+        if (!errors.integration) {
+            lastErrorRef.current = null;
+            return;
+        }
+        if (lastErrorRef.current === errors.integration) return;
+        lastErrorRef.current = errors.integration;
+        gooeyToast.error(errors.integration);
+    }, [errors.integration]);
 
     const triggerSync = (id: number, fullRescan = false) => {
         const showError = () => {
@@ -99,7 +110,7 @@ export default function Index({
             <h1 className="sr-only">Integrasi email dan OAuth</h1>
 
             {errors.integration && (
-                <div role="alert" className="ui-alert-error mb-4">
+                <div role="alert" className="sr-only">
                     {errors.integration}
                 </div>
             )}

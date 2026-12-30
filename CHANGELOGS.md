@@ -2,10 +2,16 @@
 
 Catatan perubahan dan status deploy proyek agar sesi baru tetap sinkron setelah limit/restart. Urutan terbaru di atas.
 
+## 2026-12-30 — Perbaikan lock sinkronisasi macet 1 jam, banner `SYNC_BUSY`, & toast error integrasi
+- [SyncConnectedAccountJob.php](app/Domains/Integrations/Jobs/SyncConnectedAccountJob.php): turunkan TTL lock `email-sync-owner-{id}` dari `3600` detik (1 jam) menjadi `180` detik (3 menit) agar crash/timeout PHP di shared hosting tidak memblokir sinkronisasi terlalu lama.
+- [EmailHealth.php](app/Support/Inertia/EmailHealth.php): kecualikan `error_code = 'SYNC_BUSY'` dari hitungan `failed_syncs` sehingga benturan lock tidak memicu banner merah *"Sinkronisasi terakhir gagal pada 1 koneksi email"*.
+- [Integrations/Index.tsx](resources/js/Pages/Integrations/Index.tsx): tampilkan `errors.integration` lewat `gooeyToast.error` dan sembunyikan kotak merah statis menjadi `sr-only`.
+- Verifikasi lokal: `npm run build` PASS (`3.10s`), `npx tsc --noEmit` PASS, Vitest `Integrations` **2/2 PASS**, Pest `EmailHealthTest` + `TokenRefreshAndSyncIsolationTest` **4 passed (11 assertions)**, `php vendor/bin/pint --test` **PASS**. Deploy: pending.
+
 ## 2026-12-30 — Global flash notification via Gooey Toast & hapus banner duplikat Integrations
 - [AppLayout.tsx](resources/js/Layouts/AppLayout.tsx): tampilkan semua `flash.status` sebagai `gooeyToast.error` (untuk pesan gagal/berakhir/dibatalkan/ditolak) atau `gooeyToast.success`, sembunyikan banner hijau statis menjadi `sr-only`, dan lewati pesan hapus/arsip rekening yang sudah memakai toast kustom di `Transactions/Index.tsx`.
 - [Integrations/Index.tsx](resources/js/Pages/Integrations/Index.tsx): hapus banner `activeNotice` duplikat dan tambahkan `gooeyToast.error` saat permintaan sinkronisasi gagal dimulai.
-- Verifikasi lokal: `npm run build` PASS (`3.17s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **18/18 files (40 tests passed)**. Deploy: pending.
+- Verifikasi lokal: `npm run build` PASS (`3.17s`), `npx tsc --noEmit` PASS, `npx vitest run --no-file-parallelism` **18/18 files (40 tests passed)**. **Live di produksi (`bb4fdcb`, backup `/home/zeneriem/backups/ai-accountant-20261230-bb4fdcb/` terverifikasi).**
 
 ## 2026-12-30 — Perbaikan state OAuth Gmail/Outlook (fallback cache terikat pemilik)
 - [IntegrationController.php](app/Http/Controllers/Api/V1/Integrations/IntegrationController.php): simpan state + PKCE `code_verifier` di cache terikat `user_id` selama 15 menit (di samping session + `session()->save()`), lalu terima callback dari session atau cache yang cocok dan belum pernah dipakai (`Cache::pull`). Mencegah error *"Sesi otorisasi Gmail sudah berakhir atau pernah digunakan"* saat cookie session sempat reset/balapan antar tab; replay dan akses lintas user tetap ditolak (`422`).

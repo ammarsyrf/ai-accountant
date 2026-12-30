@@ -21,3 +21,12 @@ it('reports the latest finished sync failure per connected account without expos
     SyncRun::query()->create(['connected_account_id' => $account->id, 'status' => 'completed']);
     expect(EmailHealth::for($owner)['failed_syncs'])->toBe(0);
 });
+
+it('ignores SYNC_BUSY lock-contention runs when reporting failed sync health', function (): void {
+    $owner = User::factory()->create();
+    $account = ConnectedAccount::query()->create(['user_id' => $owner->id, 'provider' => 'gmail', 'display_name' => 'Test', 'status' => 'active']);
+    SyncRun::query()->create(['connected_account_id' => $account->id, 'status' => 'completed']);
+    SyncRun::query()->create(['connected_account_id' => $account->id, 'status' => 'failed', 'error_code' => 'SYNC_BUSY']);
+
+    expect(EmailHealth::for($owner)['failed_syncs'])->toBe(0);
+});
